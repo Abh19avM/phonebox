@@ -2530,16 +2530,38 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .q-grid { position: relative; }
 
 /* ---------- GPU details ---------- */
-.w-gpu { padding: 9px 12px 10px; display: flex; flex-direction: column; }
+.w-gpu { container-name: gpu; padding: 9px 12px 10px; display: flex; flex-direction: column; }
 .gd-big { display: flex; align-items: baseline; gap: 3px; margin-top: 1px; min-width: 0; }
 .gd-big b { font-size: clamp(18px, 15cqh, 34px); font-weight: 500; letter-spacing: -0.02em; }
-.gd-big small { font-size: 12.5px; color: var(--muted); }
+.gd-big small { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .gd-big .empty { height: auto; padding: 18px 0; }
-.gd-temp { margin-inline-start: auto; font-size: 12px; color: #fdba74; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gd-rows { margin-top: 6px; }
+.gd-temp { margin-inline-start: auto; padding-inline-start: 4px; font-size: 12px; color: #fdba74;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 10px; }
+.gd-temp > span { overflow-wrap: anywhere; }
+.gd-compact { display: none; }
+@container (max-width: 300px) and (max-height: 120px) {
+  .gd-big .gd-full { display: none; }
+  .gd-compact { display: block; }
+  /* A labelled hot spot or memory temperature may need a separate line from watts. */
+  .gd-temp.gd-compact:has(> span) { display: flex; align-self: center; line-height: 1.1; }
+}
+@container (max-width: 140px) and (max-height: 120px) {
+  .gd-big { gap: 0; }
+  .gd-big b { font-size: 16px; }
+  .gd-temp { font-size: 11px; padding-inline-start: 2px; }
+}
+.gd-rows { margin-top: 6px; container-type: size; font-size: 11.5px; }
+@container (max-height: 76px) { .gd-rows { margin-top: 2px; } }
+.gd-rows .m-row { line-height: 1.25; gap: 4px; white-space: nowrap; }
+.gd-rows .m-row span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .gd-chips { margin: 8px 0 0; justify-content: flex-start; max-height: 48px; }
 @container (max-height: 190px) { .w-gpu .gd-chips { display: none; } }
-@container (max-height: 120px) { .w-gpu .gd-rows .meter:nth-child(n+2) { display: none; } }
+@container (max-height: 228px) { .gd-rows:has(.meter:nth-child(4)) + .gd-chips { display: none; } }
+@container gpu (max-height: 120px) { .gd-rows .meter:nth-child(n+2) { display: none; } }
+/* Fit whole meters in the space left after the header and chips, including the track and gaps. */
+@container (height < calc(5em + 54px)) { .gd-rows .meter:nth-child(n+4) { display: none; } }
+@container (height < calc(3.75em + 39px)) { .gd-rows .meter:nth-child(n+3) { display: none; } }
+@container (height < calc(2.5em + 24px)) { .gd-rows .meter:nth-child(n+2) { display: none; } }
 /* app console: the focused app's keys, and a dial when the profile has one */
 .w.ac { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); position: relative; }
 .w.ac.ac-has-dial { grid-template-columns: minmax(0, 1fr) auto; }

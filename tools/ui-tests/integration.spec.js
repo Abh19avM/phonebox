@@ -68,6 +68,70 @@ test('double-clicking a CPU widget opens live CPU hardware details', async ({ pa
   await expect(dialog).toContainText('72°C');
 });
 
+test('GPU details fits complete readings and whole meters as the card grows', async ({ page }) => {
+  await layout(page, [
+    { ...widget('gpu'), w: 3, h: 2 },
+    { ...widget('gpu'), id: 'default', x: 3, w: 4, h: 4 },
+    { ...widget('gpu'), id: 'large', x: 7, w: 5, h: 6 },
+  ]);
+  const cards = page.locator('#pager .w-gpu');
+  await expect(cards.first().locator('.s-name')).toHaveText('GeForce RTX 4080');
+  await page.evaluate(async () => {
+    const { D, emit } = await import('/panel/main.js');
+    const gpu = { ...D.state.pc.gpus[0], util: 100, temp: 62, hotSpot: 79, memTemp: 72, power: 186 };
+    const real = window.fetch;
+    window.fetch = async (...args) => {
+      const r = await real(...args);
+      if (!String(args[0]).includes('/api/state')) return r;
+      const state = await r.json();
+      state.pc.gpus = [gpu];
+      return Response.json(state);
+    };
+    D.state.pc.gpus = [gpu];
+    emit('state');
+  });
+  const [small, normal, large] = await cards.all();
+  await expect(small.locator('.gd-big b')).toHaveText('100');
+  await expect(small.locator('.gd-temp:visible')).toHaveText('62°C · 186 W');
+  await expect(small.locator('.meter:visible')).toHaveCount(1);
+  await expect(small.locator('.track').first()).toBeInViewport({ ratio: 1 });
+  await expect(large.locator('.gd-temp:visible span')).toHaveText(['62°C', 'hot spot 79°', 'memory 72°']);
+  await expect(large.locator('.gd-chips')).toBeVisible();
+  for (const card of [small, normal, large]) {
+    expect(await card.locator('.gd-big').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const meters = await card.locator('.gd-rows').boundingBox();
+    const track = await card.locator('.meter:visible .track').last().boundingBox();
+    expect(track.y + track.height).toBeLessThanOrEqual(meters.y + meters.height + 1);
+  }
+});
+
+test('compact GPU details keeps watts alongside a secondary temperature without clipping the memory bar', async ({ page }) => {
+  await layout(page, [{ ...widget('gpu'), w: 3, h: 2 }]);
+  const card = page.locator('#pager .w-gpu');
+  await expect(card.locator('.meter').first()).toBeVisible();
+  const readings = await card.evaluate(async el => {
+    const { D, emit } = await import('/panel/main.js');
+    const gpu = { ...D.state.pc.gpus[0], util: 100, temp: null, power: 186 };
+    // Read each layout before the demo's next state poll.
+    return [[185, 106, 78, null], [158, 92, 78, null], [145, 92, null, 72], [145, 92, null, null]].map(([w, h, hotSpot, memTemp]) => {
+      el.style.width = w + 'px';
+      el.style.height = h + 'px';
+      D.state.pc.gpus = [{ ...gpu, hotSpot, memTemp }];
+      emit('state');
+      const summary = el.querySelector('.gd-temp.gd-compact');
+      const rows = el.querySelector('.gd-rows');
+      return { text: summary.innerText.replace(/\s+/g, ' '),
+        fits: summary.scrollWidth <= summary.clientWidth && rows.scrollHeight <= rows.clientHeight + 1 };
+    });
+  });
+  expect(readings).toEqual([
+    { text: 'hot spot 78° 186 W', fits: true },
+    { text: 'hot spot 78° 186 W', fits: true },
+    { text: 'memory 72° 186 W', fits: true },
+    { text: '186 W', fits: true },
+  ]);
+});
+
 test('the memory widget selects one GPU VRAM while keeping RAM, swap and disks visible', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => {

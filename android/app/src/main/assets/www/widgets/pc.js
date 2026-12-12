@@ -2694,14 +2694,22 @@ W.gpu = {
         name.textContent = shortGpu(g.name);
         name.title = g.name;
 
+        const mem = gpuMem(g);
+        const shared = !g.integrated && g.sharedTotal && g.sharedUsed != null;
         const temps = [g.temp != null ? `${Math.round(g.temp)}°C` : null, g.hotSpot != null ? tpv('hot spot {n}°', { n: Math.round(g.hotSpot) }) : null,
-          g.memTemp != null ? tpv('memory {n}°', { n: Math.round(g.memTemp) }) : null].filter(Boolean).join(' · ');
-        big.replaceChildren(h('b', null, g.util != null ? String(Math.round(g.util)) : '—'), h('small', null, tp('% load')), h('span', 'gd-temp', temps));
+          g.memTemp != null ? tpv('memory {n}°', { n: Math.round(g.memTemp) }) : null].filter(Boolean);
+        // A short card only shows the first meter. Keep watts next to the temperature when memory takes that slot.
+        const watts = (mem || shared) && g.power != null ? `${Math.round(g.power)} ${tp('W')}` : null;
+        const summary = [temps[0], watts].filter(Boolean);
+        const readings = values => values.map(t => h('span', null, t));
+        big.replaceChildren(h('b', null, g.util != null ? String(Math.round(g.util)) : '—'),
+          h('small', 'gd-full', tp('% load')), h('small', 'gd-compact', '%'),
+          h('span', 'gd-temp gd-full', readings(temps)),
+          h('span', 'gd-temp gd-compact', g.temp != null ? summary.join(' · ') : readings(summary)));
 
         const list = [];
-        const mem = gpuMem(g);
         if (mem) list.push(meter(tp(mem.label === 'VRAM' ? 'VRAM' : 'GPU memory'), `${r1(mem.used)} / ${Math.round(mem.total)} ${tp('GB')}`, (mem.used / mem.total) * 100));
-        if (!g.integrated && g.sharedTotal && g.sharedUsed != null) list.push(meter(tp('Shared memory'), `${r1(g.sharedUsed)} ${tp('GB')}`, (g.sharedUsed / g.sharedTotal) * 100, '#64748b'));
+        if (shared) list.push(meter(tp('Shared memory'), `${r1(g.sharedUsed)} ${tp('GB')}`, (g.sharedUsed / g.sharedTotal) * 100, '#64748b'));
         if (g.power != null) {
           list.push(meter(tp('Power'), g.powerLimit ? `${Math.round(g.power)} / ${Math.round(g.powerLimit)} ${tp("W")}` : `${Math.round(g.power)} ${tp("W")}`,
             g.powerLimit ? (g.power / g.powerLimit) * 100 : g.powerPct, '#facc15'));
