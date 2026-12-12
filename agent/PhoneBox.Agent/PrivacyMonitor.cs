@@ -63,8 +63,8 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log, ConfigStore? con
         foreach (var r in cfg.Rules)
         {
             if (!r.Enabled) continue;
-            mic |= r.When == "mic-in-use";
-            camera |= r.When == "camera-in-use";
+            mic |= r.Uses("mic-in-use");
+            camera |= r.Uses("camera-in-use");
         }
         return (mic, camera);
     }

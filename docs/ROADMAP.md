@@ -131,9 +131,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Widgets for one orientation only** ([#897](https://github.com/ersinkoc/phonebox/issues/897)): on top of the
   upright layout of [#755](https://github.com/ersinkoc/phonebox/issues/755), a widget can be shown in landscape, upright
   or both (the default), and the open page stays open across a rotation. Older phone apps show such a widget in both.
-- **Rules for pushed values**: a "not updated for N seconds" condition, `>=` / `<=`, and a separate release threshold
-  ([#242](https://github.com/ersinkoc/phonebox/issues/242), pull request
-  [#245](https://github.com/ersinkoc/phonebox/pull/245), in 0.9.21, did the first two).
 - **Voice commands**: say what you want and a language model of your choice (local through Ollama, or a hosted one)
   picks from the shortcuts you allowed; opt-in, off by default ([#257](https://github.com/ersinkoc/phonebox/issues/257)).
 
@@ -191,10 +188,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
   [#942](https://github.com/ersinkoc/phonebox/issues/942)): a page shown over the current one, opened by a tap on a
   widget (a per-widget option, off by default, only on widgets without a tap action) or by a rule's existing `goto`
   with *While active*; out of the dots, the page bar and the overview. Layout only: nothing new is sent to the agent.
-- **Rules: more conditions** ([#943](https://github.com/ersinkoc/phonebox/issues/943)): `not`, all / any of several
-  conditions and a hold after the condition ends, then new conditions one by one (window and media title matched on
-  the computer only and never sent to the phone, the phone's battery from the app's own report, Discord voice state
-  while connected). No "open an app" action: the `shortcut` action covers it.
+- **Rules: more conditions** ([#943](https://github.com/ersinkoc/phonebox/issues/943)): `not`, all / any and a hold
+  after the condition ends are in; next, new conditions one by one (window and media title matched on the computer only
+  and never sent to the phone, the phone's battery from the app's own report, Discord voice state while connected), and
+  a sentence under each rule in Settings that says what it does. No "open an app" action: the `shortcut` action covers
+  it.
 - **Rules: screen off while the computer is idle** ([#944](https://github.com/ersinkoc/phonebox/issues/944)): an
   option on the `night` action, off by default, over adb on the phone chosen in **Phone to use** only; it wakes only a
   phone it put to sleep itself and never touches a secure lock screen.

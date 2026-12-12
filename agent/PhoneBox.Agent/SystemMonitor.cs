@@ -81,7 +81,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     /// <summary>Whether a temperature is wanted at full rate: an enabled page shows a widget that can show it, or an enabled
     /// rule watches the CPU temperature.</summary>
     internal static bool TempWanted(AgentConfig cfg) =>
-        cfg.Rules.Any(r => r.Enabled && r.When == "cpu-temp-above")
+        cfg.Rules.Any(r => r.Enabled && r.Uses("cpu-temp-above"))
         || cfg.Widgets(enabledPagesOnly: true).Any(w => TempWidgetTypes.Contains(w.Type));
 
     internal bool PanelReading =>

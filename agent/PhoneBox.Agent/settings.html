@@ -214,6 +214,11 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .rule .ropts[open] summary { margin-bottom: 4px; }
 .rule .days { display: inline-flex; gap: 3px; }
 .rule .day { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 7px; padding: 3px 7px; font-size: 12px; cursor: pointer; }
+.rule .rgroup { display: grid; gap: 8px; border-inline-start: 2px solid var(--line); padding-inline-start: 10px; margin-inline-start: 4px; }
+.rule .rsub { display: grid; gap: 8px; }
+.rule .rnot { margin-inline-end: 0; font-size: 13px; color: var(--muted); }
+.rule .rdel { margin-inline-start: auto; }
+.rule input[aria-invalid="true"] { border-color: var(--danger); }
 .rule .day.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .phone-row { border-top: 1px solid var(--line); padding: 10px 0; }
@@ -1609,6 +1614,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
+<script src="../panel/locale-zz-rule-conditions.js"></script>
 <script src="../panel/locale-zz-colorscheme.js"></script>
 <script src="../panel/locale-zz-klipper.js"></script>
 <script src="../panel/locale-zz-octoprint.js"></script>
@@ -5180,34 +5186,121 @@ function renderRules() {
 // per rule being edited: the comparison value and the stale seconds that are not shown right now (see the operator select)
 const RULE_ARGS = new WeakMap();
 
+// A rule's condition is a trigger or an all / any group of conditions (#943), each of which can be turned around with
+// "not"; the rule itself is the outermost condition, so a rule with one trigger is saved exactly as before. The agent
+// refuses groups nested deeper than this, and more conditions than RULE_MAX_CONDITIONS (RuleCondition in Config.cs).
+const RULE_MAX_DEPTH = 3;
+const RULE_MAX_CONDITIONS = 20;
+const RULE_CONDITION_KEYS = ['when', 'match', 'value', 'op', 'arg', 'releaseArg', 'not', 'conditions'];
+const RULE_GROUPS = { all: 's.r.allOf', any: 's.r.anyOf' };
+const isRuleGroup = (c) => c.when === 'all' || c.when === 'any';
+const ruleConditionCount = (c) => 1 + (isRuleGroup(c) ? (c.conditions || []).reduce((n, x) => n + ruleConditionCount(x), 0) : 0);
+// moves a condition's own fields into a new object (the rule keeps its name, action and options)
+function takeCondition(c) {
+  const out = {};
+  for (const k of RULE_CONDITION_KEYS) if (c[k] != null && c[k] !== false) { out[k] = c[k]; delete c[k]; }
+  return out;
+}
+// a push comparison's release value on the wrong side of its threshold: the message, or '' (the agent checks the same)
+function ruleReleaseProblem(c) {
+  if (c.releaseArg == null || c.releaseArg === '') return '';
+  const a = Number(c.arg), b = Number(c.releaseArg);
+  if (c.arg == null || c.arg === '' || !Number.isFinite(a) || String(c.releaseArg).trim() === '' || !Number.isFinite(b)) return t('s.r.releaseNumber');
+  if ((c.op === '>' || c.op === '>=') && b > a) return t('s.r.releaseBelow', { n: a });
+  if ((c.op === '<' || c.op === '<=') && b < a) return t('s.r.releaseAbove', { n: a });
+  return '';
+}
+
 function ruleCard(r, i) {
   const set = (k, v, rerender = false) => { r[k] = v; changed(); if (rerender) renderRules(); };
-  const trig = TRIGGERS[r.when] || TRIGGERS['session-waiting'];
   const sel = (value, options, onchange) => h('select', { onchange: (e) => onchange(e.target.value) },
     ...Object.entries(options).map(([k, v]) => h('option', { value: k, selected: k === value }, tl(typeof v === 'string' ? v : v.label))));
   const text = (key, placeholder, cls = '') => h('input', { type: 'text', class: ['match', 'key', 'during'].includes(key) ? cls + ' technical-input' : cls, value: r[key] ?? '', placeholder, oninput: (e) => set(key, e.target.value || null) });
 
-  const cond = [];
-  const valueBox = () => trig.value ? [h('input', { type: 'number', min: 0, style: 'width:90px', value: r.value ?? trig.def, oninput: (e) => set('value', e.target.value === '' ? null : +e.target.value) }), h('span', { class: 'hint' }, tl(trig.value))] : [];
-  // "starts in [10] minutes [title]": the number reads as part of the sentence, so it comes before the filter
-  if (trig.valueFirst) cond.push(...valueBox());
-  // the trigger table keeps English as its key, so the example value inside the box is translated too
-  if (trig.match) cond.push(text('match', tl(trig.match), 'grow'));
-  if (r.when === 'push') cond.push(sel(r.op || 'on', { on: 'is on', '>': 'is above', '>=': 'is at least', '<': 'is below', '<=': 'is at most', '=': 'equals', '!=': 'is not', stale: 'has no update for' },
-    (v) => {
-      // the seconds of "has no update for" and the value of a comparison are kept apart, so trying one operator and
-      // going back does not overwrite the other (only the selected operator's value is saved)
-      if ((r.op === 'stale') !== (v === 'stale')) {
-        const kept = RULE_ARGS.get(r) || {};
-        if (r.op === 'stale') kept.stale = r.arg; else kept.compare = r.arg;
-        r.arg = v === 'stale' ? (+kept.stale > 0 ? kept.stale : '60') : (kept.compare ?? null);
-        RULE_ARGS.set(r, kept);
+  // the fields of one trigger: what it matches, its number, a pushed value's operator, value and release value
+  const condFields = (c) => {
+    const put = (k, v, rerender = false) => { c[k] = v; changed(); if (rerender) renderRules(); };
+    const field = (key, placeholder, cls = '') => h('input', { type: 'text', class: key === 'match' ? cls + ' technical-input' : cls, value: c[key] ?? '', placeholder, oninput: (e) => put(key, e.target.value || null) });
+    const trig = TRIGGERS[c.when] || TRIGGERS['session-waiting'];
+    const cond = [];
+    const valueBox = () => trig.value ? [h('input', { type: 'number', min: 0, style: 'width:90px', value: c.value ?? trig.def, oninput: (e) => put('value', e.target.value === '' ? null : +e.target.value) }), h('span', { class: 'hint' }, tl(trig.value))] : [];
+    // "starts in [10] minutes [title]": the number reads as part of the sentence, so it comes before the filter
+    if (trig.valueFirst) cond.push(...valueBox());
+    // the trigger table keeps English as its key, so the example value inside the box is translated too
+    if (trig.match) cond.push(field('match', tl(trig.match), 'grow'));
+    if (c.when === 'push') {
+      // a release value only for a comparison with numbers: "above 35, release at 32"
+      let release = [];
+      let mark = () => {};
+      if (['>', '>=', '<', '<='].includes(c.op)) {
+        const box = h('input', { type: 'text', inputmode: 'decimal', class: 'rrelease', style: 'width:80px', value: c.releaseArg ?? '', placeholder: t('s.r.releaseSame'), title: t('s.r.releaseHint'),
+          'aria-label': t('s.r.releaseAt'), oninput: (e) => { put('releaseArg', e.target.value.trim() || null); mark(); } });
+        mark = () => { const bad = ruleReleaseProblem(c); box.setAttribute('aria-invalid', String(!!bad)); box.setCustomValidity(bad); box.title = bad || t('s.r.releaseHint'); };
+        mark();
+        release = [h('span', { class: 'hint' }, t('s.r.releaseAt')), box];
       }
-      set('op', v === 'on' ? null : v, true);
+      cond.push(sel(c.op || 'on', { on: 'is on', '>': 'is above', '>=': 'is at least', '<': 'is below', '<=': 'is at most', '=': 'equals', '!=': 'is not', stale: 'has no update for' },
+        (v) => {
+          // the seconds of "has no update for" and the value of a comparison are kept apart, so trying one operator and
+          // going back does not overwrite the other (only the selected operator's value is saved)
+          if ((c.op === 'stale') !== (v === 'stale')) {
+            const kept = RULE_ARGS.get(c) || {};
+            if (c.op === 'stale') kept.stale = c.arg; else kept.compare = c.arg;
+            c.arg = v === 'stale' ? (+kept.stale > 0 ? kept.stale : '60') : (kept.compare ?? null);
+            RULE_ARGS.set(c, kept);
+          }
+          if (!['>', '>=', '<', '<='].includes(v)) c.releaseArg = null;
+          put('op', v === 'on' ? null : v, true);
+        }),
+      c.op === 'stale' ? h('input', { type: 'number', min: 1, max: 86400, style: 'width:90px', value: c.arg ?? '60', oninput: (e) => put('arg', e.target.value || null) })
+        : c.op ? h('input', { type: 'text', value: c.arg ?? '', placeholder: tl('value'), oninput: (e) => { put('arg', e.target.value || null); mark(); } }) : null,
+      c.op === 'stale' ? h('span', { class: 'hint' }, tl('seconds')) : null,
+      ...release);
+    }
+    if (!trig.valueFirst) cond.push(...valueBox());
+    return cond;
+  };
+  const notBox = (c) => h('label', { class: 'check rnot', title: t('s.r.notHint') },
+    h('input', { type: 'checkbox', checked: c.not === true, onchange: (e) => { if (e.target.checked) c.not = true; else delete c.not; changed(); } }), t('s.r.not'));
+  const trigSel = (c) => sel(c.when, TRIGGERS, (v) => { c.match = null; c.value = null; c.releaseArg = null; c.when = v; changed(); renderRules(); });
+  const groupSel = (c) => h('select', { class: 'rjoin', onchange: (e) => { c.when = e.target.value; changed(); } },
+    ...Object.entries(RULE_GROUPS).map(([k, key]) => h('option', { value: k, selected: k === c.when }, t(key))));
+  const newCondition = () => ({ when: 'session-waiting' });
+  const full = () => ruleConditionCount(r) >= RULE_MAX_CONDITIONS;
+  // a group's conditions, one line each, a group inside it as its own box; depth counts the groups around them
+  const groupBox = (g, depth) => h('div', { class: 'rgroup' },
+    ...(g.conditions || []).map((c, k) => {
+      const remove = h('button', { class: 'btn sm rdel', title: t('s.r.removeCondition'), 'aria-label': t('s.r.removeCondition'), onclick: () => {
+        g.conditions.splice(k, 1);
+        if (!g.conditions.length && g !== r) {
+          // an empty group inside another goes with its last condition
+          const drop = (parent) => (parent.conditions || []).some((x, n) => x === g ? (parent.conditions.splice(n, 1), true) : isRuleGroup(x) && drop(x));
+          drop(r);
+        } else if (g === r && g.conditions.length === 1) {
+          // one condition left: the rule goes back to a single condition, "not" on both cancelling out
+          const only = g.conditions[0], not = !!r.not !== !!only.not;
+          takeCondition(r);
+          Object.assign(r, only);
+          if (not) r.not = true; else delete r.not;
+        }
+        changed(); renderRules();
+      } }, '×');
+      if (isRuleGroup(c)) return h('div', { class: 'rsub' }, h('div', { class: 'line' }, notBox(c), groupSel(c), remove), groupBox(c, depth + 1));
+      return h('div', { class: 'line' }, notBox(c), trigSel(c), ...condFields(c), remove);
     }),
-    r.op === 'stale' ? h('input', { type: 'number', min: 1, max: 86400, style: 'width:90px', value: r.arg ?? '60', oninput: (e) => set('arg', e.target.value || null) }) : r.op ? text('arg', tl('value'), '') : null,
-    r.op === 'stale' ? h('span', { class: 'hint' }, tl('seconds')) : null);
-  if (!trig.valueFirst) cond.push(...valueBox());
+    h('div', { class: 'line' },
+      h('button', { class: 'btn sm', disabled: full(), onclick: () => { g.conditions.push(newCondition()); changed(); renderRules(); } }, t('s.r.addCondition')),
+      depth < RULE_MAX_DEPTH ? h('button', { class: 'btn sm', disabled: ruleConditionCount(r) + 2 > RULE_MAX_CONDITIONS,
+        onclick: () => { g.conditions.push({ when: g.when === 'all' ? 'any' : 'all', conditions: [newCondition()] }); changed(); renderRules(); } }, t('s.r.addGroup')) : null));
+  const whenLine = isRuleGroup(r)
+    ? [h('div', { class: 'line' }, h('b', {}, t('s.r.when')), notBox(r), groupSel(r)), groupBox(r, 1)]
+    : [h('div', { class: 'line' }, h('b', {}, t('s.r.when')), notBox(r), trigSel(r), ...condFields(r),
+      h('button', { class: 'btn sm', title: t('s.r.addConditionHint'), onclick: () => {
+        const first = takeCondition(r);
+        r.when = 'all'; r.conditions = [first, newCondition()];
+        changed(); renderRules();
+      } }, t('s.r.addCondition')))];
+
 
   const act = [];
   if (r.then === 'goto') act.push(h('select', { onchange: (e) => set('page', e.target.value) },
@@ -5229,11 +5322,13 @@ function ruleCard(r, i) {
       const next = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d];
       set('days', next.length === 7 || !next.length ? null : DAYS.map(([x]) => x).filter((x) => next.includes(x)).join(','), true);
     } }, tl(l))));
-  const opts = h('details', { class: 'ropts', open: !!(r.days || r.during || r.forSec || r.cooldownMin || (r.priority ?? 5) !== 5 || r.countdownSec != null) },
+  const opts = h('details', { class: 'ropts', open: !!(r.days || r.during || r.forSec || r.holdSec || r.cooldownMin || (r.priority ?? 5) !== 5 || r.countdownSec != null) },
     h('summary', {}, t('s.r.options'), h('span', { class: 'hint' }, ' ' + ruleSummary(r))),
     h('div', { class: 'line' }, h('b', {}, t('s.r.only')), dayBtns, h('span', { class: 'hint' }, t('s.r.between')), text('during', t('s.r.allDay'))),
     h('div', { class: 'line' }, h('b', {}, t('s.r.wait')), h('span', { class: 'hint' }, t('s.r.actWhenLasts')), num('forSec', 0, 3600), h('span', { class: 'hint' }, t('s.r.thenRest')), num('cooldownMin', 0, 1440),
       h('span', { class: 'hint' }, t('s.r.minBeforeAgain'))),
+    h('div', { class: 'line' }, h('b', {}, t('s.r.hold')), h('span', { class: 'hint' }, t('s.r.holdKeep')), num('holdSec', 0, 3600),
+      h('span', { class: 'hint' }, t('s.r.holdAfter'))),
     r.then === 'goto' ? h('div', { class: 'line' }, h('b', {}, t('s.r.page')), h('span', { class: 'hint' }, t('s.r.priority')),
       sel(String(r.priority ?? 5), PRIORITIES[r.priority ?? 5] ? PRIORITIES : { ...PRIORITIES, [r.priority]: String(r.priority) }, (v) => set('priority', +v)),
       h('span', { class: 'hint' }, '· ' + t('s.r.countdown')), num('countdownSec', 0, 30, 56), h('span', { class: 'hint' }, t('s.r.countdownEmpty', { n: cfg.display.switchCountdownSec ?? 3 }))) : null);
@@ -5249,7 +5344,7 @@ function ruleCard(r, i) {
         toast(res.ok ? t('s.r.done') : t('s.js.couldNotRun'), !res.ok);
       } }, t('s.r.test')) : null,
       h('button', { class: 'btn sm danger', onclick: () => { cfg.rules.splice(i, 1); renderRules(); changed(); } }, t('s.r.del'))),
-    h('div', { class: 'line' }, h('b', {}, t('s.r.when')), sel(r.when, TRIGGERS, (v) => { r.match = null; r.value = null; set('when', v, true); }), ...cond),
+    ...whenLine,
     h('div', { class: 'line' }, h('b', {}, t('s.r.then')), sel(r.then, ACTIONS, (v) => { if (v === 'goto' && !cfg.pages.some((p) => p.id === r.page)) r.page = cfg.pages[0]?.id || null; set('then', v, true); }), ...act),
     r.then === 'night' ? h('span', { class: 'hint' }, t('s.r.onlyWhileNight')) :
       r.then !== 'notify' ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.whileActive !== false, onchange: (e) => set('whileActive', e.target.checked) }),
@@ -5262,6 +5357,7 @@ function ruleSummary(r) {
   if (r.days) parts.push(r.days.split(',').map(d => tl(DAYS.find(([id]) => id === d)?.[1] || d)).join(' '));
   if (r.during) parts.push(r.during);
   if (r.forSec) parts.push(t('s.r.afterSec', { n: r.forSec }));
+  if (r.holdSec) parts.push(t('s.r.holdPart', { n: r.holdSec }));
   if (r.cooldownMin) parts.push(t('s.r.restMin', { n: r.cooldownMin }));
   if (r.then === 'goto' && (r.priority ?? 5) !== 5) parts.push(t('s.r.priorityPart', { level: tl(PRIORITIES[r.priority] || r.priority) }));
   if (r.then === 'goto' && r.countdownSec != null) parts.push(r.countdownSec ? t('s.r.countdownSec', { n: r.countdownSec }) : t('s.r.noCountdown'));
@@ -6797,6 +6893,8 @@ async function doSave() {
   if (badRow) { toast(t('s.mqtt.subBad'), true); badRow.reportValidity(); return false; }
   const badAction = $('mqttActions').querySelector('[aria-invalid="true"]');
   if (badAction) { toast(t('s.mqtt.actionBad'), true); badAction.reportValidity(); return false; }
+  const badRelease = $('ruleList').querySelector('input[aria-invalid="true"]');
+  if (badRelease) { toast(badRelease.validationMessage || t('s.couldNotSave'), true); badRelease.reportValidity(); return false; }
   const headers = { 'Content-Type': 'application/json' };
   if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
   let r;

@@ -71,7 +71,7 @@ public sealed class TrelloMonitor : BackgroundService
 
     /// <summary>A Task board widget on an enabled page, or an enabled "a Trello card is due" rule.</summary>
     internal static bool Wanted(AgentConfig c) =>
-        c.Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType) || c.Rules.Any(r => r.Enabled && r.When == RuleTrigger);
+        c.Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType) || c.Rules.Any(r => r.Enabled && r.Uses(RuleTrigger));
 
     /// <summary>A Task board widget on an enabled page has "Open cards on the PC" on (off by default).</summary>
     internal static bool OpenAllowed(AgentConfig c) =>

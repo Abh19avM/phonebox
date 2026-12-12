@@ -1105,7 +1105,45 @@ To show whether a GitHub Copilot CLI session is working or waiting for you (also
 | always (with the days and hours below, for schedules) | |
 
 Every rule can also be limited to **some days** and **some hours**, act only when its condition **lasts N seconds**,
-**rest** for a while before acting again, and has a **priority** and its own **countdown** for page switches.
+**hold** for N seconds after its condition ends (it stays active, so a page or a pushed value stays too; without a hold a
+rule ends 4 s after its condition), **rest** for a while before acting again, and has a **priority** and its own
+**countdown** for page switches.
+
+**More than one condition.** **+ Condition** next to a rule's condition turns it into a group: **all of these are
+true** (and) or **any of these is true** (or). **+ Group** puts a group inside a group, up to three levels, and a rule
+has at most 20 conditions in all. **not** in front of a condition or a group turns it around: "not away from the PC"
+holds while you are at the computer. A condition with nothing to read (no sensor reading, OBS not connected, no recent
+battery report from the phone) does not hold, so with **not** it does. `{detail}` joins what the conditions that hold
+report (`31 · open`); a condition with **not** reports nothing. A CPU condition anywhere in the rule gives the whole
+rule the CPU's 15 s wait, unless the rule sets its own. Removing all conditions but one makes it a plain rule again.
+
+**A release value for pushed numbers.** A pushed value that is *above*, *at least*, *below* or *at most* a number can
+have a separate **release at** value, so a value hovering around the limit does not turn the rule on and off: *above
+35, release at 32* turns on above 35 and stays on until the value goes below 32 (at 32 it is still on). Empty releases
+at the same value, as before. The release value has to be on the side the value comes back from (at or below the
+threshold for above, at or above for below); settings refuse one on the wrong side. The release value works inside
+groups too, and a value that goes away (deleted, or expired by its `ttl`) releases it.
+
+In the settings file a condition is `when` with its `match`, `value`, `op`, `arg` and `releaseArg`, or `"when": "all"`
+/ `"any"` with `conditions`; `"not": true` turns either around, and `holdSec` is the rule's hold. A rule with one
+condition is written as before. Settings refuse an unknown condition, an empty group, groups nested more than three
+deep, more than 20 conditions and a release value that cannot work; such a rule in a file edited by hand loads turned
+off, with the reason in the agent's log.
+
+```json
+{
+  "id": "server-room", "name": "Server room too warm", "then": "notify", "text": "{detail}", "level": "warn",
+  "whileActive": false, "holdSec": 60,
+  "when": "all",
+  "conditions": [
+    { "when": "push", "match": "server-temp", "op": ">", "arg": "35", "releaseArg": "32" },
+    { "when": "any", "conditions": [
+      { "when": "idle", "value": 10 },
+      { "when": "app-in-front", "match": "Teams", "not": true }
+    ] }
+  ]
+}
+```
 
 **Page switches are calm.** The phone counts down before a rule changes the page (*"Claude needs me — switching to
 AI in 3…"*, tap **Stay** to keep the page or **Go now**), waits while you are using the panel, keeps a minimum time

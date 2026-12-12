@@ -7,7 +7,9 @@ test('the night preset only runs while the rule is active', async ({ page }) => 
   const rule = page.locator('#ruleList .rule').last();
   await expect(rule.getByRole('button', { name: 'Test', exact: true })).toHaveCount(0);
   await expect(rule).toContainText('then the night screen turns off');
-  await expect(rule.getByRole('checkbox')).toHaveCount(1);
+  // the switch and the condition's "not" only: no "only while it lasts" box
+  await expect(rule.getByRole('checkbox')).toHaveCount(2);
+  await expect(rule.locator('label.check:not(.rnot)')).toHaveCount(0);
 });
 
 test('an active night rule dims the panel until the rule ends', async ({ page }) => {

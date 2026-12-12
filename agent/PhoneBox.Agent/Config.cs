@@ -247,8 +247,9 @@ public sealed class AgentConfig
             return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, toggle = s.Toggle || s.Cmd is "builtin:mute" or PhoneDevices.MicCmd, hold = s.LongPress is not null, cycle = s.Cmd == "builtin:cycle" && s.Cycle is { Count: > 0 }, iconRev = pic?.Rev, iconUpload = pic?.Upload == true };
         }),
         // names, what a rule reacts to and its action (the phone keeps a rule's page and, for the "night" action,
-        // shows the night screen while the rule is active); what a rule matches on stays here
-        rules = Rules.Select(r => new { r.Id, r.Name, r.Enabled, r.When, r.Then }),
+        // shows the night screen while the rule is active); what a rule matches on stays here. A rule with a group of
+        // conditions names its first trigger, which the phone draws an icon for
+        rules = Rules.Select(r => new { r.Id, r.Name, r.Enabled, When = r.Leaves().FirstOrDefault()?.When ?? r.When, r.Then }),
         charge = new { Charge.Enabled, Charge.Min, Charge.Max, Charge.Reminders, Charge.ReminderAutoDismiss },
         // OpenCode prompts: how long the Allow always button waits before it can be pressed (it saves a pattern)
         opencode = new { OpenCode.AlwaysCountdownSec },
@@ -1096,49 +1097,124 @@ public sealed class GridPlace
 /// An automation rule: when something happens on the PC, do something on the panel. With <see cref="WhileActive"/>
 /// the effect lasts only as long as the condition (the phone goes back to its page, a pushed value is removed).
 /// </summary>
-public sealed class RuleConfig
+/// <summary>
+/// One condition of a rule: a trigger (<see cref="When"/> with its <see cref="Match"/>, <see cref="Value"/>,
+/// <see cref="Op"/> and <see cref="Arg"/>), or a group ("all" / "any") of <see cref="Conditions"/>. A rule is a condition
+/// itself, so a rule without a group reads exactly as before.
+/// </summary>
+public class RuleCondition
 {
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    public bool Enabled { get; set; } = true;
-    /// <summary>session-waiting, session-busy, media-playing, process-running, app-in-front, mic-in-use, camera-in-use, obs-live, calendar-event, calendar-soon, cpu-above, cpu-temp-above, phone-battery-temp-above, idle, time, push.</summary>
+    // the order the settings file has always had, with a rule's own fields around its condition's
+    /// <summary>A trigger (see <see cref="RuleConfig.Triggers"/>), or "all" / "any" for a group of <see cref="Conditions"/>.</summary>
+    [JsonPropertyOrder(4)]
     public string When { get; set; } = "session-waiting";
     /// <summary>App / process names ("zoom|Teams"), a time window ("22:00-07:00") or a push key, depending on <see cref="When"/>.</summary>
+    [JsonPropertyOrder(5)]
     public string? Match { get; set; }
     /// <summary>CPU percent, idle minutes, or the minutes before a calendar event starts.</summary>
+    [JsonPropertyOrder(6)]
     public double? Value { get; set; }
-    /// <summary>goto, notify, push, shortcut or night (the phone shows its night screen while the rule is active).</summary>
-    public string Then { get; set; } = "goto";
-    public string? Page { get; set; }
-    public string? Text { get; set; }
-    public string? Level { get; set; }
-    public string? Key { get; set; }
-    public string? PushValue { get; set; }
-    public bool WhileActive { get; set; } = true;
-    /// <summary>Shortcut id for the "shortcut" action.</summary>
-    public string? Shortcut { get; set; }
-
-    /// <summary>0-9; a page switch of a higher rule wins and is not replaced by a lower one while it lasts.</summary>
-    public int Priority { get; set; } = 5;
-    /// <summary>The condition has to hold this many seconds before the rule acts (0 = at once; the CPU rule defaults to 15).</summary>
-    public int ForSec { get; set; }
-    /// <summary>After acting, the rule waits this many minutes before it may act again.</summary>
-    public int CooldownMin { get; set; }
-    /// <summary>Only on these days ("mon,tue,wed,thu,fri"); null = every day.</summary>
-    public string? Days { get; set; }
-    /// <summary>Only in this time window ("09:00-18:00"); null = all day.</summary>
-    public string? During { get; set; }
-    /// <summary>Seconds the phone counts down before switching pages; null = the phone's setting, 0 = at once.</summary>
-    public int? CountdownSec { get; set; }
     /// <summary>
     /// Push trigger: compare the value instead of "is on" (&gt;, &gt;=, &lt;, &lt;=, =, !=) with <see cref="Arg"/>, or
     /// "stale": the value has not been updated for <see cref="Arg"/> seconds (or is not there at all).
     /// </summary>
+    [JsonPropertyOrder(22)]
     public string? Op { get; set; }
+    [JsonPropertyOrder(23)]
     public string? Arg { get; set; }
+    /// <summary>
+    /// Push trigger with &gt;, &gt;=, &lt; or &lt;=: once the value has crossed <see cref="Arg"/>, the condition holds until
+    /// it crosses back over this one (above 35, released below 32). Null releases at <see cref="Arg"/>.
+    /// </summary>
+    [JsonPropertyOrder(24)]
+    public string? ReleaseArg { get; set; }
+    /// <summary>The condition holds while its trigger or group does not.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [JsonPropertyOrder(25)]
+    public bool Not { get; set; }
+    /// <summary>For "all" / "any": the conditions of the group.</summary>
+    [JsonPropertyOrder(26)]
+    public List<RuleCondition>? Conditions { get; set; }
+
+    /// <summary>"all" or "any".</summary>
+    [JsonIgnore]
+    public bool IsGroup => When is "all" or "any";
+
+    /// <summary>The triggers of this condition: itself, or every trigger inside its groups.</summary>
+    public IEnumerable<RuleCondition> Leaves()
+    {
+        if (!IsGroup) { yield return this; yield break; }
+        foreach (var c in Conditions ?? [])
+            if (c is not null)
+                foreach (var leaf in c.Leaves()) yield return leaf;
+    }
+
+    /// <summary>Whether any trigger of this condition is <paramref name="trigger"/>, nested ones included.</summary>
+    public bool Uses(string trigger) => Leaves().Any(l => l.When == trigger);
+
+    /// <summary>Groups inside groups, the rule's own group counting as the first.</summary>
+    public const int MaxDepth = 3;
+    /// <summary>Conditions in one rule, groups included.</summary>
+    public const int MaxConditions = 20;
+    public static readonly string[] Groups = ["all", "any"];
+}
+
+public sealed class RuleConfig : RuleCondition
+{
+    [JsonPropertyOrder(1)]
+    public string Id { get; set; } = "";
+    [JsonPropertyOrder(2)]
+    public string Name { get; set; } = "";
+    [JsonPropertyOrder(3)]
+    public bool Enabled { get; set; } = true;
+    /// <summary>goto, notify, push, shortcut or night (the phone shows its night screen while the rule is active).</summary>
+    [JsonPropertyOrder(7)]
+    public string Then { get; set; } = "goto";
+    [JsonPropertyOrder(8)]
+    public string? Page { get; set; }
+    [JsonPropertyOrder(9)]
+    public string? Text { get; set; }
+    [JsonPropertyOrder(10)]
+    public string? Level { get; set; }
+    [JsonPropertyOrder(11)]
+    public string? Key { get; set; }
+    [JsonPropertyOrder(12)]
+    public string? PushValue { get; set; }
+    [JsonPropertyOrder(13)]
+    public bool WhileActive { get; set; } = true;
+    /// <summary>Shortcut id for the "shortcut" action.</summary>
+    [JsonPropertyOrder(14)]
+    public string? Shortcut { get; set; }
+
+    /// <summary>0-9; a page switch of a higher rule wins and is not replaced by a lower one while it lasts.</summary>
+    [JsonPropertyOrder(15)]
+    public int Priority { get; set; } = 5;
+    /// <summary>The condition has to hold this many seconds before the rule acts (0 = at once; the CPU rule defaults to 15).</summary>
+    [JsonPropertyOrder(16)]
+    public int ForSec { get; set; }
+    /// <summary>The rule stays active this many seconds after its condition ends (0 = the usual 4 s release).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [JsonPropertyOrder(17)]
+    public int HoldSec { get; set; }
+    /// <summary>After acting, the rule waits this many minutes before it may act again.</summary>
+    [JsonPropertyOrder(18)]
+    public int CooldownMin { get; set; }
+    /// <summary>Only on these days ("mon,tue,wed,thu,fri"); null = every day.</summary>
+    [JsonPropertyOrder(19)]
+    public string? Days { get; set; }
+    /// <summary>Only in this time window ("09:00-18:00"); null = all day.</summary>
+    [JsonPropertyOrder(20)]
+    public string? During { get; set; }
+    /// <summary>Seconds the phone counts down before switching pages; null = the phone's setting, 0 = at once.</summary>
+    [JsonPropertyOrder(21)]
+    public int? CountdownSec { get; set; }
     /// <summary>Notify action: chime even when <see cref="DisplayConfig.NotifySound"/> is off; false follows that option.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
+    [JsonPropertyOrder(27)]
     public bool Sound { get; set; }
+    /// <summary>Why the rule was turned off when the file was read (a file edited by hand), for the log; never saved.</summary>
+    [JsonIgnore]
+    public string? LoadProblem { get; set; }
 
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
         "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "always"];
@@ -1621,6 +1697,10 @@ public sealed partial class ConfigStore(string path)
         try { cfg = JsonSerializer.Deserialize<AgentConfig>(json, ReadOpts) ?? throw new JsonException("empty"); }
         catch (JsonException ex) { return "Invalid JSON: " + ex.Message; }
 
+        // before Normalize, which would quietly drop what the editor got wrong
+        foreach (var r in cfg.Rules ?? [])
+            if (r is not null && (RuleConfig.Triggers.Contains(r.When) || RuleCondition.Groups.Contains(r.When)) && RuleProblem(r) is { } ruleProblem)
+                return ruleProblem;
         var staleIds = Get(force: true).Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         cfg = Normalize(cfg, staleIds);
         foreach (var s in cfg.Shortcuts)
@@ -1993,7 +2073,8 @@ public sealed partial class ConfigStore(string path)
         c.Charge.Entity = string.IsNullOrWhiteSpace(c.Charge.Entity) ? null : c.Charge.Entity.Trim();
 
         var ruleIds = new HashSet<string>();
-        c.Rules = (c.Rules ?? []).Where(r => r is not null && RuleConfig.Triggers.Contains(r.When) && RuleConfig.Actions.Contains(r.Then)).Take(50).ToList();
+        c.Rules = (c.Rules ?? []).Where(r => r is not null && (RuleConfig.Triggers.Contains(r.When) || RuleCondition.Groups.Contains(r.When))
+            && RuleConfig.Actions.Contains(r.Then)).Take(50).ToList();
         foreach (var r in c.Rules)
         {
             r.Name = r.Name?.Trim() ?? "";
@@ -2002,24 +2083,115 @@ public sealed partial class ConfigStore(string path)
             var unique = id;
             for (var i = 2; !ruleIds.Add(unique); i++) unique = $"{id}-{i}";
             r.Id = unique;
-            if (r.Value is { } v) r.Value = r.When == "calendar-soon" ? RuleEngine.CalendarSoonMinutes(v)
-                : Math.Clamp(v, 0, r.When switch { "idle" => 1440, "ping-high" => 10000, _ => 100 });
+            // a file edited by hand: a rule whose conditions the settings page would refuse is kept, but off, so it
+            // never acts on half of what was meant (Save refuses it with the same message)
+            if (RuleProblem(r) is { } problem)
+            {
+                if (r.Enabled) r.LoadProblem = problem; // the rule engine logs it
+                r.Enabled = false;
+            }
+            var budget = RuleCondition.MaxConditions;
+            NormalizeCondition(r, 0, ref budget);
             r.Level = r.Level is "ok" or "warn" or "error" ? r.Level : "info";
             r.Priority = Math.Clamp(r.Priority, 0, 9);
             r.ForSec = Math.Clamp(r.ForSec, 0, 3600);
+            r.HoldSec = Math.Clamp(r.HoldSec, 0, 3600);
             r.CooldownMin = Math.Clamp(r.CooldownMin, 0, 1440);
             if (r.CountdownSec is { } cd) r.CountdownSec = Math.Clamp(cd, 0, 30);
             r.Days = RuleEngine.NormalizeDays(r.Days);
             r.During = string.IsNullOrWhiteSpace(r.During) ? null : r.During.Trim();
-            r.Op = r.Op is ">" or ">=" or "<" or "<=" or "=" or "!=" or "stale" ? r.Op : null;
-            // seconds without an update: 1 s to a day, a minute when the box was left empty or holds text ("Infinity" too)
-            if (r.Op == "stale")
-                r.Arg = (double.TryParse(r.Arg, NumberStyles.Float, CultureInfo.InvariantCulture, out var staleSec) && double.IsFinite(staleSec) && staleSec > 0
-                    ? Math.Clamp(Math.Round(staleSec), 1, 86400) : 60).ToString(CultureInfo.InvariantCulture);
             r.Shortcut = string.IsNullOrWhiteSpace(r.Shortcut) ? null : r.Shortcut.Trim();
             if (r.Page is { } page) r.Page = PageId(page);
         }
         return c;
+    }
+
+    /// <summary>
+    /// Cleans one condition and, for a group, its conditions: a trigger's value, operator and seconds as before; a group
+    /// keeps only known triggers and groups, at most <see cref="RuleCondition.MaxDepth"/> groups deep and
+    /// <see cref="RuleCondition.MaxConditions"/> conditions in all. Returns false when nothing usable is left of a group.
+    /// </summary>
+    private static bool NormalizeCondition(RuleCondition r, int depth, ref int budget)
+    {
+        budget--;
+        if (r.IsGroup)
+        {
+            r.Match = null; r.Value = null; r.Op = null; r.Arg = null; r.ReleaseArg = null;
+            var kept = new List<RuleCondition>();
+            if (depth < RuleCondition.MaxDepth)
+                foreach (var child in r.Conditions ?? [])
+                {
+                    if (budget <= 0) break;
+                    if (child is null || !(RuleConfig.Triggers.Contains(child.When) || RuleCondition.Groups.Contains(child.When))) continue;
+                    if (NormalizeCondition(child, depth + 1, ref budget)) kept.Add(child);
+                }
+            r.Conditions = kept;
+            if (kept.Count > 0) return true;
+            // nothing usable left: the rule's own group becomes a condition that never holds (RuleProblem has turned
+            // the rule off already); a group inside one is dropped
+            r.When = "always"; r.Conditions = null; r.Not = true;
+            return depth == 0;
+        }
+        r.Conditions = null;
+        if (r.Value is { } v) r.Value = r.When == "calendar-soon" ? RuleEngine.CalendarSoonMinutes(v)
+            : Math.Clamp(v, 0, r.When switch { "idle" => 1440, "ping-high" => 10000, _ => 100 });
+        r.Op = r.Op is ">" or ">=" or "<" or "<=" or "=" or "!=" or "stale" ? r.Op : null;
+        // seconds without an update: 1 s to a day, a minute when the box was left empty or holds text ("Infinity" too)
+        if (r.Op == "stale")
+            r.Arg = (double.TryParse(r.Arg, NumberStyles.Float, CultureInfo.InvariantCulture, out var staleSec) && double.IsFinite(staleSec) && staleSec > 0
+                ? Math.Clamp(Math.Round(staleSec), 1, 86400) : 60).ToString(CultureInfo.InvariantCulture);
+        // a release value only for a push comparison with numbers, and only on the side the value comes back from
+        r.ReleaseArg = r.When == "push" && ReleaseValue(r.Op, r.Arg, r.ReleaseArg, out var release) is null && release is { } rel
+            ? rel.ToString(CultureInfo.InvariantCulture) : null;
+        return true;
+    }
+
+    /// <summary>
+    /// Checks a push comparison's release value: null when it is fine or not set (<paramref name="release"/> is then the
+    /// number, or null), otherwise what is wrong with it.
+    /// </summary>
+    internal static string? ReleaseValue(string? op, string? arg, string? releaseArg, out double? release)
+    {
+        release = null;
+        if (string.IsNullOrWhiteSpace(releaseArg)) return null;
+        if (op is not (">" or ">=" or "<" or "<=")) return "a release value needs above, at least, below or at most";
+        if (!double.TryParse(arg, NumberStyles.Float, CultureInfo.InvariantCulture, out var a) || !double.IsFinite(a))
+            return "a release value needs a number to compare with";
+        if (!double.TryParse(releaseArg.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var b) || !double.IsFinite(b))
+            return "the release value must be a number";
+        var up = op is ">" or ">=";
+        if (up ? b > a : b < a)
+            return up ? $"the release value must be at or below {a.ToString(CultureInfo.InvariantCulture)}"
+                : $"the release value must be at or above {a.ToString(CultureInfo.InvariantCulture)}";
+        release = b;
+        return null;
+    }
+
+    /// <summary>
+    /// What is wrong with a rule's conditions, as the settings page shows it, or null: an unknown trigger inside a group,
+    /// an empty group, groups nested too deep, too many conditions, or a release value that cannot work.
+    /// </summary>
+    public static string? RuleProblem(RuleConfig r)
+    {
+        var name = r.Name is { Length: > 0 } n ? n.Trim() : r.Id is { Length: > 0 } id ? id : r.When;
+        var count = 0;
+        string? Walk(RuleCondition c, int depth)
+        {
+            if (++count > RuleCondition.MaxConditions) return $"Rule '{name}': a rule can have at most {RuleCondition.MaxConditions} conditions";
+            if (c.IsGroup)
+            {
+                if (depth + 1 > RuleCondition.MaxDepth) return $"Rule '{name}': groups can be nested at most {RuleCondition.MaxDepth} deep";
+                var children = c.Conditions?.Where(x => x is not null).ToList() ?? [];
+                if (children.Count == 0) return $"Rule '{name}': an all / any group has no conditions";
+                foreach (var child in children)
+                    if (Walk(child, depth + 1) is { } problem) return problem;
+                return null;
+            }
+            if (!RuleConfig.Triggers.Contains(c.When)) return $"Rule '{name}': unknown condition '{c.When}'";
+            if (c.When == "push" && ReleaseValue(c.Op, c.Arg, c.ReleaseArg, out _) is { } release) return $"Rule '{name}': {release}";
+            return null;
+        }
+        return Walk(r, 0);
     }
 
     /// <summary>Expands templates, migrates the old fixed pages, keeps widgets on the grid and makes ids unique.</summary>

@@ -98,7 +98,7 @@ public sealed class MailMonitor(ConfigStore config, ILogger<MailMonitor> log) : 
             var names = Split(w.Str("accounts"), ',');
             if (names.Length == 0) all = true; else wanted.UnionWith(names);
         }
-        foreach (var r in c.Rules.Where(r => r.Enabled && r.When == RuleTrigger))
+        foreach (var r in c.Rules.Where(r => r.Enabled).SelectMany(r => r.Leaves()).Where(l => l.When == RuleTrigger))
         {
             var names = Split(r.Match, '|');
             if (names.Length == 0) all = true; else wanted.UnionWith(names);

@@ -107,7 +107,7 @@ public sealed class WebsiteMonitor(ConfigStore config, ILogger<WebsiteMonitor> l
             var names = Split(w.Str("sites"), ',');
             if (names.Length == 0) all = true; else wanted.AddRange(names);
         }
-        foreach (var r in c.Rules.Where(r => r.Enabled && r.When == RuleTrigger))
+        foreach (var r in c.Rules.Where(r => r.Enabled).SelectMany(r => r.Leaves()).Where(l => l.When == RuleTrigger))
         {
             var names = Split(r.Match, '|');
             if (names.Length == 0) all = true; else wanted.AddRange(names);

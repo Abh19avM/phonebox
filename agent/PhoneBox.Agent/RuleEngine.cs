@@ -28,18 +28,27 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         // the events a "calendar-soon" rule has acted for since it became active: when windows overlap the condition
         // never lets go, so the rule acts again for each event that comes up next
         public readonly HashSet<string> Subjects = [];
+        // the push comparisons with a release value that have crossed their threshold and not yet come back over the
+        // release value, by their place in the rule ("" for the rule itself, "/0/1" for the second condition of its
+        // first group)
+        public readonly HashSet<string> Latched = [];
     }
 
     // keyed by the rule's serialized form, so editing a rule ends the old version and starts the new one
     private readonly Dictionary<string, RuleState> _states = [];
     // last time each rule (by id) fired, for the cooldown; survives edits of the rule
     private readonly Dictionary<string, long> _fired = [];
+    // the problems of rules turned off when the settings file was read, each logged once
+    private readonly HashSet<string> _reported = [];
     private volatile string[] _active = [];
     private long _pausedUntil; // unix ms
     private HashSet<string>? _procs;
     private long _procsAt;
     private double _idle;
     private long _idleAt;
+
+    /// <summary>The clock rules time their "for", release and hold with (ms); the tests move it by hand.</summary>
+    internal Func<long> Ticks = () => Environment.TickCount64;
 
     /// <summary>Ids of the rules whose condition holds right now (the phone keeps a rule's page only while it is listed).</summary>
     public IReadOnlyList<string> Active() => _active;
@@ -68,7 +77,10 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
 
     internal void Evaluate() // internal: the tests drive it directly
     {
-        var rules = config.Get().Rules.Where(r => r.Enabled).ToList();
+        var all = config.Get().Rules;
+        foreach (var r in all)
+            if (r.LoadProblem is { } problem && _reported.Add(problem)) log.LogWarning("rules: {Problem}; the rule is turned off", problem);
+        var rules = all.Where(r => r.Enabled).ToList();
         var keys = rules.ToDictionary(r => JsonSerializer.Serialize(r), r => r);
         var paused = PausedUntil() is not null;
 
@@ -85,14 +97,16 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         }
         if (paused) { _active = []; return; }
 
-        var now = Environment.TickCount64;
+        var now = Ticks();
         var clock = DateTime.Now;
         var active = new List<string>();
         foreach (var (key, rule) in keys)
         {
             if (!_states.TryGetValue(key, out var st)) _states[key] = st = new RuleState(rule);
             IReadOnlyList<(string Key, string Detail)>? subjects = null;
-            var (holds, detail) = Allowed(rule, clock) ? Check(rule, out subjects) : (false, "");
+            var allowed = Allowed(rule, clock);
+            if (!allowed) st.Latched.Clear();
+            var (holds, detail) = allowed ? Eval(rule, st, "", out subjects) : (false, "");
             if (holds) { st.FalseSince = 0; if (st.TrueSince == 0) st.TrueSince = now; }
             else { st.TrueSince = 0; if (st.FalseSince == 0) st.FalseSince = now; }
 
@@ -118,7 +132,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 log.LogInformation("rule {Id} fired again ({Detail})", rule.Id, again);
                 Do(rule, again);
             }
-            else if (!holds && st.Active && (now - st.FalseSince >= ReleaseSec * 1000L || rule.When == "time"))
+            else if (!holds && st.Active && now - st.FalseSince >= ReleaseMs(rule))
             {
                 st.Active = false;
                 st.Subjects.Clear();
@@ -128,6 +142,47 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             if (st.Active) active.Add(rule.Id);
         }
         _active = [.. active];
+    }
+
+    /// <summary>
+    /// How long the condition has to stay off before the rule ends: the rule's hold, but at least the usual
+    /// <see cref="ReleaseSec"/> (a time window ends on the minute unless the rule holds it longer).
+    /// </summary>
+    internal static long ReleaseMs(RuleConfig rule) => Math.Max(rule.When == "time" ? 0 : ReleaseSec * 1000L, rule.HoldSec * 1000L);
+
+    /// <summary>
+    /// Whether a condition holds, and what to say about it: a trigger as <see cref="Check"/> reads it, a group of all or
+    /// any of its conditions, then turned around by "not". Every condition of a group is read on every pass, so a release
+    /// value keeps track of its value even while another condition decides the group.
+    /// </summary>
+    private (bool Holds, string Detail) Eval(RuleCondition c, RuleState st, string path, out IReadOnlyList<(string Key, string Detail)>? subjects)
+    {
+        bool holds;
+        string detail;
+        if (c.IsGroup)
+        {
+            var parts = new List<(bool Holds, string Detail, IReadOnlyList<(string Key, string Detail)>? Subjects)>();
+            var i = 0;
+            foreach (var child in c.Conditions ?? [])
+            {
+                var (h, d) = Eval(child, st, $"{path}/{i++}", out var s);
+                parts.Add((h, d, s));
+            }
+            holds = c.When == "all" ? parts.Count > 0 && parts.All(p => p.Holds) : parts.Any(p => p.Holds);
+            var on = parts.Where(p => p.Holds).ToList();
+            detail = string.Join(" · ", on.Select(p => p.Detail).Where(d => d.Length > 0));
+            var all = on.SelectMany(p => p.Subjects ?? []).ToList();
+            subjects = all.Count > 0 ? all : null;
+        }
+        else
+        {
+            (holds, detail) = Check(c, st.Latched.Contains(path), out subjects);
+            if (c.ReleaseArg is not null && holds) st.Latched.Add(path); else st.Latched.Remove(path);
+        }
+        // "not": there is nothing to tell about a thing that is not happening
+        if (c.Not) { holds = !holds; detail = ""; subjects = null; }
+        if (!holds) { detail = ""; subjects = null; }
+        return (holds, detail);
     }
 
     /// <summary>The rule's extra conditions: only on some days, only at some hours.</summary>
@@ -213,7 +268,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     /// temperature 15 s, so a CPU hovering around the limit or a one-second boost spike does not fire, end and fire again.
     /// </summary>
     internal static int SustainSec(RuleConfig rule) =>
-        rule.ForSec > 0 ? rule.ForSec : rule.When is "cpu-above" or "cpu-temp-above" ? CpuSustainSec : 0;
+        rule.ForSec > 0 ? rule.ForSec : rule.Uses("cpu-above") || rule.Uses("cpu-temp-above") ? CpuSustainSec : 0;
 
     /// <summary>"A calendar event starts in N minutes": 10 by default, 1 to 120.</summary>
     internal static int CalendarSoonMinutes(double? value) => (int)Math.Clamp(Math.Round(value ?? 10), 1, 120);
@@ -233,9 +288,11 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         report?.Temp is { } temp && nowMs - report.At < PhoneReportFreshMs && temp >= (limit ?? 40)
             ? (true, $"Phone battery {temp:0} °C") : (false, "");
 
+    /// <param name="latched">A push comparison with a release value crossed its threshold on the last pass and still holds
+    /// until the value comes back over the release value.</param>
     /// <param name="subjects">For conditions that can move from one thing to another while they hold (the calendar's next
     /// events), the things that hold it now, each with its own detail; null for the rest.</param>
-    private (bool Holds, string Detail) Check(RuleConfig r, out IReadOnlyList<(string Key, string Detail)>? subjects)
+    private (bool Holds, string Detail) Check(RuleCondition r, bool latched, out IReadOnlyList<(string Key, string Detail)>? subjects)
     {
         subjects = null;
         var match = r.Match?.Trim() ?? "";
@@ -379,7 +436,8 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                         : Stale(match, push.Get(match), r.Arg, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), StartedAtMs);
                 if (match.Length == 0 || !push.Snapshot().TryGetValue(match, out var item)) return (false, "");
                 var d = item.Data;
-                if (!string.IsNullOrEmpty(r.Op) && r.Op != "on") return Compare(d, r.Op, r.Arg) ? (true, Text(d)) : (false, "");
+                if (!string.IsNullOrEmpty(r.Op) && r.Op != "on")
+                    return Hysteresis(d, r.Op, r.Arg, r.ReleaseArg, latched) ? (true, Text(d)) : (false, "");
                 // {"value": "off", "sub": …} is judged by its value, as Compare and a toggle shortcut's state read it
                 var v = d.ValueKind == JsonValueKind.Object && d.TryGetProperty("value", out var inner) ? inner : d;
                 var truthy = v.ValueKind switch
@@ -446,6 +504,19 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             "!=" => num is not null && argNum is not null ? num != argNum : !string.Equals(str, arg ?? "", StringComparison.OrdinalIgnoreCase),
             _ => false,
         };
+    }
+
+    /// <summary>
+    /// A comparison with a release value: holds when the value crosses <paramref name="arg"/>, and once it did
+    /// (<paramref name="wasOn"/>), until it crosses back over <paramref name="releaseArg"/> (above 35, released below 32:
+    /// it still holds at 32). Without a release value, or for = and !=, it is <see cref="Compare"/>.
+    /// </summary>
+    public static bool Hysteresis(JsonElement d, string op, string? arg, string? releaseArg, bool wasOn)
+    {
+        if (Compare(d, op, arg)) return true;
+        if (!wasOn || string.IsNullOrWhiteSpace(releaseArg)) return false;
+        var held = op switch { ">" or ">=" => ">=", "<" or "<=" => "<=", _ => null };
+        return held is not null && Compare(d, held, releaseArg);
     }
 
     /// <summary>"22:00-07:00" (may wrap past midnight) or a single "08:30" (that minute).</summary>
