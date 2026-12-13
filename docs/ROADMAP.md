@@ -14,7 +14,19 @@ people who proposed or prototyped something are credited in the [changelog](../C
   track when the queue is redrawn; scroll to the playing track once the widget has layout; read only while its page is
   really shown (not on ticks for another page, nor while idle or at night); publish the song and its queue as one
   snapshot; and tie a tap to the session that drew the row, so a switch between apps can't play the wrong track.
+- **Plugin system, stage 1, review notes** ([#1651](https://github.com/ersinkoc/phonebox/pull/1651),
+  [#1655](https://github.com/ersinkoc/phonebox/pull/1655)): design: say whether `push` callbacks get the full snapshot
+  or one message at a time, and include text selections in the exfiltration warning; store: charge the expanded output,
+  not the whole source text, against the size cap; keep a plugin's disabled state when saving its approval fails; count
+  repaired invalid folders as new plugin slots; refuse an unreadable stored config before preserving approvals.
+- **Chrome artwork on a Mac, review notes** ([#1660](https://github.com/ersinkoc/phonebox/pull/1660)): two Chrome videos
+  with the same title, artist and album and no timestamp are taken for one item (the position and cover carry over);
+  keep the cover when the artist or album is briefly missing.
 - **Browser panel, review notes** ([#1656](https://github.com/ersinkoc/phonebox/pull/1656)): persist a new pairing before reporting success; a revoke reports success only after a durable removal; declare both browser settings in the three platform defaults; keep valid query-token webhooks working when a browser cookie is present; two quick Add browser clicks can show a pairing code the agent no longer accepts; run the displaced dialog's cleanup before replacing it; keep pairing keystrokes out of the AOD handler; normalize malformed host-list JSON before loading the config; keep browser streams out of phone-presence updates; reject stale browser-list responses before rendering; restore Revoke after a failed request; and a test for a missing Origin on a write. Left out on purpose for now: approval prompts in a browser stay phone-only, listening to the computer's sound is blocked for browsers, the 24 translated READMEs are not updated, and the device volume commands (`POST /api/controls/command/device`, the same access the phone has) are not yet behind a widget permission for browsers.
+- **Browser panel, later review notes** ([#1656](https://github.com/ersinkoc/phonebox/pull/1656)): gate browser playback
+  commands (`POST /api/media/playpause`) by a widget permission, as the device volume note above; signal open streams when
+  a 33rd pairing evicts the least recently seen browser and when the **Browser panel** switch is turned off; in the
+  pairing dialog check the expiry apart from the list request, stop polling at expiry and never overlap list requests.
 - **Windows lock and sleep, review notes** ([#1657](https://github.com/ersinkoc/phonebox/pull/1657)): the
   keyguard-refusal fixture should make argument five the one under test; return whether the connecting phone was
   actually handled; phones that already slept stay asleep after unlock; initialize the current Windows lock state

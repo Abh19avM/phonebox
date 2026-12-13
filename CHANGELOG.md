@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.2 — 2026-12-13
+
 - **Plugins, groundwork (#40)**: the agent can read, check and keep plugins (a folder with `plugin.json`, HTML, CSS,
   JavaScript, an icon and translations) under `plugins/` next to `config.json`, with the user's approval of each
   plugin's exact files recorded in `config.json` and nothing switched on by itself. There is no Settings screen and no
@@ -34,6 +36,15 @@
   password lock screen is never passed, and nothing is started once Windows is ending the session (#179), so shutdown
   stays with Power standby. With Power standby on, a locked session also makes the panel let go of its screen hold until
   you unlock (for the phone Power standby acts on). Asked in #997 by [snipeTR](https://github.com/snipeTR).
+- **Now playing on a Mac, Chrome (#1660, [S-Zicari](https://github.com/S-Zicari))**: while a video plays in Chrome, the
+  cover on the phone no longer blinks to the placeholder about once a second (Chrome publishes a new item id every
+  second or two).
+- **Listen to PC audio: keep playing on other pages (#1364, [tznOG](https://github.com/tznOG))**: a new widget option,
+  **Keep playing on other pages** (off by default), on Listen to PC audio and on Now playing with **Listen to PC audio**
+  on. The sound keeps coming out of the phone when another page is shown, a 🎧 sign stays on the panel while it plays
+  (tap it to stop), and a hidden panel still stops it. The agent's checks are unchanged.
+- **GPU details (#1648, [metergames](https://github.com/metergames))**: readings no longer clip and the meters no longer
+  overlap in small cards; larger cards wrap the temperatures onto separate lines.
 
 ## 0.11.1 — 2026-12-12
 
