@@ -528,8 +528,12 @@ public sealed class MediaMonitor : BackgroundService
             };
             // Spotify publishes a new ContentItemIdentifier on every play/pause (macOS 27: checked), so there it does not
             // name the track: keying on it reset the position and dropped the artwork each time playback was toggled.
-            // The artist and album (with the title in sourceKey) still tell apart two tracks of the same name.
-            if (bundle == "com.spotify.client" && uniqueId.Length == 0) itemId = Str("Artist", "artist") + "\n" + Str("Album", "album");
+            // Chrome does the same every second or two while a video plays (Chrome 158 on macOS 27: checked), at times
+            // without the artwork in that update, so the cover was dropped and its artId moved on about once a second
+            // and the phone kept reloading it. The artist and album (with the title in sourceKey) still tell apart two
+            // tracks of the same name.
+            if (bundle is "com.spotify.client" or "com.google.Chrome" && uniqueId.Length == 0)
+                itemId = Str("Artist", "artist") + "\n" + Str("Album", "album");
             var positionKey = sourceKey + "\n" + itemId;
             var now = sampledAt ?? DateTimeOffset.UtcNow;
             LastSampleTicks = System.Diagnostics.Stopwatch.GetTimestamp(); // the position is as of now, whatever the artwork below takes

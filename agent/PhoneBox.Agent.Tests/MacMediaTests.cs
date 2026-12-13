@@ -332,6 +332,29 @@ public sealed class MacMediaTests
         Assert.NotNull(monitor.Art);
     }
 
+    // Chrome (Chrome 158 on macOS 27) publishes a new contentItemIdentifier every second or two while a video plays, at
+    // times without its artwork. The picture and its artId must stay the same.
+    [Fact]
+    public void ChromeNewItemIdentifierWhilePlayingKeepsArtworkAndArtId()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        var png = Convert.ToBase64String([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+        var t0 = DateTimeOffset.FromUnixTimeSeconds(1_797_125_000);
+        string Frame(string item, int elapsed, bool art)
+        {
+            var artPart = art ? ",\"artworkData\":\"" + png + "\"" : "";
+            return "{\"title\":\"Episode\",\"artist\":\"Show\",\"bundleIdentifier\":\"com.google.Chrome\","
+                + "\"duration\":1371,\"elapsedTime\":" + elapsed + ",\"playbackRate\":1,\"playing\":true"
+                + ",\"timestamp\":" + t0.ToUnixTimeSeconds() + ",\"contentItemIdentifier\":\"" + item + "\"" + artPart + "}";
+        }
+
+        Assert.Equal(1, monitor.ReadMacSystemMedia(Frame("A", 600, true), t0.AddSeconds(1)).Item1!.ArtId);
+        Assert.Equal(1, monitor.ReadMacSystemMedia(Frame("B", 601, false), t0.AddSeconds(2)).Item1!.ArtId);
+        Assert.Equal(1, monitor.ReadMacSystemMedia(Frame("B", 601, true), t0.AddSeconds(2.5)).Item1!.ArtId);
+        Assert.Equal(1, monitor.ReadMacSystemMedia(Frame("C", 603, true), t0.AddSeconds(4)).Item1!.ArtId);
+        Assert.NotNull(monitor.Art);
+    }
+
     // The first update after a pause can still carry the last play update's ElapsedTime and Timestamp (Spotify: checked);
     // the position must not fall back to where that update left it.
     [Fact]
