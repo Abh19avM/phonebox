@@ -18,6 +18,13 @@
   release at another one, so a value hovering around the limit does not flap: *above 35, release at 32*. The editor
   marks a release value on the wrong side of the threshold, and settings refuse it. This completes #242 (the "no
   update for N seconds" condition and `>=` / `<=` came in 0.9.21). Asked in #242 by [menes97](https://github.com/menes97).
+- **Windows: follow the computer lock, sleep and resume (#997)**: a new Kiosk option, **Follow the computer lock, sleep
+  and resume** (off by default), over adb on the phone chosen in **Phone to use** only. Locking Windows puts the phone to
+  sleep and unlocking wakes it and brings the panel forward; suspending sends one best-effort sleep key, and resuming
+  wakes again a phone PhoneBox put to sleep itself (after the unlock when Windows locks on resume). A PIN, pattern or
+  password lock screen is never passed, and nothing is started once Windows is ending the session (#179), so shutdown
+  stays with Power standby. With Power standby on, a locked session also makes the panel let go of its screen hold until
+  you unlock (for the phone Power standby acts on). Asked in #997 by [snipeTR](https://github.com/snipeTR).
 
 ## 0.11.1 — 2026-12-12
 

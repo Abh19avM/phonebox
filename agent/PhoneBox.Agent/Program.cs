@@ -836,6 +836,8 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
         toggles = Shortcuts.States(sp.GetRequiredService<ConfigStore>().Get(), push, sp.GetRequiredService<AudioControl>()),
         cycles = Shortcuts.CycleStates(sp.GetRequiredService<ConfigStore>().Get()),
         phoneMic = sp.GetRequiredService<PhoneMic>().PhoneState(),
+        // Windows "follow the computer lock": while the session is locked, a panel with Standby on lets go of its screen hold
+        sessionLocked = WindowsSessionState.Locked,
     };
 }
 

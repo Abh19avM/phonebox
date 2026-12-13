@@ -2,11 +2,15 @@ using System.Runtime.InteropServices;
 
 namespace PhoneBox.Agent;
 
-/// <summary>Follows the current macOS console session while the option is enabled.</summary>
+/// <summary>
+/// Follows the current macOS console session while the option is enabled. On Windows it runs the lock, sleep and resume
+/// follower instead (<see cref="WindowsSessionPolicy"/>), which listens to Windows' own events.
+/// </summary>
 public sealed class SessionLockMonitor(ConfigStore cfg, AdbReverse adb, ILogger<SessionLockMonitor> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
+        using var windows = StartWindowsFollower();
         var warned = false;
         while (!ct.IsCancellationRequested)
         {
@@ -35,6 +39,18 @@ public sealed class SessionLockMonitor(ConfigStore cfg, AdbReverse adb, ILogger<
                 await Task.Delay(TimeSpan.FromSeconds(5), ct);
             }
         }
+    }
+
+    /// <summary>The Windows follower, or null off Windows (and in the cross-platform build, which has no Windows events).</summary>
+    private WindowsSessionFollower? StartWindowsFollower()
+    {
+#if WINDOWS
+        if (!OperatingSystem.IsWindows()) return null;
+        var policy = new WindowsSessionPolicy(() => cfg.Get().WindowsSession.Follow, () => AdbReverse.SessionEnding, adb.ChosenPhoneControl, log);
+        return new WindowsSessionFollower(new WindowsSessionEvents(), policy);
+#else
+        return null;
+#endif
     }
 }
 

@@ -54,6 +54,8 @@ public sealed class AgentConfig
     public LanConfig Lan { get; set; } = new();
     /// <summary>Settings › Phone connection › Wi-Fi ADB: connect remembered phones again by themselves.</summary>
     public WifiAdbConfig WifiAdb { get; set; } = new();
+    /// <summary>Settings › Display › Kiosk: follow the computer's lock, sleep and resume on Windows.</summary>
+    public WindowsSessionConfig WindowsSession { get; set; } = new();
     public UpdateConfig Updates { get; set; } = new();
     public ClaudeConfig Claude { get; set; } = new();
     /// <summary>Symbols for the Stocks widget watchlist.</summary>
@@ -1865,6 +1867,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
         c.Lan ??= new();
         c.WifiAdb ??= new();
+        c.WindowsSession ??= new();
         c.Updates ??= new();
         c.Ping ??= new();
         c.Ping.Host = c.Ping.Host?.Trim() ?? "";

@@ -14,6 +14,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
   track when the queue is redrawn; scroll to the playing track once the widget has layout; read only while its page is
   really shown (not on ticks for another page, nor while idle or at night); publish the song and its queue as one
   snapshot; and tie a tap to the session that drew the row, so a switch between apps can't play the wrong track.
+- **Windows lock and sleep, review notes** ([#1657](https://github.com/ersinkoc/phonebox/pull/1657)): the
+  keyguard-refusal fixture should make argument five the one under test; return whether the connecting phone was
+  actually handled; phones that already slept stay asleep after unlock; initialize the current Windows lock state
+  before accepting phone connections; send the initial lock value after each WebView load; refresh the lock flag from
+  native standby probes.
 - **Minor review notes left from the 2026-12-11 batches:** USB: no writes after the device map fails to load, and
   the phone-side `/api/mail` exposure checked again ([#1615](https://github.com/ersinkoc/phonebox/pull/1615)); Linux notifications: the five-second stop limit while
   the queue is being processed; Custom HTML swipe with a non-scrollable `pan-x` element; Mail: refused passwords stay
@@ -44,12 +49,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   pairing link" documented in SETUP.md with a "send it only to your own device" note; in the app, "Paste a pairing
   link" (clipboard read on tap, only a complete link, the same confirmation with the check code). No short typed code:
   it can't carry the certificate fingerprint.
-- **Follow the computer lock, sleep and resume on Windows** ([#997](https://github.com/ersinkoc/phonebox/issues/997)):
-  the macOS lock option on Windows too, off by default, over adb on the phone chosen in **Phone to use** only: lock
-  sleeps it, unlock wakes it and brings the panel forward; suspend sends one best-effort sleep key, and resume wakes
-  again a phone the agent put to sleep itself (after unlock when the lock option is on). Never past a secure lock
-  screen. Shutdown stays with Standby `data`: no process starts once the session is ending (#179). Over Wi-Fi, with
-  Standby on, a locked session makes the panel drop its screen hold until unlock.
+- **Follow the computer lock: panels on the Wi-Fi port** ([#997](https://github.com/ersinkoc/phonebox/issues/997)):
+  Power standby only acts on the phone chosen in **Phone to use** (USB or Wi-Fi ADB), so a panel that connects only
+  over the agent's Wi-Fi port keeps its screen on while Windows is locked. Letting standby reach such a panel, with the
+  lock as one more reason to release the screen hold, needs its own gating and is not part of the lock option shipped.
 - **Notifications: unread count** ([#991](https://github.com/ersinkoc/phonebox/issues/991)): one "last seen" time stored
   with the notes on the phone; a count in the widget title and a dot on unread notes, read after about 3 s on the open
   page (screen on, no night screen) or a tap; notes stored before the update count as read. A widget option, off by

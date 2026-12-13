@@ -12,7 +12,7 @@ namespace PhoneBox.Agent;
 /// <see cref="UsbLink"/>). When a phone is newly plugged in, wakes it and opens the panel
 /// (unless Settings › Display › open on connect is off).
 /// </summary>
-public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEndpoint? endpoint = null, UsbLink? usb = null,
+public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEndpoint? endpoint = null, UsbLink? usb = null,
     IHostApplicationLifetime? lifetime = null, AdbAutoConnect? auto = null) : BackgroundService
 {
     public const string PanelActivity = "net.oxog.phonebox.deskpanel/.MainActivity";
@@ -968,6 +968,10 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             {
                 await SyncSessionAsync(ct, force: true);
             }
+            else if (await HoldWhileLockedAsync(device, ct))
+            {
+                // a locked Windows session with the option on: the phone is not lit (see WindowsSessionPolicy)
+            }
             else
             {
                 await LightPanel(device, adb, why, ct);
@@ -1326,6 +1330,10 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             if (cfg.Get().Display.FollowComputerLock && OperatingSystem.IsMacOS())
             {
                 await SyncSessionAsync(ct, force: true);
+            }
+            else if (await HoldWhileLockedAsync(d, ct))
+            {
+                // a locked Windows session with the option on: the phone is not lit (see WindowsSessionPolicy)
             }
             else if (cfg.Get().Display.OpenOnConnect)
             {
