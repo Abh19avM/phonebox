@@ -766,59 +766,140 @@ const markListening = (owner, on) => {
   document.body.classList.toggle('pb-listening', listeners.size > 0);
 };
 
-function listening(box, key) {
-  const state = h('div', 'deck-caption', t('w.listeningOff')); let ctl = null, context = null, next = 0, check = 0;
-  const me = {};
-  const stop = () => { ctl?.abort(); ctl = null; context?.close(); context = null; clearInterval(check); toggle.textContent = t('w.listen'); state.textContent = t('w.listeningOff'); markListening(me, false); };
-  const toggle = button(t('w.listen'), async () => {
-    if (ctl) { stop(); return; }
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio || !window.ReadableStream) throw new Error(tp('This WebView does not support live audio'));
-    const mine = new Audio(); context = mine; await mine.resume();
-    if (context !== mine) return;   // stopped or destroyed while the audio was starting
-    ctl = new AbortController(); toggle.textContent = t('w.stopListening');
-    markListening(me, true);
-    state.textContent = t('w.listeningOn');
-    const own = ctl;
-    check = setInterval(() => { const r = box.getBoundingClientRect(); if (document.hidden || r.right <= 0 || r.left >= innerWidth) stop(); }, 250);
-    (async () => {
-      try {
-        // the agent listens only for a Listen widget this phone shows, named as pageId/widgetId
-        const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });
-        if (!response.ok || !response.body) throw new Error(tp('Listening is unavailable'));
-        const reader = response.body.getReader(), decoder = new TextDecoder(); let text = '';
-        while (ctl === own) {
-          const chunk = await reader.read(); if (chunk.done) break;
-          text += decoder.decode(chunk.value, { stream: true });
-          if (text.length > 1e6) throw new Error(tp('Invalid audio stream'));
-          let newline;
-          while ((newline = text.indexOf('\n')) >= 0) {
-            const packet = JSON.parse(text.slice(0, newline)); text = text.slice(newline + 1);
-            if (!packet.data || !context) continue;
-            const raw = Uint8Array.from(atob(packet.data), c => c.charCodeAt(0)); const view = new DataView(raw.buffer);
-            const bytes = packet.bits / 8, frames = raw.length / bytes / packet.channels;
-            if (!Number.isInteger(frames) || ![16, 32].includes(packet.bits)) throw new Error(tp('Unsupported audio format'));
-            const buffer = context.createBuffer(packet.channels, frames, packet.rate);
-            for (let channel = 0; channel < packet.channels; channel++) {
-              const samples = buffer.getChannelData(channel);
-              for (let frame = 0; frame < frames; frame++) {
-                const offset = (frame * packet.channels + channel) * bytes;
-                samples[frame] = packet.encoding === 'IeeeFloat' ? view.getFloat32(offset, true)
-                  : packet.bits === 16 ? view.getInt16(offset, true) / 32768 : view.getInt32(offset, true) / 2147483648;
-              }
-            }
-            const source = context.createBufferSource(); source.buffer = buffer; source.connect(context.destination);
-            if (next < context.currentTime || next > context.currentTime + 0.5) next = context.currentTime + 0.06;
-            source.start(next); next += buffer.duration;
+// One shared player for every Listen widget, so every button shows and stops the same stream. By default it
+// keeps the old guard: it stops when the widget that started it leaves the screen (or the panel is hidden), so
+// the computer's sound never plays unnoticed. A widget with "Keep playing on other pages" (#1364) instead keeps
+// playing across page switches — the agent only checks that the widget named at start is on an enabled page this
+// phone shows, not which page is showing now — and a visible sign stays on the panel while it plays, also a stop.
+const listenPlayer = { ctl: null, context: null, next: 0, views: new Set(), keep: false, check: 0, sign: null };
+const paintListenViews = () => {
+  for (const paint of listenPlayer.views) paint();
+  if (!listenPlayer.sign) {
+    listenPlayer.sign = h('button', 'pb-listen-sign');
+    listenPlayer.sign.type = 'button';
+    listenPlayer.sign.onclick = () => stopListenPlayer();
+    document.body.appendChild(listenPlayer.sign);
+  }
+  const sign = listenPlayer.sign;
+  sign.textContent = '🎧 ' + t('w.listeningOn');
+  sign.setAttribute('aria-label', sign.textContent);
+  sign.hidden = !(listenPlayer.ctl && listenPlayer.keep);
+};
+const stopListenPlayer = () => {
+  listenPlayer.ctl?.abort(); listenPlayer.ctl = null;
+  listenPlayer.context?.close(); listenPlayer.context = null; listenPlayer.next = 0;
+  clearInterval(listenPlayer.check); listenPlayer.check = 0; listenPlayer.keep = false;
+  markListening(listenPlayer, false); paintListenViews();
+};
+async function startListenPlayer(key, box, keep) {
+  if (listenPlayer.ctl) return;
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio || !window.ReadableStream) { fail(new Error(tp('This WebView does not support live audio'))); return; }
+  const mine = new Audio();
+  const own = new AbortController();
+  listenPlayer.ctl = own; listenPlayer.context = mine;
+  try {
+    await mine.resume();
+  } catch (e) {
+    if (listenPlayer.ctl === own) { listenPlayer.ctl = null; listenPlayer.context = null; }
+    mine.close();
+    if (!own.signal.aborted) fail(e);
+    return;
+  }
+  if (listenPlayer.ctl !== own || listenPlayer.context !== mine) { mine.close(); return; }   // stopped while starting
+  listenPlayer.keep = !!keep;
+  markListening(listenPlayer, true); paintListenViews();
+  listenPlayer.check = setInterval(() => {
+    if (document.hidden) stopListenPlayer();
+    else if (!keep) {
+      const r = box.getBoundingClientRect();
+      const stackItem = box.closest('.stack-item');   // a stack card rotated away is hidden in place, still in bounds
+      if (r.right <= 0 || r.left >= innerWidth || (stackItem && !stackItem.classList.contains('active'))) stopListenPlayer();
+    }
+  }, 250);
+  try {
+    // the agent listens only for a Listen widget this phone shows, named as pageId/widgetId
+    const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });
+    if (!response.ok || !response.body) throw new Error(tp('Listening is unavailable'));
+    const reader = response.body.getReader(), decoder = new TextDecoder(); let text = '';
+    while (listenPlayer.ctl === own) {
+      const chunk = await reader.read(); if (chunk.done) break;
+      text += decoder.decode(chunk.value, { stream: true });
+      if (text.length > 1e6) throw new Error(tp('Invalid audio stream'));
+      let newline;
+      while ((newline = text.indexOf('\n')) >= 0) {
+        const packet = JSON.parse(text.slice(0, newline)); text = text.slice(newline + 1);
+        if (!packet.data) continue;
+        const raw = Uint8Array.from(atob(packet.data), c => c.charCodeAt(0)); const view = new DataView(raw.buffer);
+        const bytes = packet.bits / 8, frames = raw.length / bytes / packet.channels;
+        if (!Number.isInteger(frames) || ![16, 32].includes(packet.bits)) throw new Error(tp('Unsupported audio format'));
+        const buffer = mine.createBuffer(packet.channels, frames, packet.rate);
+        for (let channel = 0; channel < packet.channels; channel++) {
+          const samples = buffer.getChannelData(channel);
+          for (let frame = 0; frame < frames; frame++) {
+            const offset = (frame * packet.channels + channel) * bytes;
+            samples[frame] = packet.encoding === 'IeeeFloat' ? view.getFloat32(offset, true)
+              : packet.bits === 16 ? view.getInt16(offset, true) / 32768 : view.getInt32(offset, true) / 2147483648;
           }
         }
-      } catch (e) { if (!own.signal.aborted) fail(e); }
-      finally { if (ctl === own) stop(); }
-    })();
+        const source = mine.createBufferSource(); source.buffer = buffer; source.connect(mine.destination);
+        let next = listenPlayer.next;
+        if (next < mine.currentTime || next > mine.currentTime + 0.5) next = mine.currentTime + 0.06;
+        source.start(next); listenPlayer.next = next + buffer.duration;
+      }
+    }
+  } catch (e) { if (!own.signal.aborted) fail(e); }
+  finally { if (listenPlayer.ctl === own) stopListenPlayer(); }
+}
+
+// The Listen toggle button itself, for the pc-listen widget and for a media widget that carries its own (#1661):
+// both drive the one shared player above. compact keeps only the headphone glyph (the words stay in the aria-label).
+export function listenToggleButton(key, o, guardBox, compact = false) {
+  let allowed = false;   // the desktop permission from render(); toggle.disabled also flaps while a tap is handled
+  // not awaited: the stream loop runs until stopped, and button() keeps the button disabled while its handler runs
+  const toggle = button(t('w.listen'), async () => {
+    if (listenPlayer.ctl) stopListenPlayer();
+    else startListenPlayer(key, guardBox, o?.keepPlaying === true);
   });
+  const paint = () => {
+    const on = !!listenPlayer.ctl;
+    toggle.textContent = compact ? '🎧' : t(on ? 'w.stopListening' : 'w.listen');
+    toggle.setAttribute('aria-label', t(on ? 'w.stopListening' : 'w.listen'));
+    toggle.setAttribute('aria-pressed', String(on));
+    toggle.classList.toggle('on', on);
+  };
+  listenPlayer.views.add(paint);
   toggle.disabled = true;
-  box.append(toggle, state);
-  return { render(data) { toggle.disabled = !data.allowListening; if (!data.allowListening) state.textContent = tp('Enable listening in desktop settings'); }, destroy: stop };
+  paint();
+  return {
+    toggle,
+    render(data) {
+      allowed = !!data.allowListening;
+      toggle.disabled = !allowed;
+      paint();
+    },
+    destroy() { listenPlayer.views.delete(paint); },
+    get allowed() { return allowed; },
+  };
+}
+
+function listening(box, key, o) {
+  const state = h('div', 'deck-caption', t('w.listeningOff'));
+  const parts = listenToggleButton(key, o, box);
+  const paintCaption = () => {
+    if (listenPlayer.ctl) state.textContent = t('w.listeningOn');
+    else if (parts.allowed) state.textContent = t('w.listeningOff');
+  };
+  listenPlayer.views.add(paintCaption);
+  box.append(parts.toggle, state);
+  return {
+    render(data) {
+      parts.render(data);
+      if (!parts.allowed) state.textContent = tp('Enable listening in desktop settings');
+      else paintCaption();
+    },
+    destroy() { parts.destroy(); listenPlayer.views.delete(paintCaption); },
+  };
 }
 
 // Equalizer: one fader per band (31 Hz to 16 kHz) of the ten-band equalizer the agent runs on this computer's sound
@@ -899,7 +980,7 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'inputs' || mode === 'outputs') render = chooser(box, o, mode === 'inputs' ? 'input' : 'output');
       else if (mode === 'sources' || mode === 'plans') render = chooser(box, o, mode === 'sources' ? 'media' : 'plans');
       else if (mode === 'ptt') component = hold(box, o);
-      else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`);
+      else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`, o);
       else if (['remote', 'seek', 'modes'].includes(mode)) render = mediaView(box, o, mode, heading);
       else if (mode === 'panic' || mode === 'mics-camera-off') {
         box.append(mode === 'panic' ? button(tp('Mute audio + microphones'), () => deckCommand('panic'))

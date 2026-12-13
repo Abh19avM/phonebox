@@ -1,7 +1,7 @@
 import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
-import { invalidateDeckState } from './controls.js';
+import { invalidateDeckState, deckState, listenToggleButton } from './controls.js';
 import { parseWidgets } from './stack.js';
 import { every } from './helpers.js';
 
@@ -302,6 +302,16 @@ W.media = {
       switching = false;
     };
     counter.addEventListener('click', (e) => { e.stopPropagation(); selectPlayer(1); });
+    // optional 🎧 at the end of the controls row: the same shared Listen player as the pc-listen widget (#1661),
+    // started by this widget (the agent authorizes a media widget only with its "listen" option on) and kept
+    // across pages only with its own keepPlaying option. Outside .vol so a narrow card (which hides the volume
+    // row) still shows it
+    let listenParts = null;
+    if (o.listen === true && widgetKey) {
+      listenParts = listenToggleButton(widgetKey, o, box, true);
+      listenParts.toggle.classList.add('m-listen');
+      q('.m-controls').appendChild(listenParts.toggle);
+    }
     let swipe = null;
     top.addEventListener('pointerdown', (e) => { if (!switching) swipe = { x: e.clientX, y: e.clientY, id: e.pointerId, dragging: false }; });
     top.addEventListener('pointermove', (e) => {
@@ -480,6 +490,7 @@ W.media = {
           return;
         }
         if (kind === 'state') stateGen++;
+        if (listenParts) deckState().then((data) => listenParts.render(data)).catch(() => {});
         const usePhoneAudio = !!m?.phone || source === 'phone';
         const a = usePhoneAudio ? phoneAudio() : (perApp ? (D.state?.mediaAudio || D.state?.audio) : D.state?.audio); // the row follows the song shown: the app's own volume only when opted in
         vol.disabled = (!a || a.canControl === false);
@@ -554,7 +565,7 @@ W.media = {
           else { img.classList.remove('on'); setArtColor(null); }
         }
       },
-      destroy() { dropBar(); dropVol(); endScrub(false); cancelVolumeDrag(); },
+      destroy() { dropBar(); dropVol(); endScrub(false); cancelVolumeDrag(); listenParts?.destroy(); },
     };
   },
 };

@@ -113,3 +113,5 @@ input.deck-mic-big-slider::-moz-range-track{width:8px}input.deck-mic-big-slider:
 [dir="rtl"] .radio-carousel .radio-card,[dir="rtl"] .deck-trackpad-surface{direction:rtl}
 /* Phone queue (#1638): the track the phone plays now, in the accent colour; the button to the phone's music switch */
 .sq-item.active{background:#ffffff14}.sq-item.active .sq-name{color:var(--accent,#1db954)}.deck-empty .pq-open{margin-top:8px}
+.pb-listen-sign{position:fixed;top:6px;right:8px;z-index:80;max-width:70vw;color:inherit;background:#00000080;border:1px solid #ffffff30;border-radius:999px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;touch-action:manipulation}.pb-listen-sign[hidden]{display:none}
+.m-listen.on{background:var(--accent,#60a5fa);color:#111827}.m-listen:disabled{opacity:.4}

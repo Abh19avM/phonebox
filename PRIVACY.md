@@ -444,7 +444,11 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
 - **Listening to the computer's sound on the phone** (Listen to PC audio; Windows, and Linux on PipeWire): off until
   **Allow PC audio listening** is turned on in the desktop settings (on Linux its own switch, `controls.linuxListening`,
   so a choice made before Linux could listen is not taken as consent), and then only while you start it on the phone
-  from a Listen to PC audio widget on a page it shows: the agent checks the widget, not only the phone's token. The
+  from a Listen to PC audio widget on a page it shows, or from a media widget with its Listen option on: the agent
+  checks the widget, not only the phone's token.
+  By default listening also stops as soon as that widget leaves the screen; a widget with **Keep playing on other
+  pages** on (off by default) keeps playing while another page is shown, still stopping when the panel is hidden,
+  and the panel shows a 🎧 sign the whole time (tap it, or any Listen button, to stop). The
   agent streams what one output plays: on Windows the output picked under **Settings › Control Deck › Output to listen
   to** (the default output unless one is picked), through loopback; on Linux the default output's monitor through
   `parec`, never moved or first linked to a microphone. It goes to that phone only, over your USB or Wi-Fi connection,

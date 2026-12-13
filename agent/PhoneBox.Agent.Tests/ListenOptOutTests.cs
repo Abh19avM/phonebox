@@ -10,6 +10,11 @@ internal static class ListenTestConfig
     public const string On = """{"controls":{"allowListening":true,"linuxListening":true},"pages":[{"id":"p","enabled":true,"widgets":[{"id":"l","type":"pc-listen"}]}]}""";
     public const string Off = """{"controls":{"allowListening":false,"linuxListening":false},"pages":[{"id":"p","enabled":true,"widgets":[{"id":"l","type":"pc-listen"}]}]}""";
     public const string NoWidget = """{"controls":{"allowListening":true,"linuxListening":true},"pages":[{"id":"p","enabled":true,"widgets":[{"id":"m","type":"media"}]}]}""";
+    /// <summary>The media widget carrying its own Listen button (its "listen" option on), and the same with it off.</summary>
+    public const string MediaListenOn = """{"controls":{"allowListening":true,"linuxListening":true},"pages":[{"id":"p","enabled":true,"widgets":[{"id":"m","type":"media","options":{"listen":true}}]}]}""";
+    public const string MediaListenOff = """{"controls":{"allowListening":true,"linuxListening":true},"pages":[{"id":"p","enabled":true,"widgets":[{"id":"m","type":"media","options":{"listen":false}}]}]}""";
+    public const string MediaListenNoOptIn = """{"controls":{"allowListening":false,"linuxListening":false},"pages":[{"id":"p","enabled":true,"widgets":[{"id":"m","type":"media","options":{"listen":true}}]}]}""";
+    public const string MediaWidget = "p/m";
     /// <summary>Only the old key, as a config from before Linux could listen.</summary>
     public const string OldKeyOnly = """{"controls":{"allowListening":true},"pages":[{"id":"p","enabled":true,"widgets":[{"id":"l","type":"pc-listen"}]}]}""";
 }
@@ -186,6 +191,15 @@ public sealed class ListenWidgetTests : IDisposable
     {
         if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux())) return;
         Assert.Equal(1, (await Ask(ListenTestConfig.On, ListenTestConfig.Widget)).Listens);
+    }
+
+    [Fact]
+    public async Task AMediaWidgetWithItsListenOptionListens()
+    {
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux())) return;
+        Assert.Equal(1, (await Ask(ListenTestConfig.MediaListenOn, ListenTestConfig.MediaWidget)).Listens);
+        Assert.Equal((403, 0), await Ask(ListenTestConfig.MediaListenOff, ListenTestConfig.MediaWidget)); // option off: no capture
+        Assert.Equal((403, 0), await Ask(ListenTestConfig.MediaListenNoOptIn, ListenTestConfig.MediaWidget)); // desktop opt-in still required
     }
 
     [Fact]

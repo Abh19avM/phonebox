@@ -784,14 +784,17 @@ public sealed partial class ControlDeck : BackgroundService
         OperatingSystem.IsLinux() ? c.Controls.LinuxListening : OperatingSystem.IsWindows() && c.Controls.AllowListening;
 
     /// <summary>
-    /// Whether this phone may listen now: the opt-in is on and the phone shows a "Listen to PC audio" widget, named as
-    /// "pageId/widgetId", on an enabled page (as Spectrum bars need their widget). Without it no capture starts, so the
-    /// phone token alone does not open the computer's audio.
+    /// Whether this phone may listen now: the opt-in is on and the phone shows a widget that carries listening — a
+    /// "Listen to PC audio" widget, or a media widget with its Listen option on — named as "pageId/widgetId" on an
+    /// enabled page (as Spectrum bars need their widget). Without it no capture starts, so the phone token alone does
+    /// not open the computer's audio.
     /// </summary>
     internal static bool MayListen(AgentConfig c, string? deviceId, string? widget) =>
-        ListeningAllowed(c) && PanelWidgets.Find(c, deviceId, widget, ListenWidgetType) is not null;
+        ListeningAllowed(c) && (PanelWidgets.Find(c, deviceId, widget, ListenWidgetType) is not null
+            || PanelWidgets.Find(c, deviceId, widget, MediaWidgetType) is { } media && media.Bool("listen") == true);
 
     internal const string ListenWidgetType = "pc-listen";
+    internal const string MediaWidgetType = "media";
 
     public async Task Listen(string? deviceId, string? widget, HttpResponse response, CancellationToken ct)
     {
