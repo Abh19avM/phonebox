@@ -30,11 +30,20 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle   # the Gradle distribution and dependencies, so a download hiccup does not fail the build
+      # Robolectric downloads its Android runtime jar from Maven Central when the unit tests start; a network hiccup there
+      # failed the whole job several times. The jar is cached by Robolectric version (keep the key in step with build.gradle.kts).
+      - name: Cache the Robolectric Android runtime
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.14.1-${{ runner.os }}
       - name: Check Android API compatibility and build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain
+          # one retry: the first run may still hit a network error while it downloads the Robolectric runtime
+          ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain \
+            || ./gradlew lintDebug assembleDebug testDebugUnitTest --no-daemon --console=plain
       - name: Stream lifecycle regression checks (real Kotlin, gated completion)
         run: python3 tools/test-agent-stream.py
       # after the Gradle build, like the step above: it compiles with the Kotlin compiler that build cached, on the JDK 17 set up here
