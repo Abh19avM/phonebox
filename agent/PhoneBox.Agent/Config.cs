@@ -172,6 +172,11 @@ public sealed class AgentConfig
     public ComputerTimeConfig ComputerTime { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
+    /// <summary>Installed plugins the user reviewed (#40): on or off, and the hash of the files approved. Written only by
+    /// the plugin store (<see cref="ConfigStore.UpdatePlugins"/>); a settings save keeps the stored value. Never sent to
+    /// the phone.</summary>
+    [JsonConverter(typeof(PluginApprovalsConverter))]
+    public Dictionary<string, PluginApproval> Plugins { get; set; } = new(StringComparer.Ordinal);
 
     private PhoneConfig? PhoneFor(string? deviceId) =>
         string.IsNullOrWhiteSpace(deviceId) ? null : Phones.FirstOrDefault(p => p.Id == deviceId);
@@ -1689,6 +1694,30 @@ public sealed partial class ConfigStore(string path)
     /// </summary>
     public string? Save(string json, long? expectedVersion = null) => Save(json, expectedVersion, out _);
 
+    /// <summary>
+    /// Changes the plugin approvals (and nothing else) under the settings lock: <paramref name="change"/> gets a copy of
+    /// the current ones and returns the new ones, or null to write nothing. Returns an error message or null.
+    /// </summary>
+    public string? UpdatePlugins(Func<Dictionary<string, PluginApproval>, Dictionary<string, PluginApproval>?> change)
+    {
+        lock (_lock)
+        {
+            RefreshLocked();
+            // a newer file that could not be read is never overwritten with the settings read before it: the user's
+            // hand edit would be lost (a missing file has nothing to lose)
+            if (_stamp != _seen && File.Exists(path)) return "The settings file could not be read; the plugin change was not saved.";
+            var copy = _config.Plugins.ToDictionary(x => x.Key, x => x.Value.Clone(), StringComparer.Ordinal);
+            if (change(copy) is not { } next) return null;
+            // only the approvals change: the rest is written back as it was read, without the settings page's checks,
+            // so a setting those checks would refuse (a hand-edited shortcut) cannot block switching a plugin off
+            var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
+            cfg.Plugins = next;
+            try { WriteLocked(cfg); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The settings could not be written: " + ex.Message; }
+            return null;
+        }
+    }
+
     /// <summary>Same as <see cref="Save(string, long?)"/>, and reports the version it wrote while it still holds the lock.</summary>
     public string? Save(string json, long? expectedVersion, out long savedVersion)
     {
@@ -1729,20 +1758,31 @@ public sealed partial class ConfigStore(string path)
         {
             var before = File.GetLastWriteTimeUtc(path);
             if (expectedVersion is { } expected && before.Ticks != expected) return Conflict;
-            var directory = System.IO.Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-            var tmp = path + ".tmp";
-            // owner-only on macOS/Linux: the file holds the Wi-Fi, webhook and Home Assistant keys
-            AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(cfg, WriteOpts));
-            if (File.Exists(path)) AppPaths.CopyPrivate(path, path + ".bak");
-            File.Move(tmp, path, overwrite: true);
-            Advance(before);
-            _config = cfg;
-            _stamp = _seen = File.GetLastWriteTimeUtc(path);
-            PublishSnapshotLocked();
-            savedVersion = _seen.Ticks;
+            // the plugin approvals come only from UpdatePlugins: any other save (the settings page, a script's PUT, a
+            // phone-side edit) keeps the stored ones, whatever its body says
+            RefreshLocked();
+            cfg.Plugins = _config.Plugins;
+            savedVersion = WriteLocked(cfg);
         }
         return null;
+    }
+
+    /// <summary>Writes <paramref name="cfg"/> as the settings file (under the lock) and returns its version.</summary>
+    private long WriteLocked(AgentConfig cfg)
+    {
+        var before = File.GetLastWriteTimeUtc(path);
+        var directory = System.IO.Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+        var tmp = path + ".tmp";
+        // owner-only on macOS/Linux: the file holds the Wi-Fi, webhook and Home Assistant keys
+        AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(cfg, WriteOpts));
+        if (File.Exists(path)) AppPaths.CopyPrivate(path, path + ".bak");
+        File.Move(tmp, path, overwrite: true);
+        Advance(before);
+        _config = cfg;
+        _stamp = _seen = File.GetLastWriteTimeUtc(path);
+        PublishSnapshotLocked();
+        return _seen.Ticks;
     }
 
     /// <summary>Fills in defaults: builds pages from templates, migrates old pages, generates unique ids.</summary>
@@ -1756,6 +1796,7 @@ public sealed partial class ConfigStore(string path)
         c.Weather.Unit = WeatherUnitJsonConverter.Normalize(c.Weather.Unit);
         c.Weather.Model = WeatherModelJsonConverter.Normalize(c.Weather.Model);
         c.CodexBar ??= new();
+        c.Plugins ??= new(StringComparer.Ordinal);
         // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama, cb_vibe,
         // cb_opencode, cb_zai, cb_minimax, cb_commandcode, cb_cline). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
         c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai" or "minimax" or "commandcode" or "cline").Distinct().ToArray();

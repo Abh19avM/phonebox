@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Plugins, groundwork (#40)**: the agent can read, check and keep plugins (a folder with `plugin.json`, HTML, CSS,
+  JavaScript, an icon and translations) under `plugins/` next to `config.json`, with the user's approval of each
+  plugin's exact files recorded in `config.json` and nothing switched on by itself. There is no Settings screen and no
+  phone side yet, so nothing changes for you in this release; the design is in #1651.
 - **Rules: not, all / any, and a hold (#943)**: a rule can have more than one condition. **+ Condition** in Settings ›
   Rules makes a group that holds when **all** of its conditions hold, or **any** of them; **+ Group** nests a group
   inside a group, up to three levels (20 conditions per rule), and **not** turns a condition or a group around. A new

@@ -105,6 +105,8 @@ builder.Services.AddSingleton(_ => new ShortcutIconUploads(Path.Combine(configDi
 builder.Services.AddSingleton(_ => new SoundUploads(Path.Combine(configDir, "sounds")));
 builder.Services.AddSingleton(_ => new WallpaperStore(configDir));
 builder.Services.AddSingleton(_ => new FontStore(configDir));
+// installed plugins (#40, stage 1): <config dir>/plugins, approvals in config.json; a bad folder never stops the agent
+builder.Services.AddSingleton(sp => new PluginStore(configDir, sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<PluginStore>>()));
 builder.Services.AddSingleton(_ => new PagePictures(Path.Combine(configDir, "page-pictures")));
 builder.Services.AddSingleton<PairingCodes>();
 // The iOS app's cable link: usbmuxd reaches the app's loopback relay, and each authenticated pipe carries the
@@ -742,6 +744,13 @@ app.MapPost("/api/phone-mic/setup", async (ConfigStore cfg, CancellationToken ct
 app.MapPost("/api/phone/open", async (AdbReverse adb) => { await adb.OpenPanelAsync(); return Results.Ok(); });
 
 // Widget types and page templates for the settings page's layout editor.
+// Plugins (#40, stage 1; docs/PLUGINS-DESIGN.md): managed from the settings page only. None of these is in
+// Lan.AllowedOverLan or the USB link's list, and the filter answers 404 on any other port as well. The bundle route is
+// local-only too until the panel uses it.
+PluginApi.Map(app, Port);
+// read the plugin folders at start, so a plugin changed while the agent was stopped is switched off now
+_ = app.Services.GetRequiredService<PluginStore>();
+
 app.MapGet("/api/catalog", () => Results.Text($"{{\"cols\":{Catalog.Cols},\"rows\":{Catalog.Rows},\"maxRows\":{Catalog.MaxRows},\"widgets\":{Catalog.WidgetsJson},\"templates\":{Catalog.TemplatesJson}}}",
     "application/json; charset=utf-8"));
 

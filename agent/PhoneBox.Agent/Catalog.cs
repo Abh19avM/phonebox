@@ -34,7 +34,9 @@ public static class Catalog
 
     private static readonly Dictionary<string, (int MinW, int MinH)> Sizes = LoadSizes();
 
-    public static bool IsWidget(string type) => Sizes.ContainsKey(type);
+    /// <summary>A built-in widget type, or a well-formed plugin widget type (<c>plugin:&lt;id&gt;:&lt;widget&gt;</c>) whether
+    /// or not that plugin is installed and on: a layout keeps such a widget, and the panel shows a placeholder for it.</summary>
+    public static bool IsWidget(string type) => Sizes.ContainsKey(type) || PluginIds.IsWidgetType(type);
 
     public static (int MinW, int MinH) MinSize(string type) => Sizes.TryGetValue(type, out var s) ? s : (1, 1);
 
