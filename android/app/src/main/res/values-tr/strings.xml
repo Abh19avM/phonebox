@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s kodu kabul etmedi. Kod tek kullanımlıktır ve 5 dakika geçerlidir. Bilgisayarda eşleştirmeyi yeniden başlatın.</string>
     <string name="pair_failed_answer">%1$s, %2$d yanıt kodunu döndürdü.</string>
     <string name="pair_failed_certificate">Bilgisayarın sertifikası QR kodundaki sertifikayla eşleşmiyor. Eşleştirmeyi yeniden başlatın.</string>
+    <string name="pair_paste">Eşleştirme bağlantısını yapıştır</string>
+    <string name="pair_paste_empty">Panoda eşleştirme bağlantısı yok. Bilgisayarda “Eşleştirme bağlantısını kopyala” seçeneğini seçin, bağlantıyı bu telefona gönderin, burada kopyalayın ve yeniden deneyin.</string>
+    <string name="pair_paste_invalid">Pano, eksiksiz bir PhoneBox eşleştirme bağlantısı içermiyor. Bağlantının tamamını yeniden kopyalayın ve yeniden deneyin.</string>
     <string name="ok">Tamam</string>
     <string name="webview_failed">Panel bu telefonda çalışamıyor: Android, WebView\'i başlatamadı. Bazı Android 5 telefonlar PhoneBox\'ın ihtiyaç duyduğu WebView sürümlerini çalıştıramıyor.</string>
     <string name="bridge_title">Telefon köprüsü</string>

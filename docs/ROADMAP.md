@@ -59,10 +59,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   warning when **Phone to use** names a phone that is not there, and a decision on whether app updates should reach
   the other phones that have the app, not only the chosen one.
 
-- **Pairing without a camera** ([#988](https://github.com/ersinkoc/phonebox/issues/988)): the existing "Copy the
-  pairing link" documented in SETUP.md with a "send it only to your own device" note; in the app, "Paste a pairing
-  link" (clipboard read on tap, only a complete link, the same confirmation with the check code). No short typed code:
-  it can't carry the certificate fingerprint.
+- **Pairing without a camera, what is left** ([#988](https://github.com/ersinkoc/phonebox/issues/988)): "Paste a
+  pairing link" is in the app's Wi-Fi screen and in SETUP.md. Still to do: say so in the panel's "PC not connected"
+  hint and in the "not paired yet" message (they only mention scanning; panel and app strings in 25 languages). No
+  short typed code: it can't carry the certificate fingerprint.
 - **Follow the computer lock: panels on the Wi-Fi port** ([#997](https://github.com/ersinkoc/phonebox/issues/997)):
   Power standby only acts on the phone chosen in **Phone to use** (USB or Wi-Fi ADB), so a panel that connects only
   over the agent's Wi-Fi port keeps its screen on while Windows is locked. Letting standby reach such a panel, with the

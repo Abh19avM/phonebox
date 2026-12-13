@@ -650,6 +650,31 @@ class MainActivity : Activity(), SensorEventListener {
     private fun handlePairingLink(intent: Intent?) {
         val pairing = AgentLink.PairLink.parse(intent?.data) ?: return
         intent?.data = null // not again after a configuration change
+        confirmPairing(pairing)
+    }
+
+    /**
+     * "Paste a pairing link" (#988, pairing without a camera): reads the clipboard now, because the user tapped the
+     * button, and only for a complete link. It then goes through [confirmPairing], the same confirmation (with the
+     * check code) as a scanned QR code. The text is never logged or kept.
+     */
+    private fun pastePairingLink() {
+        if (isFinishing || isDestroyed) return
+        val context = pairingContext()
+        val item = (getSystemService(CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.primaryClip
+            ?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        // the item's own text (or a link copied as a link), never coerceToText: that could read a file the item points to
+        when (val result = PairingClipboard.accept(item?.text ?: item?.uri?.toString())) {
+            is PairingClipboard.Result.Link -> confirmPairing(result.link)
+            else -> AlertDialog.Builder(this).setTitle(context.getString(R.string.pair_failed_title))
+                .setMessage(context.getString(if (result is PairingClipboard.Result.Empty) R.string.pair_paste_empty else R.string.pair_paste_invalid))
+                .setPositiveButton(context.getString(R.string.ok), null).setOnDismissListener { hideSystemUi() }.show().pairingButtons(context)
+        }
+    }
+
+    /** Asks before pairing: the computer, its addresses and the check code the computer shows, from a QR code or a pasted link. */
+    private fun confirmPairing(pairing: AgentLink.PairLink) {
+        if (isFinishing || isDestroyed) return
         val context = pairingContext()
         AlertDialog.Builder(this)
             .setTitle(context.getString(R.string.pair_title))
@@ -677,7 +702,10 @@ class MainActivity : Activity(), SensorEventListener {
         val info = link.connectionInfo()
         if (info == null) {
             AlertDialog.Builder(this).setTitle(context.getString(R.string.conn_title)).setMessage(context.getString(R.string.conn_not_paired))
-                .setPositiveButton(context.getString(R.string.ok), null).setOnDismissListener { hideSystemUi() }.show().pairingButtons(context)
+                .setPositiveButton(context.getString(R.string.ok), null)
+                .setNeutralButton(context.getString(R.string.pair_paste)) { _, _ -> pastePairingLink() }
+                .setOnDismissListener { hideSystemUi() }.show().pairingButtons(context)
+                .also { it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
             return
         }
         val none = context.getString(R.string.conn_none)
@@ -713,6 +741,13 @@ class MainActivity : Activity(), SensorEventListener {
             })
         }
         val reconnect = { stream.stop(); if (resumed) stream.start() }
+        var settings: AlertDialog? = null
+        // pairing another computer without a camera: the buttons of this dialog are all taken, so this one sits in the body
+        body.addView(android.widget.Button(this).apply {
+            text = context.getString(R.string.pair_paste)
+            isAllCaps = false
+            setOnClickListener { settings?.dismiss(); pastePairingLink() }
+        })
         AlertDialog.Builder(this)
             .setTitle(context.getString(R.string.conn_title))
             .setView(android.widget.ScrollView(this).apply { addView(body) })
@@ -737,7 +772,7 @@ class MainActivity : Activity(), SensorEventListener {
             .setOnDismissListener { hideSystemUi() }
             .show()
             .pairingButtons(context)
-            .also { it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
+            .also { settings = it; it.getButton(AlertDialog.BUTTON_NEUTRAL)?.isAllCaps = false }
     }
 
     private fun pair(pairing: AgentLink.PairLink, context: Context) {

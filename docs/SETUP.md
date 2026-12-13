@@ -357,6 +357,17 @@ Then pair the phone in one of two ways:
   A phone paired this way only uses Wi-Fi: plugging it into the PC does not wake it or open the panel, there is no
   USB fallback when Wi-Fi drops, and app updates come over Wi-Fi when you tap the update notice (see [Updates](#updates))
   instead of over USB.
+- **Without a cable and without a camera:** a phone whose camera cannot scan the QR code (a broken camera, a screen
+  the camera cannot read) pairs with the same link as text. In the **Pair a phone over Wi-Fi** window click **Copy the
+  pairing link**, send the link to the phone (a note to yourself, a message to your own account, a file share), and
+  copy it there. In the app tap the red **PC not connected** label at the top (or open the page overview and tap
+  **Wi-Fi**), then tap **Paste a pairing link**. The app reads the clipboard only when you tap it, accepts only one
+  complete pairing link (anything else is refused with a message and nothing is paired), and then asks the same
+  question as for the QR code: the computer, its addresses and the check code the window shows. Compare the code
+  before you tap **Pair**. The link is the QR code as text: the same 5 minutes, the same single use, so copy it again
+  if it expired. **Send the link only to your own device: anyone who has it, within those 5 minutes, can pair.** There
+  is no short code to type on the phone instead: a short code cannot carry the certificate fingerprint that the phone
+  pins, so it would not protect against another computer on the network answering in your computer's place.
 - **Over USB:** plug the phone in once.
 
 Either way the phone gets the PC's addresses, a secret key and the fingerprint of the agent's self-signed TLS

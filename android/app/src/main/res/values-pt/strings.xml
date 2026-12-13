@@ -11,6 +11,9 @@
     <string name="pair_failed_code">O %1$s não aceitou o código: ele funciona uma vez e por 5 minutos.Recomece a emparelhar no computador.</string>
     <string name="pair_failed_answer">%1$s respondeu a %2$d .</string>
     <string name="pair_failed_certificate">O computador tem um certificado diferente do código QR. Inicie o emparelhamento novamente.</string>
+    <string name="pair_paste">Colar um link de emparelhamento</string>
+    <string name="pair_paste_empty">Não há nenhum link de emparelhamento na área de transferência. No computador, escolha “Copie o link de emparelhamento”, envie o link para este telemóvel, copie-o aqui e tente novamente.</string>
+    <string name="pair_paste_invalid">A área de transferência não contém um link de emparelhamento completo do PhoneBox. Copie novamente o link inteiro e tente outra vez.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">O painel não pode funcionar neste telemóvel: o Android não conseguiu iniciar o WebView. Alguns telemóveis com Android 5 não conseguem executar as versões do WebView de que o PhoneBox precisa.</string>
     <string name="bridge_title">Ponte do telemóvel</string>

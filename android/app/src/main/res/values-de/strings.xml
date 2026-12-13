@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s hat den Code nicht akzeptiert: Er funktioniert einmal und für 5 Minuten.Starten Sie die Kopplung erneut auf dem Computer.</string>
     <string name="pair_failed_answer">%1$s antwortete auf %2$d .</string>
     <string name="pair_failed_certificate">Der Computer verfügt über ein anderes Zertifikat als den Code QR. Starten Sie die Kopplung erneut.</string>
+    <string name="pair_paste">Pairing-Link einfügen</string>
+    <string name="pair_paste_empty">In der Zwischenablage liegt kein Pairing-Link. Wählen Sie am Computer „Kopieren Sie den Pairing-Link“, senden Sie den Link an dieses Telefon, kopieren Sie ihn hier und versuchen Sie es erneut.</string>
+    <string name="pair_paste_invalid">Die Zwischenablage enthält keinen vollständigen PhoneBox-Pairing-Link. Kopieren Sie den ganzen Link erneut und versuchen Sie es noch einmal.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Das Panel läuft auf diesem Telefon nicht: Android konnte sein WebView nicht starten. Manche Android-5-Telefone können die WebView-Versionen, die PhoneBox braucht, nicht ausführen.</string>
     <string name="bridge_title">Telefonbrücke</string>

@@ -366,7 +366,10 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   reads the phone's clipboard only when you ask it to (Send to Mac in the text-selection menu, the Share sheet, a
   Quick Settings tile or a button on the service's notification); it never sends a clip Android marks as sensitive.
   Text that another app hands to Send to Mac (the selection menu, the Share sheet) is shown first and sent only when
-  you tap **Send to Mac**. To pick up again after a dropped connection, the phone keeps the number of the last
+  you tap **Send to Mac**. **Paste a pairing link** (in the app's Wi-Fi connection screen, for pairing without a
+  camera) reads the clipboard once, when you tap it, and only checks whether it holds a PhoneBox pairing link: any
+  other text is dropped at once, and a link is shown for your confirmation and then used only to pair, never logged
+  or stored. To pick up again after a dropped connection, the phone keeps the number of the last
   clipboard event in memory (not the text) and sends it when it reconnects. **On Android 9 and older, every app on the
   phone can read the clipboard at any time**, not only the app in front: there, text you copy on the Mac is readable
   by all apps installed on the phone. Android 10 and later let only the app in front (and the keyboard) read it.

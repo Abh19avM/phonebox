@@ -335,7 +335,7 @@ body.controls-top .battery-reminder { top: 84px; }
   position: fixed; top: 8px; right: var(--pad-r); z-index: 6; display: none;
   font-size: 11.5px; padding: 3px 10px; border-radius: 99px; background: rgba(239, 68, 68, .18); color: #fca5a5;
 }
-body.offline #offline { display: flex; align-items: center; gap: 5px; }
+body.offline #offline { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 /* Wake-on-LAN: under the offline pill, only while the PC is unreachable (main.js shows it when the app can wake it) */
 #wake { position: fixed; top: 38px; right: var(--pad-r); z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 280px; }
 body.night #wake { z-index: 31; }

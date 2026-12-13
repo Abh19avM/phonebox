@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s ने कोड स्वीकार नहीं किया। कोड एक बार इस्तेमाल किया जा सकता है और 5 मिनट तक मान्य है। कंप्यूटर पर फिर से पेयरिंग शुरू करें।</string>
     <string name="pair_failed_answer">%1$s ने प्रतिक्रिया कोड %2$d लौटाया।</string>
     <string name="pair_failed_certificate">कंप्यूटर का सर्टिफ़िकेट QR कोड में दिए गए सर्टिफ़िकेट से अलग है। फिर से पेयरिंग शुरू करें।</string>
+    <string name="pair_paste">जोड़ी लिंक पेस्ट करें</string>
+    <string name="pair_paste_empty">क्लिपबोर्ड में कोई जोड़ी लिंक नहीं है। कंप्यूटर पर “जोड़ी लिंक की नक़ल लें” चुनें, लिंक को इस फ़ोन पर भेजें, यहाँ कॉपी करें और फिर से कोशिश करें।</string>
+    <string name="pair_paste_invalid">क्लिपबोर्ड में PhoneBox का पूरा जोड़ी लिंक नहीं है। पूरा लिंक फिर से कॉपी करें और दोबारा कोशिश करें।</string>
     <string name="ok">ठीक है</string>
     <string name="webview_failed">इस फ़ोन पर पैनल नहीं चल सकता: Android अपना WebView शुरू नहीं कर सका। कुछ Android 5 फ़ोन वे WebView संस्करण नहीं चला सकते जिनकी PhoneBox को ज़रूरत है।</string>
     <string name="bridge_title">फ़ोन ब्रिज</string>

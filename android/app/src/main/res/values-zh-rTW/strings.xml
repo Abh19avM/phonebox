@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s 未接受代碼。代碼只能使用一次，有效期限為 5 分鐘。請在電腦上重新開始配對。</string>
     <string name="pair_failed_answer">%1$s 傳回回應代碼 %2$d。</string>
     <string name="pair_failed_certificate">電腦的憑證與 QR 碼中的憑證不符。請重新開始配對。</string>
+    <string name="pair_paste">貼上配對連結</string>
+    <string name="pair_paste_empty">剪貼簿中沒有配對連結。請在電腦上選擇「複製配對連結」，將連結傳送到這支手機，在此複製後再試一次。</string>
+    <string name="pair_paste_invalid">剪貼簿中沒有完整的 PhoneBox 配對連結。請重新複製整個連結後再試一次。</string>
     <string name="ok">確定</string>
     <string name="webview_failed">面板無法在這支手機上執行：Android 無法啟動 WebView。部分 Android 5 手機無法執行 PhoneBox 需要的 WebView 版本。</string>
     <string name="bridge_title">手機橋接</string>

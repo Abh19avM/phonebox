@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s ไม่ยอมรับรหัส รหัสใช้ได้ครั้งเดียวและหมดอายุใน 5 นาที เริ่มจับคู่ใหม่บนคอมพิวเตอร์</string>
     <string name="pair_failed_answer">%1$s ส่งรหัสตอบกลับ %2$d</string>
     <string name="pair_failed_certificate">ใบรับรองของคอมพิวเตอร์ไม่ตรงกับข้อมูลในรหัส QR โปรดเริ่มจับคู่ใหม่</string>
+    <string name="pair_paste">วางลิงก์การจับคู่</string>
+    <string name="pair_paste_empty">ไม่มีลิงก์การจับคู่ในคลิปบอร์ด บนคอมพิวเตอร์ให้เลือก “คัดลอกลิงก์การจับคู่” ส่งลิงก์มายังโทรศัพท์เครื่องนี้ คัดลอกที่นี่ แล้วลองอีกครั้ง</string>
+    <string name="pair_paste_invalid">คลิปบอร์ดไม่มีลิงก์การจับคู่ PhoneBox ที่ครบถ้วน โปรดคัดลอกลิงก์ทั้งหมดอีกครั้งแล้วลองใหม่</string>
     <string name="ok">ตกลง</string>
     <string name="webview_failed">แผงไม่สามารถทำงานบนโทรศัพท์เครื่องนี้ได้: Android ไม่สามารถเริ่ม WebView ได้ โทรศัพท์ Android 5 บางรุ่นไม่สามารถใช้ WebView เวอร์ชันที่ PhoneBox ต้องการได้</string>
     <string name="bridge_title">สะพานเชื่อมโทรศัพท์</string>

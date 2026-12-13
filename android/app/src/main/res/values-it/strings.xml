@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s non ha accettato il codice: funziona una volta e per 5 minuti, ricominciare l\'accoppiamento sul computer.</string>
     <string name="pair_failed_answer">%1$s ha risposto a %2$d .</string>
     <string name="pair_failed_certificate">Il computer dispone di un certificato diverso da quello indicato dal codice QR.</string>
+    <string name="pair_paste">Incolla un link di abbinamento</string>
+    <string name="pair_paste_empty">Negli appunti non c\'è nessun link di abbinamento. Sul computer scegli “Copia il link di abbinamento”, invia il link a questo telefono, copialo qui e riprova.</string>
+    <string name="pair_paste_invalid">Gli appunti non contengono un link di abbinamento PhoneBox completo. Copia di nuovo l\'intero link e riprova.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Il pannello non può funzionare su questo telefono: Android non è riuscito ad avviare la sua WebView. Alcuni telefoni Android 5 non possono eseguire le versioni di WebView di cui PhoneBox ha bisogno.</string>
     <string name="bridge_title">Ponte telefono</string>

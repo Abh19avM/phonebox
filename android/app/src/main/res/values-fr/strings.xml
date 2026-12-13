@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s n\'a pas accepté le code: il fonctionne une fois et pendant 5 minutes.Recommencez l\'appariement sur l\'ordinateur.</string>
     <string name="pair_failed_answer">%1$s a répondu à %2$d .</string>
     <string name="pair_failed_certificate">L\'ordinateur possède un certificat différent de celui indiqué par le code QR.</string>
+    <string name="pair_paste">Coller un lien d\'appairage</string>
+    <string name="pair_paste_empty">Le presse-papiers ne contient aucun lien d\'appairage. Sur l\'ordinateur, choisissez « Copier le lien d\'appariement », envoyez le lien à ce téléphone, copiez-le ici et réessayez.</string>
+    <string name="pair_paste_invalid">Le presse-papiers ne contient pas de lien d\'appairage PhoneBox complet. Copiez de nouveau le lien en entier et réessayez.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Le panneau ne peut pas fonctionner sur ce téléphone : Android n\'a pas pu démarrer son WebView. Certains téléphones Android 5 ne peuvent pas exécuter les versions de WebView dont PhoneBox a besoin.</string>
     <string name="bridge_title">Passerelle téléphone</string>

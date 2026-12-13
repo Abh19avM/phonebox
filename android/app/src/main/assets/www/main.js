@@ -4635,6 +4635,15 @@ $('wake')?.querySelector('button').addEventListener('click', () => {
   wakeRender();
 });
 
+// In the app, the "PC not connected" pill opens the Wi-Fi connection screen, which has Paste a pairing link: a phone that
+// is not paired yet has no other way to reach it without the overview (#988).
+$('offline')?.addEventListener('click', (e) => {
+  if (!bridge?.connectionSettings) return;
+  e.stopPropagation();
+  haptic();
+  bridge.connectionSettings();
+});
+
 export function setOnline(on) {
   document.body.classList.toggle('offline', !on);
   if (on) { wakeAt = 0; clearInterval(wakeTicker); wakeTicker = 0; }

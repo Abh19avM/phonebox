@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Pairing without a camera (#988)**: in the app, the **Wi-Fi** screen (the red **PC not connected** label, or Wi-Fi
+  in the page overview) has a new **Paste a pairing link** button (also on the "not paired yet" message). Copy the
+  link with **Copy the pairing link** in the computer's **Pair a phone over Wi-Fi** window, send it to the phone and
+  paste it: the app reads the clipboard only when you tap the button, accepts only one complete pairing link (the same
+  checks as the QR code; anything else is refused with a message and the text is never logged), and shows the same
+  confirmation as the QR code, with the check code to compare. There is no short typed code: it could not carry the
+  certificate fingerprint the phone pins. Send the link only to your own device: anyone who has it during its 5
+  minutes can pair. The strings are translated in all 25 languages. SETUP.md has the steps.
+
 ## 0.11.2 — 2026-12-13
 
 - **Plugins, groundwork (#40)**: the agent can read, check and keep plugins (a folder with `plugin.json`, HTML, CSS,

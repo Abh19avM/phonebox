@@ -11,6 +11,9 @@
     <string name="pair_failed_code">لم يقبل ⁨%1$s⁩ الرمز. يمكن استخدام الرمز مرة واحدة فقط، وتستمر صلاحيته 5 دقائق. ابدأ الاقتران مجددًا على الكمبيوتر.</string>
     <string name="pair_failed_answer">ردّ ⁨%1$s⁩ برمز الاستجابة ⁨%2$d⁩.</string>
     <string name="pair_failed_certificate">شهادة الكمبيوتر تختلف عن الشهادة في رمز QR. ابدأ الاقتران من جديد.</string>
+    <string name="pair_paste">لصق رابط الإتصال</string>
+    <string name="pair_paste_empty">لا يوجد رابط اتصال في الحافظة. على الكمبيوتر اختر «نسخ رابط الإتصال»، وأرسل الرابط إلى هذا الهاتف، ثم انسخه هنا وحاول مرة أخرى.</string>
+    <string name="pair_paste_invalid">لا تحتوي الحافظة على رابط اتصال كامل لـ PhoneBox. انسخ الرابط كاملاً مرة أخرى وحاول من جديد.</string>
     <string name="ok">موافق</string>
     <string name="webview_failed">لا يمكن تشغيل اللوحة على هذا الهاتف: تعذّر على Android تشغيل WebView. بعض هواتف Android 5 لا تستطيع تشغيل إصدارات WebView التي يحتاجها PhoneBox.</string>
     <string name="bridge_title">جسر الهاتف</string>

@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s tidak menerima kode. Kode hanya dapat digunakan sekali dan berlaku selama 5 menit. Mulai lagi penyandingan di komputer.</string>
     <string name="pair_failed_answer">%1$s mengembalikan respons %2$d.</string>
     <string name="pair_failed_certificate">Sertifikat komputer berbeda dari yang tercantum pada kode QR. Mulai lagi penyandingan.</string>
+    <string name="pair_paste">Tempel tautan pasangan</string>
+    <string name="pair_paste_empty">Tidak ada tautan pasangan di papan klip. Di komputer, pilih “Salin tautan pasangan”, kirim tautannya ke ponsel ini, salin di sini, lalu coba lagi.</string>
+    <string name="pair_paste_invalid">Papan klip tidak berisi tautan pasangan PhoneBox yang lengkap. Salin lagi seluruh tautannya, lalu coba lagi.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Panel tidak bisa berjalan di ponsel ini: Android tidak dapat memulai WebView. Beberapa ponsel Android 5 tidak dapat menjalankan versi WebView yang dibutuhkan PhoneBox.</string>
     <string name="bridge_title">Jembatan ponsel</string>

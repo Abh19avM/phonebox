@@ -13,6 +13,10 @@
     <string name="pair_failed_code">%1$s did not accept the code: it works once and for 5 minutes. Start pairing again on the computer.</string>
     <string name="pair_failed_answer">%1$s answered %2$d.</string>
     <string name="pair_failed_certificate">The computer has a different certificate than the QR code. Start pairing again.</string>
+    <!-- Pairing without a camera (#988): the app reads the clipboard only when this is tapped. -->
+    <string name="pair_paste">Paste a pairing link</string>
+    <string name="pair_paste_empty">There is no pairing link on the clipboard. On the computer, choose Copy the pairing link, send the link to this phone, copy it here and try again.</string>
+    <string name="pair_paste_invalid">The clipboard does not hold a complete PhoneBox pairing link. Copy the whole link again and try again.</string>
     <string name="ok">OK</string>
     <!-- Shown instead of the panel when Android cannot start its WebView (#385). -->
     <string name="webview_failed">The panel can\'t run on this phone: Android could not start its WebView. Some Android 5 phones can\'t run the WebView versions PhoneBox needs.</string>

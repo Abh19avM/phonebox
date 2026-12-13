@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s не принял код: он одноразовый и действует 5 минут. Начните привязку на компьютере заново.</string>
     <string name="pair_failed_answer">%1$s ответил кодом %2$d.</string>
     <string name="pair_failed_certificate">Сертификат компьютера не совпадает с QR-кодом. Начните привязку заново.</string>
+    <string name="pair_paste">Вставить ссылку для привязки</string>
+    <string name="pair_paste_empty">В буфере обмена нет ссылки для привязки. На компьютере выберите «Копировать ссылку для привязки», отправьте ссылку на этот телефон, скопируйте её здесь и повторите попытку.</string>
+    <string name="pair_paste_invalid">В буфере обмена нет полной ссылки для привязки PhoneBox. Скопируйте ссылку целиком ещё раз и повторите попытку.</string>
     <string name="ok">ОК</string>
     <string name="webview_failed">Панель не может работать на этом телефоне: Android не смог запустить WebView. Некоторые телефоны на Android 5 не поддерживают версии WebView, которые нужны PhoneBox.</string>
     <string name="bridge_title">Мост с телефоном</string>

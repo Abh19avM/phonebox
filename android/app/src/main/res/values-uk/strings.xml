@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s не прийняв код. Код дійсний 5 хвилин і його можна використати лише раз. Почніть створення пари на комп’ютері ще раз.</string>
     <string name="pair_failed_answer">%1$s повернув код відповіді %2$d.</string>
     <string name="pair_failed_certificate">Сертифікат комп’ютера відрізняється від сертифіката в QR-коді. Почніть створення пари ще раз.</string>
+    <string name="pair_paste">Вставити посилання на парування</string>
+    <string name="pair_paste_empty">У буфері обміну немає посилання на парування. На комп’ютері виберіть «Скопіювати посилання на парування», надішліть посилання на цей телефон, скопіюйте його тут і спробуйте ще раз.</string>
+    <string name="pair_paste_invalid">У буфері обміну немає повного посилання PhoneBox на парування. Скопіюйте посилання повністю ще раз і спробуйте знову.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Панель не може працювати на цьому телефоні: Android не зміг запустити WebView. Деякі телефони з Android 5 не можуть запускати версії WebView, потрібні PhoneBox.</string>
     <string name="bridge_title">Міст із телефоном</string>

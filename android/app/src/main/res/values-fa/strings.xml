@@ -11,6 +11,9 @@
     <string name="pair_failed_code">⁨%1$s⁩ کد را نپذیرفت: کد یک بار و به مدت ۵ دقیقه معتبر است. جفت‌سازی را دوباره روی رایانه آغاز کنید.</string>
     <string name="pair_failed_answer">⁨%1$s⁩ پاسخ ⁨%2$d⁩ را برگرداند.</string>
     <string name="pair_failed_certificate">گواهی رایانه با گواهی موجود در کد QR متفاوت است. جفت‌سازی را از نو آغاز کنید.</string>
+    <string name="pair_paste">چسباندن پیوند جفت‌سازی</string>
+    <string name="pair_paste_empty">هیچ پیوند جفت‌سازی‌ای در کلیپ‌بورد نیست. در رایانه «کپی پیوند جفت‌سازی» را انتخاب کنید، پیوند را به این تلفن بفرستید، اینجا کپی کنید و دوباره تلاش کنید.</string>
+    <string name="pair_paste_invalid">کلیپ‌بورد یک پیوند جفت‌سازی کامل PhoneBox ندارد. کل پیوند را دوباره کپی کنید و دوباره تلاش کنید.</string>
     <string name="ok">تأیید</string>
     <string name="webview_failed">پنل روی این گوشی اجرا نمی‌شود: اندروید نتوانست WebView خود را راه‌اندازی کند. برخی گوشی‌های Android 5 نمی‌توانند نسخه‌های WebView مورد نیاز PhoneBox را اجرا کنند.</string>
     <string name="bridge_title">پل گوشی</string>
