@@ -4,7 +4,8 @@ namespace PhoneBox.Agent;
 
 public sealed record PhoneViewport(int Width, int Height);
 /// <param name="Engine">The WebView's Chromium milestone from its user agent, when the phone app sends it (#1255).</param>
-public sealed record PhoneSeen(string Id, string Model, long LastSeen, string Via, string? WebView = null, PhoneViewport? Viewport = null, int? Engine = null);
+/// <param name="AppVersion">The phone app's own version (its X-PhoneBox-App), kept for each phone (#951).</param>
+public sealed record PhoneSeen(string Id, string Model, long LastSeen, string Via, string? WebView = null, PhoneViewport? Viewport = null, int? Engine = null, string? AppVersion = null);
 
 /// <summary>
 /// The phones that talk to this agent (they send X-PhoneBox-Device / X-PhoneBox-Model), so the settings can give each
@@ -26,15 +27,17 @@ public static class PhoneRegistry
         return removed;
     }
 
-    public static string? Touch(string? id, string? model, string via, string? webView = null, string? engine = null)
+    public static string? Touch(string? id, string? model, string via, string? webView = null, string? engine = null, string? appVersion = null)
     {
         if (!IsValidId(id)) return null;
         var deviceId = id!;
         model = string.IsNullOrWhiteSpace(model) ? "Android phone" : new string(model.Where(c => c >= ' ' && c <= '~').Take(40).ToArray());
         var normalized = WebViewDoctor.Normalize(webView);
         var major = WebViewDoctor.EngineMajor(engine);
-        var current = new PhoneSeen(deviceId, model, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), via, normalized, Engine: major);
-        Seen.AddOrUpdate(deviceId, current, (_, previous) => current with { Viewport = previous.Viewport });
+        var version = CleanAppVersion(appVersion);
+        var current = new PhoneSeen(deviceId, model, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), via, normalized, Engine: major, AppVersion: version);
+        // a request without the version (a browser, an older app) leaves the one this phone last reported
+        Seen.AddOrUpdate(deviceId, current, (_, previous) => current with { Viewport = previous.Viewport, AppVersion = version ?? previous.AppVersion });
         var problem = WebViewDoctor.Diagnose(normalized, model, major);
         lock (WarningGate)
         {
@@ -43,6 +46,11 @@ public static class PhoneRegistry
             return problem != prev ? problem : null;
         }
     }
+
+    /// <summary>An app version as the settings page may show it: digits, letters and <c>. + -</c>, starting with a digit, at most 31 characters; else null.</summary>
+    internal static string? CleanAppVersion(string? version) =>
+        version is { Length: > 0 and < 32 } && char.IsAsciiDigit(version[0]) && version.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '+' or '-' or '_')
+            ? version : null;
 
     internal static void SetViewport(string id, int? width, int? height)
     {

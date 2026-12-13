@@ -447,9 +447,12 @@ A remembered phone's Wi-Fi connection is used with **Phone to use** empty, like 
 choose it under **Phone to use** by its serial number (listed with its name): it is then followed across ports. A
 phone adb reaches over the network that is *not* remembered is still set up and updated only when **Phone to use**
 names exactly its adb serial. adb lists a Wi-Fi phone by its address (`192.168.1.20:41000`) or, when it found it by
-mDNS, by a name like `adb-<serial>-<id>._adb-tls-connect._tcp`, and may list it both ways; the agent uses one. A
-device that hasn't accepted this computer's adb key yet is named in a warning, so you know to allow USB debugging on
-the phone.
+mDNS, by a name like `adb-<serial>-<id>._adb-tls-connect._tcp`, and may list it both ways; the agent uses one, and
+**Phone to use** and **Ignored USB devices** show it as one entry (ignoring it ignores both names). Both lists show each
+phone's name (the one set under Settings › About phone › Device name on the phone, else its model) next to its serial,
+read over adb in the background while the settings page is open. If **Phone to use** names a phone that is not
+connected, a warning says so: while it is set, no other phone is set up or updated. A device that hasn't accepted this
+computer's adb key yet is named in a warning, so you know to allow USB debugging on the phone.
 
 The remembered phones (serial number, name, last address and the two choices, nothing secret) are kept in
 `wifi-adb-phones.json` next to `config.json`, readable only by you. The pairing code is used once and never saved; adb

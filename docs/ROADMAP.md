@@ -53,11 +53,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
   [#46](https://github.com/ersinkoc/phonebox/pull/46)). The first stage is declarative, with no `exec` or `http`; data
   from a script the plugin ships ([#974](https://github.com/ersinkoc/phonebox/issues/974)) is judged after it ships.
 
-- **Choosing the phone, made clearer** ([#951](https://github.com/ersinkoc/phonebox/issues/951)): device names next to
-  the serials in **Phone to use** and **Ignored USB devices** (the name set on the phone, else its model), one entry
-  for a phone that adb lists twice (its address and its mDNS name), the app version per phone in the Phones card, a
-  warning when **Phone to use** names a phone that is not there, and a decision on whether app updates should reach
-  the other phones that have the app, not only the chosen one.
+- **Choosing the phone, made clearer** ([#951](https://github.com/ersinkoc/phonebox/issues/951)): what is left is a
+  decision on whether app updates should reach the other phones that have the app, not only the chosen one. Device
+  names, one entry per phone, the app version per phone and the missing-phone warning are in.
 
 - **Pairing without a camera, what is left** ([#988](https://github.com/ersinkoc/phonebox/issues/988)): "Paste a
   pairing link" is in the app's Wi-Fi screen and in SETUP.md. Still to do: say so in the panel's "PC not connected"

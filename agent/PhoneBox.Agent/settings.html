@@ -1463,6 +1463,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <h3 data-i18n="s.conn.title">Phone connection</h3>
         <div class="grid2">
           <div class="field"><label data-i18n="s.conn.phoneToUse">Phone to use</label><select id="serial"></select><span class="hint" data-i18n="s.conn.phoneToUseHint">If several Android devices are connected, choose which one runs the panel.</span>
+            <p id="phoneMissing" role="status" hidden style="margin:8px 0 0;font-size:13px;color:var(--warn)"></p>
             <div class="row" id="appMissing" hidden style="margin-top:8px"><button class="btn primary sm" id="installApp" data-i18n="s.conn.installApp">Install the phone app</button><span class="hint" id="appMissingText"></span></div></div>
           <div class="field"><label data-i18n="s.conn.adbPath">Path to adb.exe (empty = auto-detect)</label><input type="text" data-bind="adbPath" placeholder="auto-detected"><span class="hint" id="adbFound"></span></div>
         </div>
@@ -1496,6 +1497,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <button type="button" id="ignoreDeviceAdd" class="btn sm" data-i18n="s.conn.addIgnoredDevice">Ignore device</button>
           </div>
           <textarea id="ignoredDeviceSerials" rows="2" data-type="device-serials" data-bind="ignoredDeviceSerials"></textarea>
+          <span class="hint" id="ignoredDeviceNames" hidden></span>
           <span class="hint" data-i18n="s.conn.ignoredDevicesHint">One serial per line. The agent skips these devices for USB connections and app installs. Save to apply.</span>
         </div>
         <p id="usbProblem" hidden style="margin:10px 0 0;font-size:13px;color:var(--warn)"></p>
@@ -1648,6 +1650,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-phoneapps.js"></script>
 <script src="../panel/locale-zz-computernotifications.js"></script>
 <script src="../panel/locale-zz-wifiadb.js"></script>
+<script src="../panel/locale-zz-phonechoice.js"></script>
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
 <script src="../panel/locale-zz-microphone-mute.js"></script>
@@ -3789,6 +3792,7 @@ function renderPhones() {
       h('div', { class: 'row' },
         h('input', { type: 'text', value: conf?.name || '', placeholder: ph.model || 'Phone', style: { maxWidth: '220px' }, oninput: (e) => { entry(ph.id).name = e.target.value; changed(); } }),
         h('span', { class: 'hint' }, `${ph.model || tc('Android device')} · ${ago(ph.lastSeen)}${ph.via ? tc(' over ') + ph.via : ''}${wvMajor ? ' · WebView ' + wvMajor : ''}`),
+        ph.appVersion ? h('span', { class: 'hint', 'data-field': 'appVersion' }, t('s.phones.appVersion', { version: ph.appVersion })) : null,
         h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: (e) => setPhoneBlocked(ph.id, true, e.currentTarget) }, t('s.phones.disconnect'))),
       ph.webviewProblem ? h('p', { class: 'hint', style: { margin: '6px 0 0', color: 'var(--warn)' } }, icon('warn', 'm'), ph.webviewProblem) : null,
       h('label', { class: 'check', style: { marginTop: '8px' } },
@@ -6772,6 +6776,36 @@ function renderLanStatus() {
     : lanInfo.active ? t('s.wifi.listening', { port: lanInfo.port }) : t('s.wifi.restartToListen');
 }
 
+// What adb lists now and what the agent remembers, for the two things Settings › Phone connection says about the choice
+let lastPhoneChoice = { entries: [], remembered: [] };
+
+// "Phone to use" names a phone adb does not list now: only that phone is set up and updated, so say it is not there (#951)
+function renderPhoneMissing() {
+  const box = $('phoneMissing');
+  if (!box) return;
+  const cur = $('serial')?.value || '';
+  const { entries, remembered } = lastPhoneChoice;
+  // a phone not remembered is used only under the adb serial named; a remembered one is also followed by its serial number
+  const present = !cur || entries.some((e) => e.serials.includes(cur))
+    || remembered.some((p) => p.hwSerial === cur && p.state === 'connected');
+  const rememberedName = remembered.find((p) => p.hwSerial === cur)?.name;
+  box.hidden = present;
+  box.replaceChildren(...(present ? [] : [icon('warn', 'm'), t('s.conn.phoneMissing', { phone: (rememberedName ? rememberedName + ' · ' : '') + cur })]));
+}
+
+// The ignored serials are raw lines in the box; the names of the ones that are attached now go beside it
+function renderIgnoredNames() {
+  const box = $('ignoredDeviceNames');
+  if (!box) return;
+  const lines = $('ignoredDeviceSerials').value.split('\n').map((x) => x.trim()).filter(Boolean);
+  const named = lines.map((serial) => {
+    const entry = lastPhoneChoice.entries.find((e) => e.serials.includes(serial));
+    return entry?.name ? `${entry.name} · ${serial}` : null;
+  }).filter(Boolean);
+  box.hidden = !named.length;
+  box.textContent = named.length ? t('s.conn.ignoredNow', { devices: named.join(', ') }) : '';
+}
+
 async function loadInfo() {
   loadWorkBuddyAlways();
   try {
@@ -6818,24 +6852,36 @@ async function loadInfo() {
     if (i.appMissing?.length) $('appMissingText').textContent = tcv('{names} has no PhoneBox app yet', { names: i.appMissing.join(', ') });
     const sel = $('serial');
     const cur = cfg.deviceSerial || '';
+    // one entry per phone, with its name (the name set on the phone, else its model): an agent without the list gets one per serial
+    const entries = (i.deviceEntries || i.devices.map((d) => ({ serial: d, serials: [d] }))).filter((e) => e && e.serial);
+    const labelOf = (e) => (e.name ? e.name + ' · ' : '') + e.serial;
+    // the choice made on this page, not yet saved, may be another of a phone's serials than the saved one: keep it as it is
+    for (const e of entries) if (e.serials.includes(cur)) e.serial = cur;
     // a remembered Wi-Fi ADB phone is offered by its serial number too: chosen that way, it is followed across ports
     const remembered = (i.wifiAdb?.phones || []).filter((p) => !i.devices.includes(p.hwSerial)).map((p) => [p.hwSerial, (p.name ? p.name + ' · ' : '') + p.hwSerial]);
-    const opts = [['', t('s.conn.allDevices')], ...i.devices.map((d) => [d, d]), ...remembered];
+    const opts = [['', t('s.conn.allDevices')], ...entries.map((e) => [e.serial, labelOf(e)]), ...remembered];
     if (cur && !opts.some(([v]) => v === cur)) opts.push([cur, cur + tc(' (not connected)')]);
     sel.replaceChildren(...opts.map(([v, l]) => h('option', { value: v, selected: v === cur }, l)));
-    sel.onchange = () => { cfg.deviceSerial = sel.value || null; changed(); };
+    lastPhoneChoice = { entries, remembered: i.wifiAdb?.phones || [] };
+    renderPhoneMissing();
+    sel.onchange = () => { cfg.deviceSerial = sel.value || null; changed(); renderPhoneMissing(); };
     const ignore = $('ignoreDevice'), addIgnore = $('ignoreDeviceAdd');
     const selected = ignore.value;
-    const serials = i.devices.filter(d => !cfg.ignoredDeviceSerials?.includes(d));
-    ignore.replaceChildren(...serials.map(d => h('option', { value: d, selected: d === selected }, d)));
+    // a phone that adb lists twice is one entry here, and ignoring it ignores every serial it is listed under
+    const ignored = cfg.ignoredDeviceSerials || [];
+    const pickable = entries.map((e) => ({ ...e, serials: e.serials.filter((d) => !ignored.includes(d)) })).filter((e) => e.serials.length);
+    ignore.replaceChildren(...pickable.map((e) => h('option', { value: e.serials[0], 'data-serials': JSON.stringify(e.serials), selected: e.serials[0] === selected }, labelOf({ name: e.name, serial: e.serials[0] }))));
     addIgnore.disabled = !ignore.value;
     addIgnore.onclick = () => {
       const field = $('ignoredDeviceSerials');
-      field.value = [field.value, ignore.value].filter(Boolean).join('\n');
+      let all = [ignore.value];
+      try { all = JSON.parse(ignore.selectedOptions[0]?.dataset.serials || '') || all; } catch (_) {}
+      field.value = [field.value, ...all].filter(Boolean).join('\n');
       field.dispatchEvent(new Event('input'));
       ignore.selectedOptions[0]?.remove();
       addIgnore.disabled = !ignore.value;
     };
+    renderIgnoredNames();
     const lan = await (await fetch('/api/lan')).json();
     $('lanHosts').textContent = lan.hosts.length
       ? lan.hosts.map((a) => a.startsWith('100.') ? a + ' (Tailscale)' : a).join(', ')
@@ -8115,6 +8161,7 @@ measureHeader();
 fitLeads();
 load();
 setInterval(loadInfo, 5000);
+$('ignoredDeviceSerials').addEventListener('input', renderIgnoredNames);
 </script>
 </body>
 </html>

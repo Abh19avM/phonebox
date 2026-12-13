@@ -744,6 +744,8 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor,
     connected = ApprovalStore.LinkVia(adb.Connected) is not null,
     via = ApprovalStore.LinkVia(adb.Connected),
     devices = adb.AllDevices,
+    // one entry per phone with its name (the name set on the phone, else its model), read in the background (#951)
+    deviceEntries = adb.DeviceEntries().Select(e => new { serial = e.Serial, serials = e.Serials, name = e.Name, model = e.Model, hw = e.Hw }),
     unauthorized = adb.Unauthorized,
     // the phones remembered for Wi-Fi ADB, each with how its automatic reconnect is doing
     wifiAdb = wifiAdb.Snapshot(),
@@ -1744,6 +1746,7 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
         lastSeen = s?.LastSeen,
         via = s?.Via,
         webView = s?.WebView,
+        appVersion = s?.AppVersion,
         viewport = s?.Viewport,
         chromium = s?.Engine,
         webviewProblem = s is null ? null : WebViewDoctor.Diagnose(s.WebView, s.Model, s.Engine),

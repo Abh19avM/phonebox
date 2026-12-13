@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Choosing the phone, made clearer (#951)**: **Settings › Phone connection** now names the phones. **Phone to use**
+  and **Ignored USB devices** list each phone with the name set on it (Settings › About phone › Device name), else its
+  model, next to its adb serial. The agent reads the name over adb in the background, once per connection and again
+  every half hour, only while the settings page asks (the connection rounds start no extra adb calls); until it is there
+  the list shows the serial alone. A phone
+  that adb lists twice over Wi-Fi (by its address and by its mDNS name) is one entry, and ignoring it ignores both. A
+  saved **Phone to use** is never rewritten by this. A warning under **Phone to use** now says so when it names a phone
+  that is not connected, with what that means (no other phone is set up or updated), and the **Phones** card shows the
+  app version each phone reports. Translated into all 25 languages.
 - **Pairing without a camera (#988)**: in the app, the **Wi-Fi** screen (the red **PC not connected** label, or Wi-Fi
   in the page overview) has a new **Paste a pairing link** button (also on the "not paired yet" message). Copy the
   link with **Copy the pairing link** in the computer's **Pair a phone over Wi-Fi** window, send it to the phone and

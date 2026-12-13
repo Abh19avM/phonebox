@@ -117,6 +117,19 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     /// <summary>Attached devices that haven't accepted this computer's adb key yet ("unauthorized"), for the settings page.</summary>
     public string[] Unauthorized => _unauthorized;
 
+    internal AdbDeviceNames Names { get; init; } = new();
+
+    /// <summary>
+    /// One entry per attached phone for the settings page (#951), with the names read so far; starts reading the missing ones
+    /// in the background (see <see cref="AdbDeviceNames"/>), so the first answer may have serials alone.
+    /// </summary>
+    internal DeviceEntry[] DeviceEntries()
+    {
+        var all = _all;
+        Names.Observe(ResolveAdb(), all);
+        return AdbDeviceNames.Group(all, Names.Snapshot(), cfg.Get().DeviceSerial);
+    }
+
     /// <summary>
     /// Whether the agent uses this attached device now, by the same rule as its own round (<see cref="AdbAutoConnect.Choose"/>):
     /// "Phone to use" naming a remembered phone's serial number, its USB / Wi-Fi choice and its Wi-Fi connection all count.
@@ -1182,6 +1195,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         var devices = DevicesOf(entries);
         if (_restarted) { _restarted = false; log.LogInformation("adb server answers again after the restart"); }
         _all = devices;
+        Names.Retain(devices); // a serial that left takes its name with it, whether or not a settings page is open
         usb?.Attached(devices); // before Retain below drops an unchosen Wireless-debugging phone's key
         _unauthorized = entries.Where(e => e.State == "unauthorized").Select(e => e.Serial).ToArray();
         await ReadHwSerialsAsync(adb, devices, ct);

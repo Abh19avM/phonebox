@@ -106,6 +106,14 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
 - **Phones on USB**: for **Disconnect** in Settings › System › Phones, the agent keeps in `usb-phones.json`, next to
   `config.json` and readable only by you, each phone's adb serial with the PhoneBox device ids its app has sent over
   USB, and in `blocked-usb.json` the serials of disconnected phones until **Allow**. Neither file leaves this computer.
+- **Phone names in Settings** (Settings › Phone connection): while the settings page is open (or another program on this
+  computer asks the agent's local `/api/info`, as the installers' health check does), the agent asks each phone adb
+  lists, over adb and about once per connection and every 30 minutes, for its serial number, model and the name set on it
+  (`getprop ro.serialno`, `getprop ro.product.model` and `settings get global device_name`), to show the name beside the
+  serial and to see that two adb entries are one phone. Ignored devices are asked too. The answers stay in the agent's
+  memory for as long as adb lists the phone, are not written to disk or the log, and go only to this computer's local
+  port (never to a phone or over Wi-Fi). The Settings › Phones card shows each phone's app version, taken from the version
+  the app sends in its own requests.
 - **Game library**: the Game library widget reads Steam's own files on this computer (the installed games' manifests,
   `localconfig.vdf` for when each was last played, covers from Steam's library cache, and the game running now). On
   Windows it also reads what the Epic Games Launcher (its manifests), the EA app, GOG Galaxy, Ubisoft Connect and the
