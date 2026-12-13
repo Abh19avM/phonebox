@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.3 — 2026-12-13
+
 - **Plugins, the Settings screen (#40)**: **Settings › General › Plugins** (System) lists the plugins installed on this
   computer with who made each one, its version and licence, and what it reads, in words: pushed values (an exact key or
   a key prefix, MQTT topics included), and the readings PhoneBox already has (CPU, GPU, memory, disk and network; volume
