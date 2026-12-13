@@ -5,6 +5,7 @@ import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWid
 import { W } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
+import { startBrowserPanel } from './browser.js';
 import './tones.js';
 import { batteryReminder } from './battery-reminder.js';
 import { cached } from './widgets/helpers.js';
@@ -93,6 +94,10 @@ export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
 export const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
+// The browser panel (#41): this page in a browser on another device, served by the agent on its Wi-Fi port; not in the
+// Android app (bridge), not in the iOS app (__phoneboxIOS), not the layout editor's preview and not the web demo
+// (tools/pages/demo.js). See browser.js.
+export const BROWSER = !bridge && window.__phoneboxIOS !== true && !PREVIEW && !window.PhoneBoxDemo;
 
 /** Used until the agent has sent its settings once (first start without a connection). */
 export const FALLBACK_PAGES = [{
@@ -4895,6 +4900,8 @@ if (!PREVIEW && bridge?.battery) {
   };
   setInterval(refreshBatteryReminder, 10_000);
 }
+
+if (BROWSER) startBrowserPanel({ api: API, headers: PANEL_HEADERS, t });
 
 // index.html's boot watchdog waits for this: reaching the end of the module means the panel got through its first
 // render, so a throw anywhere above shows up as a message there instead of a black screen.

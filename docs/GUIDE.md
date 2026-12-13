@@ -642,6 +642,56 @@ Use UTF-8 when editing this file externally. Saved page and shortcut icons use J
 ANSI-based editors; the settings editor displays the actual symbols. On startup, known double-encoded forms of
 the four affected default icons are repaired, with the original file kept in `config.json.bak`.
 
+## Browser panel (any phone, tablet or computer)
+
+The panel also runs in a browser, without the app: an iPhone or iPad, an old tablet, a spare monitor's computer. The
+agent serves it on its Wi-Fi & Tailscale port, so that port must be on (see [Setup](SETUP.md#wi-fi--tailscale)).
+
+**Turn it on.** In **Settings › General › Wi-Fi & Tailscale**, turn on **Browser panel** and click **Save** (with
+Wi-Fi just turned on, also **Restart to apply** at the top). It is off by default; while it is off, the panel's
+address and every browser request on the Wi-Fi port answer *not found*.
+
+**Pair a browser.** Click **Add a browser**. The dialog shows the address to open on the other device,
+`https://<this computer's address>:8766/panel/` (with a QR code), and a one-time code such as `ABCD-EFGH`. Open the
+address, type the code and a name for the device, and tap **Pair**. A code works once, for 5 minutes; ten wrong codes
+end it, and **Add a browser** makes a new one. Each paired browser gets a key of its own (in a cookie), separate from
+the phone's key and the webhook key. Paired browsers are listed under the switch with when they were paired and last
+seen; **Revoke** ends one at once, an open panel included. **New key (unpair phones)** does not unpair browsers.
+
+**The certificate warning.** On your network the agent uses its own certificate (the one the app pins), which a
+browser doesn't know: it warns once, as *Not secure* / *This connection is not private*. Check that the fingerprint
+starts with the check code the dialog shows, then continue (Chrome: **Advanced › Proceed**; Safari: **Show Details ›
+visit this website**). Some browsers ask again after a while, and iOS may not keep a page added to the Home Screen
+from such a site; the Tailscale route below has none of this.
+
+**Tailscale (recommended).** With Tailscale on this computer and HTTPS certificates turned on for your tailnet, let
+Tailscale serve the panel with a real certificate, pointed only at the agent's Wi-Fi listener:
+
+```
+tailscale serve --bg --https=443 https+insecure://127.0.0.1:8766
+```
+
+(`https+insecure` because the agent's own certificate is not one Tailscale knows; the link stays on this computer.)
+Then add this computer's tailnet name, such as `pc.tailnet.ts.net`, under **Extra names for the browser panel**, save,
+and open `https://pc.tailnet.ts.net/panel/` on a device in your tailnet. Tailscale passes the name on in the request's
+`Host`, which the agent checks against its own addresses, its own name and that list; any other name is refused (that
+keeps a foreign site that points its name at your computer from using a paired browser's cookie). A browser pairs once
+per address: one paired at the IP address pairs again at the tailnet name. `tailscale serve reset` stops it.
+
+**Add to Home Screen.** On an iPhone or iPad, open the panel in Safari, tap **Share › Add to Home Screen**; on
+Android, Chrome's menu › **Add to Home screen** (or **Install app**). It then opens full screen, without the address
+bar. While the panel is on screen, a browser that supports it keeps the screen on (Screen Wake Lock); set the device's
+auto-lock as well if it should never sleep.
+
+**What works in a browser.** Everything that comes from the computer: stats, sessions, quotas, media and volume,
+shortcuts, Control Deck, approvals (prompts reach a panel only while the phone app is connected, as before), widgets'
+data and pictures. What needs the phone itself works only in the app: the phone's battery, music and play queue,
+apps, flashlight, vibration, the phone's own media volume, wake-on-LAN from the phone and the phone's settings. A few
+computer features stay with the app too, because a browser key never reaches them: the terminal (Console), the
+trackpad, dictation, Home Assistant voice, listening to the computer's sound, the clipboard history and the phone
+bridge. A Web page widget whose address is the panel's own address is not shown in a browser panel (it would share
+the browser's session).
+
 ## Power standby
 
 By default the phone keeps its screen on while the panel runs. **Settings › General › Display › Power standby** lets a
@@ -1219,6 +1269,11 @@ disconnected and come back, or the receiver has been plugged in again.
   `Origin` (CSRF) are rejected; only the settings page itself is accepted from browsers.
 - The optional Wi-Fi port (8766) only serves the panel API, only over TLS pinned to the paired certificate, and only
   with the paired key. Settings, shortcut tests and pairing stay local. **New key** in the settings unpairs all phones.
+- The **browser panel** (off by default) serves the panel's own files on that port, and the panel API only to a
+  browser paired with a one-time code, through an HttpOnly, Secure, SameSite=Strict cookie of its own, from the
+  panel's own origin (Origin and Sec-Fetch-Site are checked; `Origin: null` is refused) and at one of this computer's
+  addresses or names (no DNS rebinding). A browser reaches less than the phone: no terminal, trackpad, dictation,
+  clipboard, webhook, pairing or app-update paths. See [Browser panel](#browser-panel-any-phone-tablet-or-computer).
 - The phone only ever sends a shortcut **id** (and, for a key that takes one, a number the agent checks and writes
   out itself); commands are defined on the PC. Command widgets work the same way:
   the phone asks for a widget's output and never sees the command.

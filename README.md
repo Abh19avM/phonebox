@@ -65,6 +65,10 @@ their own layouts, or switch one phone between paired computers.
 | **Everyday use** | Now Playing, internet radio, clocks, weather, calendars, Slack mentions, prayer times, notes, checklists, pomodoro and timers |
 | **Automation** | Webhook values and notifications, MQTT, Home Assistant controls and dashboards, and rules that react to activity on the computer |
 
+No Android phone at hand? Turn on the **browser panel** and open the panel in Safari on an iPhone or iPad, an old
+tablet or any computer's browser over Wi-Fi or Tailscale, then add it to the home screen
+([Browser panel](docs/GUIDE.md#browser-panel-any-phone-tablet-or-computer)).
+
 Tap an AI session for its model, timing and token details. Opt in to Codex, Claude Code, OpenCode, Cursor, Pi, Gentle
 Shell or WorkBuddy permission prompts to answer **Allow**, **Deny** (and **Always allow** for OpenCode) from the phone,
 answer Claude Code's and OpenCode's questions, or reply to Claude Code when a turn ends. Optional
@@ -224,7 +228,8 @@ The desktop settings server listens on `127.0.0.1:8765`, or on the port saved un
 reaches the agent through `adb reverse` on a loopback port of its own, over TLS pinned like Wi-Fi, with a key the
 phone app makes and the agent reads over adb.
 Optional Wi-Fi uses HTTPS on port 8766 with a pinned certificate and a paired key. Settings and pairing endpoints
-stay local. The phone requests configured actions by ID; commands and integration credentials stay on the computer.
+stay local. The optional browser panel serves the panel there to browsers you pair with a one-time code, each with a
+revocable key of its own in a secure cookie. The phone requests configured actions by ID; commands and integration credentials stay on the computer.
 
 PhoneBox has no telemetry, analytics or accounts of its own. Optional widgets and integrations contact external
 services for weather, quotas, GitHub and other data, and the agent checks GitHub for updates.

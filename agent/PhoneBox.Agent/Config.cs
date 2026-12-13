@@ -649,6 +649,12 @@ public sealed class LanConfig
     public string? Token { get; set; }
     /// <summary>Separate key for the webhook API from other machines (push/notify/goto/refresh only). May appear in URLs.</summary>
     public string? WebhookToken { get; set; }
+    /// <summary>The browser panel (#41): serve the panel at https://&lt;address&gt;:&lt;port&gt;/panel/ to browsers paired with
+    /// a code from Settings (see BrowserPanel.cs). Off by default; needs Wi-Fi on.</summary>
+    public bool BrowserPanel { get; set; }
+    /// <summary>Extra names a browser may open the panel at, such as this computer's Tailscale name
+    /// (pc.tailnet.ts.net); the detected addresses and this computer's own name are always accepted.</summary>
+    public List<string> BrowserHosts { get; set; } = [];
 }
 
 public sealed class UpdateConfig
@@ -1914,6 +1920,7 @@ public sealed partial class ConfigStore(string path)
         if (string.IsNullOrWhiteSpace(c.Updates.Repo)) c.Updates.Repo = "ersinkoc/phonebox";
         c.Lan.Port = Math.Clamp(c.Lan.Port, 1024, 65535);
         c.Lan.ExtraHosts = Lan.NormalizeExtraHosts(c.Lan.ExtraHosts);
+        c.Lan.BrowserHosts = PhoneBox.Agent.BrowserPanel.NormalizeHosts(c.Lan.BrowserHosts);
         if (string.IsNullOrWhiteSpace(c.Lan.Token)) c.Lan.Token = NewToken();
         if (string.IsNullOrWhiteSpace(c.Lan.WebhookToken)) c.Lan.WebhookToken = NewToken();
         c.Night.Brightness = Math.Clamp(c.Night.Brightness, 0.01, 1);

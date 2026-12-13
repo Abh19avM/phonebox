@@ -2,9 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
 
-/// <summary>The panel files the local <c>/panel/</c> route serves for the live preview in the layout editor: the files at
-/// the top of the panel (index.html, main.js, style.css…), the widget modules in <c>widgets/</c> and, in <c>fonts/</c>,
-/// only font files (the Terminal theme's). Anything else, <c>..</c> included, is not served.</summary>
+/// <summary>The panel files the <c>/panel/</c> route serves for the live preview in the layout editor and for the browser
+/// panel (#41): the files at the top of the panel (index.html, main.js, style.css…, the web app manifest and its icons),
+/// the widget modules in <c>widgets/</c> and, in <c>fonts/</c>, only font files (the Terminal theme's). Anything else,
+/// <c>..</c> included, is not served.</summary>
 internal static class PanelFiles
 {
     private static readonly Regex Allowed = new(
@@ -22,6 +23,8 @@ internal static class PanelFiles
             ".css" => "text/css; charset=utf-8",
             ".ttf" => "font/ttf",
             ".woff2" => "font/woff2",
+            ".png" => "image/png",
+            ".webmanifest" => "application/manifest+json",
             _ => "application/octet-stream",
         };
     }

@@ -22,6 +22,12 @@ public sealed class PairingCodes
     private int _failures;
     private long _claims;
     private long _attempt; // numbers each Start, so a late cancel from an old dialog cannot end a newer pairing
+    private Func<string>? _newCode; // null: the phone's 128-bit code; the browser panel's is short, for typing
+
+    /// <summary>The browser panel's codes (#41): a store of their own, so a browser code never claims the phone's key on
+    /// <c>/api/pair/claim</c> and starting one pairing never cancels the other. Short codes (see
+    /// <see cref="BrowserPanel.NewCode"/>), typed on the other device; <see cref="MaxFailures"/> wrong tries drop one.</summary>
+    public static PairingCodes ForBrowsers() => new() { _newCode = BrowserPanel.NewCode };
 
     /// <summary>How many phones have paired with a code since the agent started (the settings page watches it).</summary>
     public long Claims => Interlocked.Read(ref _claims);
@@ -29,8 +35,8 @@ public sealed class PairingCodes
     /// <summary>Starts a new pairing; the previous code stops working.</summary>
     public (string Code, long ExpiresAt, long Attempt) Start(long nowMs)
     {
-        var bytes = RandomNumberGenerator.GetBytes(16);
-        var code = Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var code = _newCode?.Invoke()
+            ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         lock (_lock)
         {
             _code = Encoding.UTF8.GetBytes(code);

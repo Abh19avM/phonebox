@@ -1526,6 +1526,18 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <p id="lanExtraHostsHint" class="hint" style="margin:6px 0 0" data-i18n="s.wifi.extraHostsHint">IPv4 addresses for a second router or NAT route, offered before the detected ones (up to 6, one per line). Only private LAN and Tailscale ranges are accepted.</p>
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
+        <!-- the browser panel (#41): the panel in any browser on the Wi-Fi port, paired with a code (see BrowserPanel.cs) -->
+        <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)">
+          <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" id="lanBrowserPanel" data-bind="lan.browserPanel"><span></span></label> <span data-i18n="s.browser.enable">Browser panel: open this panel in a browser on another device</span></div>
+          <p class="hint" style="margin:0 0 12px" data-i18n="s.browser.lead">A phone, tablet or computer on the same network, or on Tailscale, can show the panel in its browser without the app. Pair each browser with a one-time code; it gets a key of its own that you can revoke below. Widgets that need the phone itself work only in the app.</p>
+          <div class="field">
+            <label for="lanBrowserHosts" data-i18n="s.browser.hosts">Extra names for the browser panel</label>
+            <textarea id="lanBrowserHosts" rows="2" data-bind="lan.browserHosts" data-type="lines" aria-describedby="lanBrowserHostsHint" spellcheck="false" autocomplete="off" placeholder="pc.tailnet.ts.net"></textarea>
+            <p id="lanBrowserHostsHint" class="hint" style="margin:6px 0 0" data-i18n="s.browser.hostsHint">Host names the panel may be opened at besides this computer's addresses and name, such as its Tailscale name (pc.tailnet.ts.net). One per line, up to 6.</p>
+          </div>
+          <div class="row" style="margin-top:8px"><button class="btn" id="browserAdd" data-i18n="s.browser.add">Add a browser</button></div>
+          <div class="field" style="margin-top:10px"><label data-i18n="s.browser.list">Paired browsers</label><div id="browserList"><p class="hint" data-i18n="s.browser.none">No browser is paired.</p></div></div>
+        </div>
       </div>
       <div class="card" data-area="system">
         <h3 data-i18n="s.localPort.title">Local port</h3>
@@ -1656,6 +1668,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-pc-look.js"></script>
 <script src="../panel/locale-zz-camera-enlarge.js"></script>
 <script src="../panel/locale-zz-phonequeue.js"></script>
+<script src="../panel/locale-zz-browser-panel.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -3600,6 +3613,65 @@ async function pairOverWifi() {
   const timer = setInterval(tick, 1000);
   tick();
   onModalClose = () => { pairAttempt++; clearInterval(timer); cancel(); };
+  $('modal').hidden = false;
+}
+
+// ---------------------------------------------------------------- browser panel (#41)
+// Add a browser: a short one-time code and the address to open on the other device; the browser trades the code for a
+// key of its own (a cookie). The paired browsers live in browsers.json, not in the settings, so Save never touches them.
+let browserAttempt = 0;
+let browserClaims = 0;
+async function loadBrowsers() {
+  let r;
+  try { r = await (await fetch('/api/browsers')).json(); } catch (_) { return null; }
+  browserClaims = r.claims || 0;
+  const list = r.browsers || [];
+  const ago = (ms) => { const s = (Date.now() - ms) / 1000; return s < 60 ? tc('connected now') : s < 3600 ? tcv('seen {n} min ago', { n: Math.round(s / 60) }) : tcv('seen {n} h ago', { n: Math.round(s / 3600) }); };
+  $('browserList').replaceChildren(...(list.length ? list.map((b) => h('div', { class: 'row', style: { gap: '10px', marginBottom: '6px' } },
+    h('b', {}, b.name),
+    h('span', { class: 'hint' }, `${t('s.browser.pairedOn', { date: new Date(b.created).toLocaleDateString() })} · ${ago(b.lastSeen)}`),
+    h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: async (e) => {
+      if (!confirm(t('s.browser.revokeConfirm'))) return;
+      e.currentTarget.disabled = true;
+      try { await fetch(`/api/browsers/${encodeURIComponent(b.id)}/revoke`, { method: 'POST' }); } catch (_) { }
+      loadBrowsers();
+    } }, t('s.browser.revoke'))))
+    : [h('p', { class: 'hint', 'data-i18n': 's.browser.none' }, t('s.browser.none'))]));
+  return r;
+}
+async function addBrowser() {
+  const mine = ++browserAttempt;
+  let r;
+  try { r = await (await fetch('/api/browsers/start', { method: 'POST' })).json(); } catch (_) { toast(t('s.js.pairFailed'), true); return; }
+  const cancel = () => fetch('/api/browsers/cancel?attempt=' + encodeURIComponent(r.attempt), { method: 'POST' }).catch(() => {});
+  if (mine !== browserAttempt) { if (r.enabled) cancel(); return; }
+  if (!r.enabled) { toast(t('s.browser.turnOnFirst'), true); return; }
+  const svg = (markup) => 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(markup)));
+  const left = h('small', { class: 'hint' }, '');
+  const codeBox = h('div', { class: 'pair-qr' },
+    h('b', {}, t('s.browser.code')),
+    h('code', { id: 'browserCode', style: { fontSize: '28px', letterSpacing: '3px', userSelect: 'all' } }, r.code),
+    left);
+  $('modalBody').replaceChildren(
+    h('h3', {}, t('s.browser.add')),
+    h('p', { class: 'hint', style: 'margin:0' }, t('s.browser.open')),
+    ...r.urls.map((u) => h('div', {}, h('code', { style: { userSelect: 'all' } }, u))),
+    h('div', { class: 'pair-qrs' },
+      r.qr ? h('div', { class: 'pair-qr' }, h('img', { src: svg(r.qr), alt: r.urls[0] })) : null,
+      codeBox),
+    h('p', { class: 'hint', style: 'margin:0' }, t('s.browser.cert', { check: r.check })));
+  const tick = async () => {
+    if (mine !== browserAttempt) return;
+    const s = await loadBrowsers();
+    if (mine !== browserAttempt) return;
+    if (s && s.claims > r.claims) { onModalClose = () => { browserAttempt++; clearInterval(timer); }; closeModal(); toast(t('s.browser.paired')); return; }
+    const ms = r.expiresAt - Date.now();
+    if (ms <= 0) { left.textContent = t('s.browser.expired'); codeBox.classList.add('expired'); clearInterval(timer); return; }
+    left.textContent = t('s.browser.expires', { time: `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}` });
+  };
+  const timer = setInterval(tick, 1000);
+  tick();
+  onModalClose = () => { browserAttempt++; clearInterval(timer); cancel(); };
   $('modal').hidden = false;
 }
 
@@ -7739,6 +7811,8 @@ $('customFontFile').onchange = (e) => {
 refreshCustomFont();
 $('modalClose').onclick = closeModal;
 $('lanPair').onclick = pairOverWifi;
+$('browserAdd').onclick = addBrowser;
+loadBrowsers();
 $('modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
 const whTry = (fn, ok) => async () => { try { await fn(); toast(tc(ok)); loadPushed(); } catch (e) { toast(e.message, true); } };
 $('whNotify').onclick = whTry(() => postJson('/api/notify', { title: 'PhoneBox', text: tc('Hello from the settings page'), level: 'ok' }), 'Sent — look at the phone');

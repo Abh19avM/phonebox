@@ -3137,3 +3137,16 @@ body[data-theme="white"] :is(.hm-chip.blocked b, .hm-column.hm-blocked .hm-colum
 body[data-theme="white"] :is(.hm-chip.running b, .hm-column.hm-running .hm-column-name, .hm-task.running .hm-task-mark, .hm-task.doing .hm-task-mark, .hm-task.in_progress .hm-task-mark) { color: #6d28d9; }
 body[data-theme="white"] :is(.hm-chip.done b, .hm-column.hm-done .hm-column-name, .hm-task.done .hm-task-mark) { color: #15803d; }
 .hm-agent .hm-name, .hm-agent .hm-status { width: 100%; }
+
+/* The browser panel's pairing screen (browser.js, #41): over everything until this browser is paired. */
+#browserPair { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg, #06080b); color: var(--text, #e8eaf0); }
+#browserPair .bp-card { width: min(420px, 100%); }
+#browserPair h1 { font-size: 22px; margin: 0 0 8px; }
+#browserPair p { line-height: 1.45; margin: 0 0 16px; color: var(--muted, #9aa3b2); }
+#browserPair form { display: flex; flex-direction: column; gap: 8px; }
+#browserPair label { font-size: 13px; color: var(--muted, #9aa3b2); }
+#browserPair input { font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .06); color: inherit; }
+#bpCode { font-size: 24px; letter-spacing: 3px; text-transform: uppercase; }
+#browserPair button { margin-top: 8px; font: inherit; font-weight: 600; padding: 12px; border-radius: 10px; border: 0; background: #3b82f6; color: #fff; }
+#browserPair button:disabled { opacity: .6; }
+#browserPair .bp-status { min-height: 1.4em; margin: 4px 0 0; color: #f87171; }

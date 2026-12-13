@@ -18,6 +18,15 @@
   release at another one, so a value hovering around the limit does not flap: *above 35, release at 32*. The editor
   marks a release value on the wrong side of the threshold, and settings refuse it. This completes #242 (the "no
   update for N seconds" condition and `>=` / `<=` came in 0.9.21). Asked in #242 by [menes97](https://github.com/menes97).
+- **Browser panel (#41)**: the panel in any browser, without the app: an iPhone or iPad in Safari, an old tablet, a
+  desktop browser. Turn on **Settings › General › Wi-Fi & Tailscale › Browser panel** (off by default), click **Add a
+  browser** and open the address it shows on the other device, then type the one-time code (once, 5 minutes). Each
+  browser gets a key of its own in an HttpOnly, Secure, SameSite=Strict cookie, listed in Settings with **Revoke**;
+  the agent keeps only its hash. Requests must come from the panel's own origin and name one of this computer's
+  addresses (or a name you add, such as the Tailscale name for `tailscale serve`), and a browser reaches fewer paths
+  than the phone (no terminal, trackpad, dictation, clipboard, webhooks or pairing). The panel can be added to the
+  home screen (web app manifest, Apple tags) and keeps the screen on while shown. A Web page widget on the panel's
+  own address is not shown in a browser. See the [guide](docs/GUIDE.md#browser-panel-any-phone-tablet-or-computer).
 - **Windows: follow the computer lock, sleep and resume (#997)**: a new Kiosk option, **Follow the computer lock, sleep
   and resume** (off by default), over adb on the phone chosen in **Phone to use** only. Locking Windows puts the phone to
   sleep and unlocking wakes it and brings the panel forward; suspending sends one best-effort sleep key, and resuming

@@ -12,6 +12,8 @@ public class PanelFilesTests
     [InlineData("fonts/JetBrainsMono.ttf", "font/ttf")]
     [InlineData("fonts/VT323-Regular.ttf", "font/ttf")]
     [InlineData("fonts/Some.Font.woff2", "font/woff2")]
+    [InlineData("manifest.webmanifest", "application/manifest+json")]
+    [InlineData("icon-192.png", "image/png")]
     public void ServesThePanelItsWidgetsAndFonts(string file, string type) =>
         Assert.Equal(type, PanelFiles.ContentType(file));
 

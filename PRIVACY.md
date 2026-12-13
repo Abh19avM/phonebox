@@ -153,6 +153,16 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   load comes from the GPU usage counters in other processes' `/proc/<pid>/fdinfo` (the counters only, nothing those
   programs draw or compute); processes of other users are read only when Linux allows the agent to read them (normally
   as root or with `CAP_SYS_PTRACE`).
+- **Browser panel** (Settings › General › Wi-Fi & Tailscale › Browser panel, off by default): a browser on another
+  device that you pair with a one-time code shows the same panel data as the phone, over the same Wi-Fi / Tailscale
+  port (HTTPS with the agent's own certificate, or Tailscale's when you use `tailscale serve`). The browser keeps a key
+  of its own in a cookie (`__Host-phonebox-browser`: HttpOnly, Secure, SameSite=Strict, kept up to 400 days), never in
+  the address or the page's storage. The agent keeps only that key's SHA-256, with the name you typed, when it was
+  paired and when it was last seen, in `browsers.json` next to `config.json` (readable only by your user on macOS and
+  Linux). A paired browser reaches the panel's data and buttons (stats, sessions, media, shortcuts, approvals, widgets'
+  data and pictures), but not the terminal, trackpad, dictation, Home Assistant voice, the computer's sound, the
+  clipboard, the phone bridge, the webhook API, pairing or the phone app's update. **Revoke** next to a browser in that
+  card ends its access at once; turning the switch off ends every browser's.
 - **ADB over Wi-Fi** (Settings › Phone connection › Wi-Fi ADB, Android 11 or later): the agent runs `adb pair` or
   `adb connect` with the IP address and port you enter (an address on your network or Tailscale; host names and internet
   addresses are refused), and adb then talks to the phone's Wireless debugging port. The six-digit pairing code goes to
