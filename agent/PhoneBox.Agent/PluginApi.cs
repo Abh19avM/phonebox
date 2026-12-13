@@ -20,13 +20,13 @@ public static class PluginApi
             c.HttpContext.Connection.LocalPort == localPort ? await next(c) : Results.NotFound());
         routes.MapGet("", (PluginStore store, ConfigStore config) => List(store, config));
         routes.MapPost("/install", (HttpRequest req, PluginStore store, CancellationToken ct) => Install(req, store, ct));
-        routes.MapPost("/install/{token}", (string token, string? sha256, PluginStore store) => Confirm(token, sha256, store));
+        routes.MapPost("/install/{token}", (string token, string? sha256, PluginStore store, ConfigStore config) => Confirm(token, sha256, store, config));
         routes.MapDelete("/install/{token}", (string token, PluginStore store) => Discard(token, store));
         routes.MapPost("/rescan", (PluginStore store, ConfigStore config) => Rescan(store, config));
-        routes.MapPost("/{id}/approve", (string id, string? sha256, PluginStore store) => Approve(id, sha256, store));
-        routes.MapPost("/{id}/enable", (string id, string? sha256, PluginStore store) => Enable(id, sha256, store));
-        routes.MapPost("/{id}/disable", (string id, PluginStore store) => Disable(id, store));
-        routes.MapDelete("/{id}", (string id, PluginStore store) => Remove(id, store));
+        routes.MapPost("/{id}/approve", (string id, string? sha256, PluginStore store, ConfigStore config) => Approve(id, sha256, store, config));
+        routes.MapPost("/{id}/enable", (string id, string? sha256, PluginStore store, ConfigStore config) => Enable(id, sha256, store, config));
+        routes.MapPost("/{id}/disable", (string id, PluginStore store, ConfigStore config) => Disable(id, store, config));
+        routes.MapDelete("/{id}", (string id, PluginStore store, ConfigStore config) => Remove(id, store, config));
         app.MapGet("/api/plugin", async (HttpContext ctx, PluginStore store, ConfigStore config) =>
         {
             if (ctx.Connection.LocalPort == localPort) await WriteBundle(ctx, store, config);
@@ -35,14 +35,19 @@ public static class PluginApi
     }
 
     /// <summary>The settings page's list: each plugin, its status and what it reads.</summary>
-    public static IResult List(PluginStore store, ConfigStore config)
+    public static IResult List(PluginStore store, ConfigStore config) => Results.Json(ListBody(store, config, null, config.VersionText, false));
+
+    private static object ListBody(PluginStore store, ConfigStore config, string? before, string? version, bool saveFailed)
     {
         var approvals = config.Get().Plugins;
-        return Results.Json(new
+        return new
         {
             plugins = store.Entries.Select(e => Describe(store, e, approvals)),
             limits = new { maxPlugins = PluginStore.MaxPlugins, maxZipBytes = PluginPackage.MaxZipBytes },
-        });
+            version,
+            before,
+            saveFailed,
+        };
     }
 
     private static object Describe(PluginStore store, PluginEntry e, IReadOnlyDictionary<string, PluginApproval> approvals)
@@ -171,30 +176,48 @@ public static class PluginApi
     }
 
     /// <summary>POST /api/plugins/install/{token}?sha256=: installs what the review showed, switched off.</summary>
-    public static IResult Confirm(string token, string? sha256, PluginStore store) =>
-        Run(() => store.ConfirmInstall(token, sha256));
+    public static IResult Confirm(string token, string? sha256, PluginStore store, ConfigStore config) =>
+        Run(config, () => store.ConfirmInstall(token, sha256));
 
     /// <summary>DELETE /api/plugins/install/{token}: forgets a staged upload.</summary>
     public static IResult Discard(string token, PluginStore store) =>
         store.Discard(token) ? Results.Ok(new { ok = true }) : Problem(new PluginProblem("install.expired"), 404);
 
-    public static IResult Approve(string id, string? sha256, PluginStore store) => Run(() => store.Approve(id, sha256));
+    public static IResult Approve(string id, string? sha256, PluginStore store, ConfigStore config) => Run(config, () => store.Approve(id, sha256));
 
-    public static IResult Enable(string id, string? sha256, PluginStore store) => Run(() => store.SetEnabled(id, true, sha256));
+    public static IResult Enable(string id, string? sha256, PluginStore store, ConfigStore config) => Run(config, () => store.SetEnabled(id, true, sha256));
 
-    public static IResult Disable(string id, PluginStore store) => Run(() => store.SetEnabled(id, false, null));
+    public static IResult Disable(string id, PluginStore store, ConfigStore config) => Run(config, () => store.SetEnabled(id, false, null));
 
-    public static IResult Remove(string id, PluginStore store) => Run(() => store.Remove(id));
+    public static IResult Remove(string id, PluginStore store, ConfigStore config) => Run(config, () => store.Remove(id));
 
+    /// <summary>A rescan switches off a plugin whose files changed, which writes config.json: the answer is the list and
+    /// the versions, as for <see cref="Run"/>, and <c>saveFailed</c> when that switch-off could not be saved (the list is
+    /// still what was read; a changed plugin is not served meanwhile, as its files no longer match the approval).</summary>
     public static IResult Rescan(PluginStore store, ConfigStore config)
     {
-        store.Rescan();
-        return List(store, config);
+        using var scope = config.TrackPluginVersions();
+        var saved = store.Rescan();
+        var v = scope.Versions;
+        return Results.Json(ListBody(store, config, v?.Before, v?.After, !saved));
     }
 
-    private static IResult Run(Action action)
+    /// <summary>
+    /// Runs a change. Every change rewrites config.json, which moves the settings version on, so the answer carries the
+    /// version the change started from and the one it ended at, taken by the configuration store under its own lock (as
+    /// text, like the other routes: it is beyond what a JavaScript number holds exactly). The settings page takes the new
+    /// version only when the one it loaded is <c>before</c>; a Settings save that came in around the change is not part of
+    /// that pair, so the page's next Save is still refused as a conflict. A refused change writes nothing and says no version.
+    /// </summary>
+    private static IResult Run(ConfigStore config, Action action)
     {
-        try { action(); return Results.Ok(new { ok = true }); }
+        using var scope = config.TrackPluginVersions();
+        try
+        {
+            action();
+            var v = scope.Versions;
+            return Results.Ok(new { ok = true, version = v?.After, before = v?.Before });
+        }
         catch (PluginException ex) { return Problem(ex.Problem, ex.Problem.Code is "plugin.notFound" or "install.expired" ? 404 : 400); }
     }
 

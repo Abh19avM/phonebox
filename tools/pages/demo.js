@@ -1640,6 +1640,8 @@
     if (path === '/api/refresh' && method === 'POST') return json(emit('refresh'));
     // settings page
     if (path === '/api/catalog') return json(await loadCatalog());
+    // Settings › Plugins: the demo installs nothing, so the list is empty (an install answers a plain failure)
+    if (path === '/api/plugins' || path === '/api/plugins/rescan') return json({ plugins: [], limits: { maxPlugins: 30, maxZipBytes: 4 * 1024 * 1024 }, version: String(cfgVersion()), before: null });
     if (path === '/api/settings') {
       if (method === 'PUT') {
         const old = (await config()).jellyfin || {}; // read first: nothing is waited for between the version check and the save

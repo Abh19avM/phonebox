@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Plugins, the Settings screen (#40)**: **Settings › General › Plugins** (System) lists the plugins installed on this
+  computer with who made each one, its version and licence, and what it reads, in words: pushed values (an exact key or
+  a key prefix, MQTT topics included), and the readings PhoneBox already has (CPU, GPU, memory, disk and network; volume
+  and mute; ping; the playing app, title and artist, which is marked as personal data). **Install from a .zip…** or
+  **Install from a folder…** shows a review first (author, licence, size, widgets, languages, what it reads and a plain
+  warning to install only plugins from people you trust) and installs only when you confirm; a plugin is installed
+  **switched off**, and a switch turns it on. An update shows the old and new version, a changed author in bold, a
+  downgrade, the reads it adds and how many files changed. A plugin copied into the plugins folder by hand, or whose files
+  changed since you approved them, shows as not reviewed or changed and needs **Review…** before it can be switched on;
+  **Rescan** reads the folder again. **Remove** names how many placed widgets use the plugin and can take them off your
+  pages too (unticked by default; it is an unsaved page change). A plugin that cannot be used says why in plain words,
+  in all 25 languages. Widgets of a plugin that is switched on appear in the layout editor's widget list under
+  **Plugins**, with the plugin's name and the usual option editor. Nothing reaches the phone yet: delivery and the
+  widget itself come in the next step, so a plugin widget you place is not drawn on the panel for now (a Smart Stack
+  card says "Unknown widget"). The plugin
+  routes now answer with the settings version, so Save is not refused after you switch a plugin on or off.
 - **Safe graphics (Android)**: The app no longer crash-loops on phones whose GPU driver crashes in WebView: some
   Mali phones (seen on an Android 11 phone with a MediaTek Helio P35) lose the whole app seconds after every start to
   a native crash in the driver (`libGLES_mali.so`, from `glCopyTexSubImage2D`, on the WebView's GPU thread), which

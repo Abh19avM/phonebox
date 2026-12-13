@@ -14,6 +14,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
   track when the queue is redrawn; scroll to the playing track once the widget has layout; read only while its page is
   really shown (not on ticks for another page, nor while idle or at night); publish the song and its queue as one
   snapshot; and tie a tap to the session that drew the row, so a switch between apps can't play the wrong track.
+- **Plugins, stage 2 (Settings screen), review notes** ([#1669](https://github.com/ersinkoc/phonebox/pull/1669)): refresh the widget catalog even when the plugin inventory reload fails; a separate key namespace for folders that are not valid plugin ids; an older catalog response must not restore widgets of a plugin that was just switched off; keep pending plugin actions bound to the dialog that started them; count and remove plugin cards inside legacy Stack values too; keep the selection by identity when widgets are removed; refresh the plugin state after a partly failed removal; and check locale entries in the plugins spec before the translator's fallback applies.
 - **Plugin system, stage 1, review notes** ([#1651](https://github.com/ersinkoc/phonebox/pull/1651),
   [#1655](https://github.com/ersinkoc/phonebox/pull/1655)): design: say whether `push` callbacks get the full snapshot
   or one message at a time, and include text selections in the exfiltration warning; store: charge the expanded output,
@@ -52,6 +53,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Plugin system:** community widgets ([#40](https://github.com/ersinkoc/phonebox/issues/40); reference
   [#46](https://github.com/ersinkoc/phonebox/pull/46)). The first stage is declarative, with no `exec` or `http`; data
   from a script the plugin ships ([#974](https://github.com/ersinkoc/phonebox/issues/974)) is judged after it ships.
+  Progress, by the pull requests in `docs/PLUGINS-DESIGN.md` section 11: 1 (the agent's store and routes) is in 0.11.2;
+  2 (Settings › Plugins and the layout editor's catalog) is in review; 3 (delivery to the phone, the panel widget and its
+  sandbox) and 4 (the author guide and an example) are next. Left from 2 for 3: a plugin's own translations in Settings
+  (section 8), the agent's layout checks using a plugin widget's own minimum size, and a way to remove a folder whose
+  name is not a plugin id without leaving Settings.
 
 - **Choosing the phone, made clearer** ([#951](https://github.com/ersinkoc/phonebox/issues/951)): what is left is a
   decision on whether app updates should reach the other phones that have the app, not only the chosen one. Device

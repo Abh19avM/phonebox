@@ -89,8 +89,9 @@ public sealed class PluginStore
         }
     }
 
-    /// <summary>Reads every plugin folder again and switches off any plugin whose files no longer match its approval.</summary>
-    public void Rescan()
+    /// <summary>Reads every plugin folder again and switches off any plugin whose files no longer match its approval.
+    /// False when that switch-off (or the check that nothing needed it) could not be saved: the list is read all the same.</summary>
+    public bool Rescan()
     {
         lock (_gate)
         {
@@ -130,6 +131,7 @@ public sealed class PluginStore
                 return changed ? approvals : null;
             });
             if (error is not null) _log.LogError("plugins: could not save: {Error}", error);
+            return error is null;
         }
     }
 

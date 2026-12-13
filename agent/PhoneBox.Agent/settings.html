@@ -165,6 +165,20 @@ input[type=search] { background: var(--panel-2); border: 1px solid var(--line); 
 .opts { display: flex; flex-wrap: wrap; gap: 6px 4px; align-items: center; }
 textarea { width: 100%; resize: vertical; }
 [hidden] { display: none !important; }
+/* Settings › Plugins: one block per installed plugin, and the install review dialog (#40) */
+.plug { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: var(--panel-2); }
+.plug-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plug-icon { width: 32px; height: 32px; border-radius: 8px; object-fit: contain; flex: 0 0 32px; }
+.plug-name { font-weight: 700; overflow-wrap: anywhere; }
+.plug-meta { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.plug-reads { margin: 6px 0 0; padding-inline-start: 20px; font-size: 13px; overflow-wrap: anywhere; }
+.plug-problem { margin: 8px 0 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
+.plug-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.plug-warn { margin: 10px 0 0; padding: 8px 10px; border: 1px solid var(--warn); border-radius: 9px; font-size: 13px; }
+.plug-dlg dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 10px 0; font-size: 13px; }
+.plug-dlg dt { color: var(--muted); }
+.plug-dlg dd { margin: 0; overflow-wrap: anywhere; }
+.plug-dlg h4 { margin: 12px 0 4px; font-size: 13px; }
 .modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .pic-crop { position: relative; overflow: hidden; background: #000; }
 .pic-crop img { position: absolute; left: 0; top: 0; max-width: none; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
@@ -1541,6 +1555,21 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field" style="margin-top:10px"><label data-i18n="s.browser.list">Paired browsers</label><div id="browserList"><p class="hint" data-i18n="s.browser.none">No browser is paired.</p></div></div>
         </div>
       </div>
+      <!-- plugins (#40, docs/PLUGINS-DESIGN.md): installed from a .zip or a folder the browser uploads, reviewed in a dialog, switched on here; every route is local-only (PluginApi.cs) -->
+      <div class="card" data-area="system" id="pluginsCard" data-keywords="plugin plugins extension add-on zip widget">
+        <h3 data-i18n="s.plugins.title">Plugins</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.plugins.lead">A plugin is a folder or .zip that adds widgets to the catalog. It runs only on the phone, in a sandbox, and gets only the readings you approve here. You can also copy a plugin folder into the plugins folder next to config.json and choose Rescan.</p>
+        <div class="row" style="margin-bottom:8px">
+          <button type="button" class="btn" id="pluginZipBtn" data-i18n="s.plugins.installZip">Install from a .zip…</button>
+          <button type="button" class="btn" id="pluginFolderBtn" data-i18n="s.plugins.installFolder">Install from a folder…</button>
+          <button type="button" class="btn" id="pluginRescan" data-i18n="s.plugins.rescan">Rescan</button>
+          <input type="file" id="pluginZipFile" accept=".zip,application/zip" style="display:none" tabindex="-1" aria-hidden="true">
+          <input type="file" id="pluginFolderFile" webkitdirectory style="display:none" tabindex="-1" aria-hidden="true">
+        </div>
+        <p class="hint" id="pluginStatus" role="status" aria-live="polite" style="margin:0 0 8px"></p>
+        <div id="pluginList" aria-busy="true"><p class="hint" data-i18n="s.plugins.loading">Loading the plugins…</p></div>
+        <p class="hint" style="margin:10px 0 0" data-i18n="s.plugins.trust">A plugin you don't trust could send what it reads, its settings, and what you type into it, to someone else. Install plugins only from people you trust.</p>
+      </div>
       <div class="card" data-area="system">
         <h3 data-i18n="s.localPort.title">Local port</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.localPort.lead">The address of this page and of the local API: 127.0.0.1 at this port, 8765 by default. Change it only if another program needs 8765. A new port applies after a restart: this page then opens at the new address and the installed AI agent hooks follow it. The GitHub Copilot CLI bridge does not: set its PHONEBOX_URL to the new address yourself. Spotify's redirect address contains the port: change it in your Spotify app too. Phones are not affected. A WSL distro that is not running keeps its hooks on the old port: start it, then restart the agent.</p>
@@ -1672,6 +1701,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-camera-enlarge.js"></script>
 <script src="../panel/locale-zz-phonequeue.js"></script>
 <script src="../panel/locale-zz-browser-panel.js"></script>
+<script src="../panel/locale-zz-plugins.js"></script>
 <script src="../panel/locale-zz-safe-graphics.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -1929,6 +1959,8 @@ const picsBefore = new Map();
 let picBusy = Promise.resolve(); // picture changes, Save and Revert run one at a time
 const pagePics = new Map(); // page id -> { url, shown, refresh }: a page's own picture, for the preview and the thumbnail
 let cfgVersion = null; // version of the settings file this page loaded; a save over a newer one is refused
+let pluginData = null; // Settings › Plugins: the agent's last list, { plugins, limits } (declared here: applyLanguageUi draws it)
+let pluginBusy = false; // one plugin upload or change at a time
 let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
 let selKey = 0;
 
@@ -2087,7 +2119,8 @@ function selectWidgetTab(tab) {
   $('widget-tab-' + tab)?.focus();
 }
 let activeStackSubIdx = -1;
-const widgetDef = (type) => catalog.widgets.find((w) => w.type === type) || { type, name: type, icon: '◻', options: [], minW: 1, minH: 1, w: 2, h: 2 };
+// a plugin widget whose plugin is off or gone (the layout keeps it) is named for its plugin; its options stay as saved
+const widgetDef = (type) => catalog.widgets.find((w) => w.type === type) || { type, name: /^plugin:[^:]+:/.test(type) ? t('s.plugins.mark', { name: type.split(':')[1] }) : type, icon: '◻', options: [], minW: 1, minH: 1, w: 2, h: 2 };
 const curPage = () => cfg.pages[selPage];
 
 function deckCols() {
@@ -2605,7 +2638,7 @@ function renderCanvas(plan = null) {
     if (at.x >= cols || at.y >= rows) { hidden++; return; }
     const ww = Math.min(at.w, cols - at.x), hh = Math.min(at.h, rows - at.y);
     const d = widgetDef(w.type);
-    const el = h('div', { class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.name, 'data-i': String(i) },
+    const el = h('div', { class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.plugin ? `${d.name} · ${t('s.plugins.mark', { name: d.plugin.name })}` : d.name, 'data-i': String(i) },
       h('div', { class: 'wb-in' }, h('span', { class: 'wb-ico' }, rich(d.icon)), h('b', {}, d.name), h('small', {}, widgetSummary(w))),
       h('span', { class: 'rz', title: 'Resize' }));
     el.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${hh} / span ${ww}`;
@@ -2773,7 +2806,7 @@ function startDrag(e, w, i, mode) {
 let palQuery = '';
 function renderPalette() {
   const q = palQuery.trim().toLowerCase();
-  const list = catalog.widgets.filter((d) => !q || `${d.name} ${d.desc} ${d.type} ${d.category}`.toLowerCase().includes(q));
+  const list = catalog.widgets.filter((d) => !q || `${d.name} ${d.desc} ${d.type} ${d.category} ${d.plugin?.name || ''}`.toLowerCase().includes(q));
   const groups = [...new Set(list.map((d) => d.category || 'Other'))];
   $('palette').replaceChildren(...(list.length ? groups.flatMap((g) => [h('div', { class: 'pal-cat' }, g),
     ...list.filter((d) => (d.category || 'Other') === g).map((d) => h('button', {
@@ -2787,7 +2820,8 @@ function renderPalette() {
       },
       onclick: () => addWidget(d)
     },
-      h('span', { class: 'pal-ico' }, rich(d.icon)), h('span', {}, h('b', {}, d.name), h('small', {}, d.desc))))]) : [h('p', { class: 'hint' }, t('s.js.noWidgetMatch'))]));
+      h('span', { class: 'pal-ico' }, rich(d.icon)), h('span', {}, h('b', {}, d.name), h('small', {}, d.desc),
+        d.plugin ? h('small', { class: 'pal-plugin' }, t('s.plugins.mark', { name: d.plugin.name })) : null)))]) : [h('p', { class: 'hint' }, t('s.js.noWidgetMatch'))]));
 }
 
 function addWidget(d) {
@@ -2827,7 +2861,7 @@ function renderInspector() {
     } }));
   box.replaceChildren(
     h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } },
-      h('h3', { style: { margin: 0 } }, rich(`${d.icon} ${d.name}`)),
+      h('h3', { style: { margin: 0 } }, d.plugin ? [d.icon + ' ' + d.name, h('small', { class: 'hint', style: { display: 'block', fontWeight: 'normal' } }, t('s.plugins.mark', { name: d.plugin.name }))] : rich(`${d.icon} ${d.name}`)),
       h('div', { class: 'row', style: { gap: '6px' } },
         ...(at ? [h('button', { class: 'btn sm', title: uprightOn() && gridLib.landscapePlace(w) ? t('s.js.leaveOffUprightHint') : undefined, onclick: () => {
           if (uprightOn()) {
@@ -2990,7 +3024,8 @@ function renderStackWidgetsOption(w, o) {
 
     if (isOpen) {
       const subW = { type: item.type, options: item.options || {} };
-      const subOptions = (d.options || []).filter((opt) => opt.key !== 'widgets');
+      // the key `widgets` is the Smart Stack's own list; a plugin card may have an option of that name, which stays editable
+      const subOptions = (d.options || []).filter((opt) => d.plugin || opt.key !== 'widgets');
       // shown only while the card can ask: it hides at once when the card gets a web address
       const attentionRows = STACK_ATTENTION_TYPES.includes(item.type) ? [
         h('label', { class: 'check' },
@@ -3010,7 +3045,7 @@ function renderStackWidgetsOption(w, o) {
       syncAttentionRows();
       const configBox = h('div', { class: 'stack-sub-config' },
         h('div', { class: 'stack-sub-header' },
-          h('span', { style: { fontWeight: '600', fontSize: '12px', color: 'var(--accent)' } }, icon('settings', 'm'), rich(`${d.icon} ` + tcv('{name} settings', { name: tc(d.name) }))),
+          h('span', { style: { fontWeight: '600', fontSize: '12px', color: 'var(--accent)' } }, icon('settings', 'm'), rich(`${d.icon} ` + tcv('{name} settings', { name: d.plugin ? d.name : tc(d.name) }))),
           h('button', { type: 'button', class: 'stack-btn-sm', title: t('panel.close'), onclick: (e) => { e.stopPropagation(); activeStackSubIdx = -1; renderInspector(); } }, icon('x'))
         ),
         ...attentionRows,
@@ -3678,6 +3713,393 @@ async function addBrowser() {
   onModalClose = () => { browserAttempt++; clearInterval(timer); cancel(); };
   $('modal').hidden = false;
 }
+
+// ---------------------------------------------------------------- plugins (#40)
+// Settings › Plugins. Everything about a plugin (its name, author, description, widget names, the detail of an error)
+// comes from someone else's files, so it only ever reaches the page as text (h() text nodes, t() values): never rich(),
+// innerHTML or data-i18n-html. The agent keeps the files and the approval (PluginApi.cs, PluginStore.cs); the page shows
+// them, asks the user to review before anything is installed, and sends back the hash it showed.
+const PLUGIN_STATE_FIELDS = ['pc', 'audio', 'ping', 'media'];
+// the agent's problem codes, grouped into the plain-words messages (s.plugins.err.*); anything else reads as "generic"
+const PLUGIN_ERRORS = {
+  tooBig: ['package.zipTooLarge', 'package.tooLarge', 'package.tooManyFiles', 'package.fileTooLarge', 'package.iconTooLarge', 'json.tooLarge', 'bundle.documentTooLarge', 'bundle.tooLarge'],
+  notPackage: ['package.badZip', 'package.badUpload', 'package.empty', 'package.noManifest'],
+  badName: ['package.badName', 'package.duplicateName', 'package.link', 'plugin.badFolderName'],
+  missingFile: ['package.missingFile', 'manifest.badFile'],
+  locales: ['package.unlistedLocale', 'manifest.badLocale', 'manifest.englishMissing', 'locale.notObject', 'locale.badKey', 'locale.badValue'],
+  json: ['json.invalid', 'json.notUtf8', 'json.duplicateField'],
+  manifest: ['manifest.notObject', 'manifest.unknownField', 'manifest.badField', 'manifest.missingField', 'manifest.badOption', 'manifest.duplicateOption',
+    'manifest.duplicateWidget', 'manifest.optionCount', 'manifest.widgetCount', 'manifest.badDefault', 'manifest.optionType', 'manifest.badPushKey', 'manifest.badStateField'],
+  laterStage: ['manifest.laterStage'],
+  tooNew: ['manifest.apiTooNew', 'plugin.needsNewer'],
+  lint: ['lint.refused'],
+  asset: ['bundle.missingAsset'],
+  expired: ['install.expired'],
+  mismatch: ['install.hashMismatch'],
+  writeFailed: ['install.writeFailed', 'plugin.removeFailed', 'plugin.saveFailed'],
+  notFound: ['plugin.notFound'],
+  tooMany: ['plugin.tooMany'],
+  unreadable: ['plugin.unreadable'],
+  folderMismatch: ['plugin.folderMismatch'],
+  changed: ['plugin.changed'],
+  notApproved: ['plugin.notApproved'],
+  invalid: ['plugin.invalid'],
+  network: ['network'],
+};
+function pluginMessage(code, detail) {
+  const group = Object.keys(PLUGIN_ERRORS).find((g) => PLUGIN_ERRORS[g].includes(code)) || 'generic';
+  const message = t('s.plugins.err.' + group);
+  return detail ? t('s.plugins.err.detail', { message, detail }) : message;
+}
+function pluginStatusLine(text, err = false) {
+  const el = $('pluginStatus');
+  if (!el) return;
+  el.textContent = text || '';
+  el.style.color = err ? 'var(--danger)' : '';
+}
+// the plugin routes rewrite config.json, which moves the settings version on: the page takes the new one only when it
+// held the version the change started from, so a Save never fails for a change this page made itself, and still fails
+// for one made somewhere else
+function adoptPluginVersion(body) {
+  if (body && body.version != null && body.before != null && cfgVersion && String(body.before) === String(cfgVersion)) cfgVersion = String(body.version);
+}
+async function pluginCall(path, method = 'POST') {
+  let res, body = {};
+  try {
+    res = await fetch(path, { method });
+    body = await res.json().catch(() => ({}));
+  } catch (_) { return { ok: false, code: 'network' }; }
+  if (!res.ok) return { ok: false, code: body.error || 'generic', detail: body.detail };
+  adoptPluginVersion(body);
+  return { ok: true, body };
+}
+
+async function loadPlugins(refresh = true) {
+  let body = null;
+  try {
+    const res = await fetch('/api/plugins');
+    if (res.ok) body = await res.json();
+  } catch (_) { }
+  $('pluginList').setAttribute('aria-busy', 'false');
+  if (!body || !Array.isArray(body.plugins)) {
+    pluginData = null;
+    $('pluginList').replaceChildren(h('p', { class: 'hint' }, t('s.plugins.unavailable')));
+    return;
+  }
+  pluginData = body;
+  renderPlugins();
+  if (refresh) refreshCatalog();
+}
+
+// the reads of a plugin, in words; a field that is personal data says so in text as well as in the list marker
+function pluginReadsList(reads) {
+  const lines = [];
+  for (const k of reads?.push || []) lines.push([t(k.endsWith('*') ? 's.plugins.read.pushPrefix' : 's.plugins.read.pushKey', { key: k.endsWith('*') ? k.slice(0, -1) : k }), false]);
+  for (const f of reads?.state || []) lines.push([PLUGIN_STATE_FIELDS.includes(f) ? t('s.plugins.read.' + f) : f, (reads.personal || []).includes(f)]);
+  if (!lines.length) return h('p', { class: 'hint', style: { margin: '6px 0 0' } }, t('s.plugins.readsNothing'));
+  return h('ul', { class: 'plug-reads' }, ...lines.map(([text, personal]) => h('li', {}, text, personal ? h('b', {}, ' ' + t('s.plugins.personal')) : null)));
+}
+
+function renderPlugins() {
+  const host = $('pluginList');
+  if (!host || !pluginData) return;
+  const list = pluginData.plugins;
+  host.replaceChildren(...(list.length ? list.map(pluginBlock) : [h('p', { class: 'hint' }, t('s.plugins.none'))]));
+}
+
+// the block's and its name's DOM ids: different prefixes, so no plugin id can make one equal the other; a folder whose name is
+// not a plugin id (it may hold a space) gets its position instead, which an id attribute and aria-labelledby can hold
+const pluginDomKey = (e, i) => (/^[a-z0-9][a-z0-9-]{0,39}$/.test(e.id) ? e.id : 'x' + i);
+const pluginBox = (id) => document.getElementById('plugin-box-' + id);
+
+// the layout editor's widget list is the agent's catalog, which holds the widgets of the plugins that are on: it is read
+// again after every change to a plugin, so a plugin that was just switched on can be placed and one switched off is gone
+async function refreshCatalog() {
+  if (!catalogRaw || !cfg) return; // the page is still loading: it reads the catalog itself
+  try {
+    const res = await fetch('/api/catalog');
+    if (!res.ok) return;
+    catalogRaw = await res.json();
+  } catch (_) { return; }
+  localizeCatalog();
+  renderPalette(); renderCanvas(); renderInspector();
+}
+
+function pluginBlock(e, i) {
+  const p = e.plugin;
+  const name = p ? p.name : e.id;
+  const key = pluginDomKey(e, i);
+  const nameId = 'plugin-label-' + key;
+  const state = e.status; // on, off, notApproved, changed, invalid
+  const kids = [h('div', { class: 'plug-head' },
+    p?.icon ? h('img', { class: 'plug-icon', src: p.icon, alt: '' }) : null,
+    h('span', { class: 'plug-name', id: nameId }, name),
+    h('span', { class: 'pill' + (state === 'on' ? ' on' : '') }, h('i'), t('s.plugins.status.' + state)),
+    p ? h('span', { class: 'plug-meta' }, t('s.plugins.meta', { version: p.version, author: p.author, license: p.license })) : null)];
+  if (p?.description) kids.push(h('p', { class: 'hint', style: { margin: '6px 0 0' } }, p.description));
+  if (p) {
+    kids.push(h('p', { class: 'plug-meta', style: { margin: '8px 0 0' } }, t('s.plugins.reads')), pluginReadsList(p.reads));
+    if (p.widgets?.length) kids.push(h('p', { class: 'plug-meta', style: { margin: '6px 0 0' } }, t('s.plugins.widgetsLine', { names: p.widgets.map((w) => w.name).join(', ') })));
+  }
+  if (e.problem) kids.push(h('p', { class: 'plug-problem' }, pluginMessage(e.problem.code, e.problem.detail)));
+  else if (state === 'changed') kids.push(h('p', { class: 'plug-problem' }, t('s.plugins.dlg.changedSince')));
+  else if (state === 'notApproved') kids.push(h('p', { class: 'plug-problem' }, t('s.plugins.dlg.notReviewed')));
+  const actions = h('div', { class: 'plug-actions' });
+  if (state === 'on' || state === 'off') {
+    const box = h('input', { type: 'checkbox', checked: state === 'on', 'aria-label': t('s.plugins.use', { name }), onchange: () => switchPlugin(e, box) });
+    actions.append(h('label', { class: 'switch' }, box, h('span')), h('span', { class: 'hint' }, t('s.plugins.status.' + state)));
+  }
+  if (state === 'notApproved' || state === 'changed')
+    actions.append(h('button', { type: 'button', class: 'btn sm', onclick: (ev) => reviewPlugin(e, ev.currentTarget) }, t('s.plugins.review')));
+  // a folder whose name is not a plugin id cannot be named to the agent: it is deleted by hand
+  if (e.problem?.code !== 'plugin.badFolderName')
+    actions.append(h('button', { type: 'button', class: 'btn sm danger', style: { marginInlineStart: 'auto' },
+      'aria-label': t('s.plugins.removeNamed', { name }), onclick: (ev) => removePlugin(e, ev.currentTarget) }, t('s.plugins.remove')));
+  kids.push(actions);
+  return h('div', { class: 'plug', id: 'plugin-box-' + key, role: 'group', 'aria-labelledby': nameId }, ...kids);
+}
+
+async function switchPlugin(e, box) {
+  const on = box.checked;
+  if (pluginBusy) { box.checked = !on; return; }
+  pluginBusy = true;
+  box.disabled = true;
+  pluginStatusLine('');
+  const id = encodeURIComponent(e.id);
+  const r = await pluginCall(on ? `/api/plugins/${id}/enable?sha256=${encodeURIComponent(e.plugin?.sha256 || '')}` : `/api/plugins/${id}/disable`);
+  pluginBusy = false;
+  if (!r.ok) {
+    box.checked = !on; // the switch shows what the agent still has
+    box.disabled = false;
+    pluginStatusLine(pluginMessage(r.code, r.detail), true);
+    loadPlugins(); // the state may have moved (changed files, a plugin removed by hand)
+    return;
+  }
+  await loadPlugins();
+  pluginBox(e.id)?.querySelector('input[type=checkbox]')?.focus();
+}
+
+async function rescanPlugins() {
+  if (pluginBusy) return;
+  pluginBusy = true;
+  $('pluginRescan').disabled = true;
+  pluginStatusLine('');
+  let body = null;
+  try {
+    const res = await fetch('/api/plugins/rescan', { method: 'POST' });
+    if (res.ok) body = await res.json();
+  } catch (_) { }
+  pluginBusy = false;
+  $('pluginRescan').disabled = false;
+  $('pluginList').setAttribute('aria-busy', 'false');
+  if (!body || !Array.isArray(body.plugins)) { pluginStatusLine(pluginMessage('network'), true); return; }
+  adoptPluginVersion(body);
+  pluginData = body;
+  renderPlugins();
+  refreshCatalog();
+  // a changed plugin is not served while its files differ from the approval, but the switch-off could not be saved
+  if (body.saveFailed) pluginStatusLine(pluginMessage('plugin.saveFailed'), true);
+  else pluginStatusLine(t('s.plugins.rescanned'));
+}
+
+// ---- install: the file goes to the agent as it is (a .zip as the body, a folder as a form with its relative paths); the
+// agent checks it and answers what the dialog shows. Nothing is installed before the user confirms.
+async function uploadPlugin(files, kind) {
+  if (pluginBusy || !files.length) return;
+  const maxBytes = pluginData?.limits?.maxZipBytes || 4 * 1024 * 1024;
+  if ([...files].reduce((sum, f) => sum + f.size, 0) > maxBytes || files.length > 200) { pluginStatusLine(pluginMessage('package.tooLarge'), true); return; }
+  pluginBusy = true;
+  pluginStatusLine(t('s.plugins.checking'));
+  let res, body = {};
+  try {
+    if (kind === 'zip') {
+      // the type is set here: a file the browser could not type would otherwise be refused as not a zip
+      res = await fetch('/api/plugins/install', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: new Blob([files[0]], { type: 'application/zip' }) });
+    } else {
+      const form = new FormData();
+      for (const f of files) form.append('files', f, f.webkitRelativePath || f.name);
+      res = await fetch('/api/plugins/install', { method: 'POST', body: form });
+    }
+    body = await res.json().catch(() => ({}));
+  } catch (_) { pluginBusy = false; pluginStatusLine(pluginMessage('network'), true); return; }
+  pluginBusy = false;
+  if (!res.ok || !body.token || !body.plugin) { pluginStatusLine(pluginMessage(body.error || 'generic', body.detail), true); return; }
+  pluginStatusLine('');
+  pluginDialog({ mode: body.update ? 'update' : 'install', plugin: body.plugin, update: body.update, token: body.token, opener: $(kind === 'zip' ? 'pluginZipBtn' : 'pluginFolderBtn') });
+}
+
+function reviewPlugin(e, opener) {
+  if (!e.plugin || pluginBusy) return;
+  pluginDialog({ mode: 'approve', plugin: e.plugin, approved: e.approved, id: e.id, opener });
+}
+
+// the shared dialog gets a dialog role, focus on its title and the confirm button next to Cancel while a plugin dialog is
+// open, and gives all of that back when it closes; a staged upload is forgotten unless it was installed
+function pluginDialogShell(confirm, { opener, token, settled }) {
+  const box = $('modal').querySelector('.modal-box');
+  $('pluginConfirm')?.remove();
+  $('modalClose').before(confirm);
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-labelledby', 'pluginDlgTitle');
+  // aria-modal only says the page behind is out of play: keep the keyboard in the box, wrapping at both ends and pulling back
+  // focus that lands outside (the shared overlay is a plain div)
+  const focusable = () => [...box.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+    .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+  const trap = (e) => {
+    if (e.key !== 'Tab') return;
+    const items = focusable();
+    if (!items.length) { e.preventDefault(); $('pluginDlgTitle')?.focus(); return; }
+    const first = items[0], last = items.at(-1), at = document.activeElement;
+    if (e.shiftKey && (at === first || at === $('pluginDlgTitle') || !box.contains(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !box.contains(at))) { e.preventDefault(); first.focus(); }
+  };
+  const pullBack = (e) => { if (!$('modal').hidden && !box.contains(e.target)) ($('pluginDlgTitle') || focusable()[0])?.focus(); };
+  document.addEventListener('keydown', trap, true);
+  document.addEventListener('focusin', pullBack);
+  onModalClose = () => {
+    document.removeEventListener('keydown', trap, true);
+    document.removeEventListener('focusin', pullBack);
+    confirm.remove();
+    for (const a of ['role', 'aria-modal', 'aria-labelledby']) box.removeAttribute(a);
+    if (token && !settled()) fetch('/api/plugins/install/' + encodeURIComponent(token), { method: 'DELETE' }).catch(() => {});
+    (opener && document.contains(opener) ? opener : $('pluginZipBtn'))?.focus();
+  };
+  $('modal').hidden = false;
+  $('pluginDlgTitle').focus();
+}
+function pluginDialogError(r) {
+  $('pluginDlgError')?.remove();
+  $('modalBody').append(h('p', { id: 'pluginDlgError', class: 'plug-problem', role: 'alert' }, pluginMessage(r.code, r.detail)));
+}
+
+// the review: who made it, what it reads in words, what an update changes, and the warning
+function pluginDialog({ mode, plugin: p, update, approved, token, id, opener }) {
+  const rows = [
+    ['s.plugins.f.author', p.author], ['s.plugins.f.license', p.license], ['s.plugins.f.version', p.version],
+    ['s.plugins.f.size', t('s.plugins.sizeText', { kb: Math.max(1, Math.round(p.bytes / 1024)), files: p.files })],
+    ['s.plugins.f.widgets', p.widgets.map((w) => w.name).join(', ')],
+    ['s.plugins.f.languages', (p.locales?.length ? p.locales : ['en']).join(', ')],
+  ];
+  const dl = h('dl', {}, ...rows.flatMap(([k, v]) => [h('dt', {}, t(k)), h('dd', {}, v)]));
+  if (p.homepage) {
+    // shown as text with a copy button: the address is never opened or fetched from here
+    const copy = h('button', { type: 'button', class: 'btn sm', style: { marginInlineStart: '8px' }, 'aria-label': t('s.plugins.copyAddress'), onclick: async (ev) => {
+      const btn = ev.currentTarget;
+      try { await navigator.clipboard.writeText(p.homepage); btn.textContent = t('s.plugins.copied'); } catch (_) { btn.textContent = t('s.plugins.copyFailed'); }
+    } }, t('s.plugins.copy'));
+    dl.append(h('dt', {}, t('s.plugins.f.homepage')), h('dd', {}, p.homepage, copy));
+  }
+  const body = [h('h3', { id: 'pluginDlgTitle', tabindex: '-1' }, t('s.plugins.dlg.' + mode)), h('p', { class: 'plug-name', style: { margin: '0' } }, p.name)];
+  if (p.description) body.push(h('p', { class: 'hint', style: { margin: '2px 0 0' } }, p.description));
+  body.push(dl);
+  const added = (push, state) => {
+    if (!push.length && !state.length) return;
+    body.push(h('p', { style: { margin: '0 0 2px' } }, h('b', {}, t('s.plugins.dlg.readsMore'))), pluginReadsList({ push, state, personal: p.reads.personal }));
+  };
+  if (mode === 'update' && update) {
+    const old = update.installed;
+    if (old) body.push(h('p', { style: { margin: '0 0 6px' } }, t('s.plugins.dlg.updateFrom', { old: old.version, new: p.version })));
+    if (update.downgrade) body.push(h('p', { style: { margin: '0 0 6px' } }, h('b', {}, t('s.plugins.dlg.downgrade'))));
+    if (update.authorChanged && old) body.push(h('p', { style: { margin: '0 0 6px' } }, h('b', {}, t('s.plugins.dlg.authorChanged', { old: old.author, new: p.author }))));
+    body.push(h('p', { class: 'hint', style: { margin: '0 0 6px' } }, t('s.plugins.dlg.files', { changed: update.filesChanged, added: update.filesAdded, removed: update.filesRemoved })));
+    added(update.readsAdded?.push || [], update.readsAdded?.state || []);
+  }
+  if (mode === 'approve') {
+    body.push(h('p', { class: 'plug-problem', style: { margin: '0 0 6px' } }, t(approved?.sha256 ? 's.plugins.dlg.changedSince' : 's.plugins.dlg.notReviewed')));
+    const before = approved?.reads || {};
+    added((p.reads.push || []).filter((k) => !(before.push || []).includes(k)), (p.reads.state || []).filter((k) => !(before.state || []).includes(k)));
+  }
+  body.push(h('h4', {}, t('s.plugins.dlg.reads')), pluginReadsList(p.reads),
+    h('p', { class: 'hint', style: { margin: '6px 0 0' } }, t('s.plugins.dlg.mqtt')),
+    h('p', { class: 'plug-warn' }, t('s.plugins.trust')),
+    h('p', { class: 'hint', style: { margin: '10px 0 0' } }, t('s.plugins.dlg.off')));
+  $('modalBody').replaceChildren(h('div', { class: 'plug-dlg' }, ...body));
+  let settled = false;
+  const confirm = h('button', { type: 'button', class: 'btn primary', id: 'pluginConfirm', onclick: async () => {
+    if (pluginBusy) return;
+    pluginBusy = true;
+    confirm.disabled = true;
+    const sha = encodeURIComponent(p.sha256);
+    const r = await pluginCall(mode === 'approve' ? `/api/plugins/${encodeURIComponent(id)}/approve?sha256=${sha}` : `/api/plugins/install/${encodeURIComponent(token)}?sha256=${sha}`);
+    pluginBusy = false;
+    if (!r.ok) {
+      pluginDialogError(r);
+      // the token is spent: the files are installed but the approval was not saved (the list shows them to review), or the
+      // review timed out. Another click on the same token could only fail, so Install goes and Cancel is what is left.
+      if (mode !== 'approve' && (r.code === 'plugin.saveFailed' || r.code === 'install.expired')) {
+        settled = true;
+        confirm.remove();
+        $('modalClose').focus();
+        loadPlugins();
+      } else confirm.disabled = false;
+      return;
+    }
+    settled = true; // installed: the staged copy is gone, nothing to forget
+    closeModal();
+    await loadPlugins();
+    pluginStatusLine(t(mode === 'update' ? 's.plugins.updatedOff' : mode === 'approve' ? 's.plugins.approved' : 's.plugins.installedOff'));
+  } }, t('s.plugins.btn.' + mode));
+  pluginDialogShell(confirm, { opener, token, settled: () => settled });
+}
+
+// ---- remove: the dialog names how many placed widgets use the plugin (Smart Stack cards included); taking them off the
+// pages is a separate, unticked choice, and is an unsaved page change like any other edit
+const pluginMine = (id) => (x) => typeof x?.type === 'string' && x.type.startsWith('plugin:' + id + ':');
+function stackCards(w) {
+  let raw = w.options?.widgets;
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (_) { raw = []; } }
+  return Array.isArray(raw) ? raw : [];
+}
+function countPluginWidgets(id) {
+  const mine = pluginMine(id);
+  let n = 0;
+  for (const page of cfg?.pages || []) for (const w of page.widgets || []) {
+    if (mine(w)) n++;
+    else if (w.type === 'stack') n += stackCards(w).filter(mine).length;
+  }
+  return n;
+}
+function dropPluginWidgets(id) {
+  const mine = pluginMine(id);
+  for (const page of cfg?.pages || []) {
+    page.widgets = (page.widgets || []).filter((w) => !mine(w));
+    for (const w of page.widgets) if (w.type === 'stack' && stackCards(w).some(mine)) w.options.widgets = stackCards(w).filter((x) => !mine(x));
+  }
+}
+function removePlugin(e, opener) {
+  if (pluginBusy) return;
+  const name = e.plugin ? e.plugin.name : e.id;
+  const used = countPluginWidgets(e.id);
+  const alsoBox = h('input', { type: 'checkbox', id: 'pluginRemoveWidgets' });
+  $('modalBody').replaceChildren(h('div', { class: 'plug-dlg' },
+    h('h3', { id: 'pluginDlgTitle', tabindex: '-1' }, t('s.plugins.rm.title', { name })),
+    h('p', { style: { margin: '0 0 8px' } }, t('s.plugins.rm.body')),
+    h('p', { style: { margin: '0 0 8px' } }, used ? t('s.plugins.rm.used', { n: used }) : t('s.plugins.rm.unused')),
+    used ? h('label', { class: 'check' }, alsoBox, t('s.plugins.rm.alsoWidgets')) : null,
+    used ? h('p', { class: 'hint', style: { margin: '6px 0 0' } }, t('s.plugins.rm.keep')) : null));
+  const confirm = h('button', { type: 'button', class: 'btn primary danger', id: 'pluginConfirm', onclick: async () => {
+    if (pluginBusy) return;
+    pluginBusy = true;
+    confirm.disabled = true;
+    const r = await pluginCall('/api/plugins/' + encodeURIComponent(e.id), 'DELETE');
+    pluginBusy = false;
+    if (!r.ok) { confirm.disabled = false; pluginDialogError(r); return; }
+    const dropWidgets = used > 0 && alsoBox.checked;
+    if (dropWidgets) { dropPluginWidgets(e.id); renderPages(); changed(); }
+    closeModal();
+    await loadPlugins();
+    pluginStatusLine(t(dropWidgets ? 's.plugins.rm.doneWidgets' : 's.plugins.rm.done'));
+    $('pluginZipBtn').focus();
+  } }, t('s.plugins.rm.btn'));
+  pluginDialogShell(confirm, { opener, settled: () => true });
+}
+
+$('pluginZipBtn').onclick = () => $('pluginZipFile').click();
+$('pluginFolderBtn').onclick = () => $('pluginFolderFile').click();
+$('pluginZipFile').onchange = (e) => { const files = [...e.target.files]; e.target.value = ''; uploadPlugin(files, 'zip'); };
+$('pluginFolderFile').onchange = (e) => { const files = [...e.target.files]; e.target.value = ''; uploadPlugin(files, 'folder'); };
+$('pluginRescan').onclick = rescanPlugins;
 
 // ---------------------------------------------------------------- phones
 let phonesSeen = [];
@@ -6574,9 +6996,11 @@ function localizeCatalog() {
   catalog.cols = catalog.cols || 12;
   catalog.maxRows = catalog.maxRows || 18;
   for (const w of catalog.widgets) {
+    w.category = tc(w.category);
+    // a plugin's names, descriptions and labels are its own words: a built-in widget's translation must not replace them
+    if (w.plugin) continue;
     w.name = tc(w.name);
     w.desc = tc(w.desc);
-    w.category = tc(w.category);
     for (const o of w.options || []) {
       if (o.label) o.label = tc(o.label);
       if (o.labelWhen?.label) o.labelWhen.label = tc(o.labelWhen.label);
@@ -6601,6 +7025,7 @@ function applyLanguageUi(langPref) {
   if ($('displayLangSel')) $('displayLangSel').value = I18n.getPref();
   I18n.applyDom();
   renderLhmSetup();
+  renderPlugins();
   updateStageText();
   $('chargeRangeAnd').textContent = tc('and');
   if ($('advancedVersionLabel')) $('advancedVersionLabel').textContent = tc('Version');
@@ -7860,6 +8285,7 @@ $('modalClose').onclick = closeModal;
 $('lanPair').onclick = pairOverWifi;
 $('browserAdd').onclick = addBrowser;
 loadBrowsers();
+loadPlugins(false); // the page reads the catalog itself while it loads
 $('modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
 const whTry = (fn, ok) => async () => { try { await fn(); toast(tc(ok)); loadPushed(); } catch (e) { toast(e.message, true); } };
 $('whNotify').onclick = whTry(() => postJson('/api/notify', { title: 'PhoneBox', text: tc('Hello from the settings page'), level: 'ok' }), 'Sent — look at the phone');

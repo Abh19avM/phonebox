@@ -1,6 +1,11 @@
 # Plugin system, stage 1: design
 
-Status: design accepted with the decisions in section 13. Nothing here is built yet. Tracking: [#40](https://github.com/ersinkoc/phonebox/issues/40);
+Status: design accepted with the decisions in section 13. PR 1 of 4 (the agent's store, local API and bundle route,
+[#1655](https://github.com/ersinkoc/phonebox/pull/1655)) is merged. PR 2 of 4 (Settings › Plugins and the catalog) is in
+review: the card, the review dialogs, the update and approve flows, remove, the Plugins category in the layout editor
+with its mark, and the strings in 25 languages. Left for PR 3: the panel's placeholders, the plugin's own translations
+in Settings (section 8, the lookup chain), and plugin widgets' own minimum sizes in the agent's layout checks. PR 3 and 4
+are not built yet. Tracking: [#40](https://github.com/ersinkoc/phonebox/issues/40);
 reference implementation and review: [#46](https://github.com/ersinkoc/phonebox/pull/46) (closed, credited when this ships).
 
 A plugin is a folder that adds one or more widgets to the catalog. Stage 1 is **declarative**: a plugin brings HTML, CSS,

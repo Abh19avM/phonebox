@@ -1711,19 +1711,58 @@ public sealed partial class ConfigStore(string path)
         lock (_lock)
         {
             RefreshLocked();
+            var before = _seen.Ticks;
             // a newer file that could not be read is never overwritten with the settings read before it: the user's
             // hand edit would be lost (a missing file has nothing to lose)
-            if (_stamp != _seen && File.Exists(path)) return "The settings file could not be read; the plugin change was not saved.";
+            if (_stamp != _seen && File.Exists(path)) { _pluginScope.Value?.Fail(); return "The settings file could not be read; the plugin change was not saved."; }
             var copy = _config.Plugins.ToDictionary(x => x.Key, x => x.Value.Clone(), StringComparer.Ordinal);
-            if (change(copy) is not { } next) return null;
+            if (change(copy) is not { } next) { _pluginScope.Value?.Note(before, before); return null; }
             // only the approvals change: the rest is written back as it was read, without the settings page's checks,
             // so a setting those checks would refuse (a hand-edited shortcut) cannot block switching a plugin off
             var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
             cfg.Plugins = next;
-            try { WriteLocked(cfg); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The settings could not be written: " + ex.Message; }
+            try { var after = WriteLocked(cfg); _pluginScope.Value?.Note(before, after); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _pluginScope.Value?.Fail(); return "The settings could not be written: " + ex.Message; }
             return null;
         }
+    }
+
+    private readonly AsyncLocal<PluginVersionScope?> _pluginScope = new();
+
+    /// <summary>
+    /// Records, for the plugin changes made on this thread until it is disposed, the settings version each
+    /// <see cref="UpdatePlugins"/> saw under the settings lock before it wrote, and the one its write produced (a change
+    /// that wrote nothing records the same version twice). So the pair is exactly what the plugin change did, and a
+    /// Settings save that slipped in around it cannot be taken for part of it.
+    /// </summary>
+    public PluginVersionScope TrackPluginVersions()
+    {
+        var scope = new PluginVersionScope(this);
+        _pluginScope.Value = scope;
+        return scope;
+    }
+
+    public sealed class PluginVersionScope(ConfigStore owner) : IDisposable
+    {
+        private long? _first, _last;
+        private bool _broken;
+
+        internal void Note(long before, long after)
+        {
+            // a second update that did not start where the first one ended has another save between them
+            if (_first is null) _first = before;
+            else if (_last != before) _broken = true;
+            _last = after;
+        }
+
+        internal void Fail() => _broken = true;
+
+        /// <summary>The version the plugin change started from and the one it ended at, as text; null when nothing was
+        /// recorded, an update failed, or a save by someone else came between two of its updates.</summary>
+        public (string Before, string After)? Versions => _broken || _first is null || _last is null ? null
+            : (_first.Value.ToString(CultureInfo.InvariantCulture), _last.Value.ToString(CultureInfo.InvariantCulture));
+
+        public void Dispose() { if (ReferenceEquals(owner._pluginScope.Value, this)) owner._pluginScope.Value = null; }
     }
 
     /// <summary>Same as <see cref="Save(string, long?)"/>, and reports the version it wrote while it still holds the lock.</summary>
