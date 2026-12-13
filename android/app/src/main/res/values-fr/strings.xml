@@ -54,4 +54,5 @@
     <string name="bridge_last_failed">La dernière notification n\'a pas atteint le Mac ; elle est conservée deux minutes</string>
     <string name="bridge_access_idle">L\'accès aux notifications est autorisé, mais Android n\'a pas encore démarré l\'écouteur. Rouvrez cet écran ou vérifiez le réglage de batterie de PhoneBox.</string>
     <string name="no_clock_app">Aucune app d\'horloge trouvée</string>
+    <string name="safe_graphics_on">PhoneBox a planté deux fois en 15 minutes, probablement à cause du pilote graphique de ce téléphone. Il utilise maintenant des graphismes sûrs (sans flou ni effets de verre). Vous pouvez le modifier sous Graphismes dans l\'aperçu des pages.</string>
 </resources>

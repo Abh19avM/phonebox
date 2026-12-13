@@ -547,6 +547,24 @@ This worked on a GT-P5200 with LineageOS 14.1 (Android 7.1.2), where Chrome 101 
 there is no newer WebView for these devices.
 </details>
 
+<details><summary><b>The app closes by itself every few seconds or minutes, on a phone with a Mali GPU.</b></summary>
+
+Some phone GPU drivers (seen with MediaTek Helio and Mali: `adb logcat -b crash` shows `SIGSEGV` in `Chrome_InProcGp`,
+inside `/vendor/lib64/egl/libGLES_mali.so`, called from `glCopyTexSubImage2D`) seem to crash when the WebView draws blur,
+glass or filter effects (the exact trigger varies with the driver). The crash takes the whole app with it and nothing in the app can catch it, so it starts again
+and crashes again. From Android 11, PhoneBox notices this: after two native crashes within 15 minutes it switches
+itself to **safe graphics** for the following launches and shows a message once. Safe graphics draw the panel in
+software and turn off blur, glass (backdrop filter), blend and filter effects and the fades of large layers; the panel
+looks plainer but works the same.
+
+To choose it yourself, long-press the page dots to open the page overview and tap **Graphics**: **Automatic** (the
+default: switch after two crashes, then stay on until you choose again), **Hardware** (never switch) or **Safe**
+(always). The choice is kept on that phone only. On Android 10 and older the app cannot tell why it ended, so it never
+switches by itself: pick **Safe** there. Choosing **Automatic** again forgets an earlier automatic switch and tries
+hardware drawing once more. Safe graphics are not a cure for a phone that closes the app for other reasons (low
+memory, a battery saver); `adb logcat -b crash` tells which it is.
+</details>
+
 <details><summary><b>I want the volume keys to change the phone's volume.</b></summary>
 
 Turn off **Settings › General › Display › The phone's volume keys switch pages**.

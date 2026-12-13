@@ -54,4 +54,5 @@
     <string name="bridge_last_failed">Ostatnie powiadomienie nie dotarło na Maca; jest przechowywane przez dwie minuty</string>
     <string name="bridge_access_idle">Dostęp do powiadomień jest dozwolony, ale Android nie uruchomił jeszcze nasłuchu. Otwórz ten ekran ponownie lub sprawdź ustawienie baterii PhoneBox.</string>
     <string name="no_clock_app">Nie znaleziono aplikacji zegara</string>
+    <string name="safe_graphics_on">PhoneBox zawiesił się dwa razy w ciągu 15 minut, prawdopodobnie przez sterownik grafiki tego telefonu. Teraz używa bezpiecznej grafiki (bez rozmycia i efektów szkła). Możesz to zmienić w sekcji Grafika w przeglądzie stron.</string>
 </resources>

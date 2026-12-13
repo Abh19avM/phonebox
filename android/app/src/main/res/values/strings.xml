@@ -61,4 +61,6 @@
     <string name="bridge_pair_again">The Mac no longer knows this phone: connect it by USB once, or pair again.</string>
     <string name="bridge_send_unknown">No answer from the Mac: the text may have arrived. Check on the Mac before sending it again.</string>
     <string name="no_clock_app">No clock app found</string>
+    <!-- Shown once when PhoneBox switches to safe graphics by itself after crashes of the phone's graphics driver (SafeGraphics). -->
+    <string name="safe_graphics_on">PhoneBox crashed twice within 15 minutes, probably because of this phone\'s graphics driver. It now uses safe graphics (no blur or glass effects). You can change this under Graphics in the page overview.</string>
 </resources>

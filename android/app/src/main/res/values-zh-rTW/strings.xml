@@ -54,4 +54,5 @@
     <string name="bridge_last_failed">最近一則通知未能送達 Mac；它會保留兩分鐘</string>
     <string name="bridge_access_idle">已允許通知存取權，但 Android 尚未啟動監聽服務。請再次開啟此畫面，或檢查 PhoneBox 的電池設定。</string>
     <string name="no_clock_app">找不到時鐘 App</string>
+    <string name="safe_graphics_on">PhoneBox 在 15 分鐘內當機了兩次，可能是這支手機的圖形驅動程式所致。現已改用安全圖形（無模糊與玻璃效果）。你可以在頁面總覽的「圖形」中變更。</string>
 </resources>

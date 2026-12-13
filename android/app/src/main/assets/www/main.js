@@ -88,7 +88,7 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
+  'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
   'phoneApps', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice', 'systemTheme'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
@@ -120,6 +120,18 @@ export const DEFAULT_CFG = {
   pages: FALLBACK_PAGES,
   shortcuts: [],
 };
+
+// Safe graphics (SafeGraphics.kt, safe-gfx.css): the app puts html.safe-gfx on the page itself when the phone's GPU driver has
+// crashed it, or when the owner picked Graphics: Safe. This keeps the class in step with the app after a choice.
+/** What the app says about graphics: {mode: 'auto' | 'hardware' | 'safe', safe, tripped}, or null outside an app that has it. */
+function readGraphics() {
+  try {
+    const g = JSON.parse(bridge?.graphics?.() || 'null');
+    return g && typeof g.mode === 'string' ? g : null;
+  } catch (_) { return null; }
+}
+function applyGraphics(g) { if (g) document.documentElement.classList.toggle('safe-gfx', g.safe === true); }
+if (!PREVIEW) applyGraphics(readGraphics());
 
 export const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
@@ -3358,6 +3370,7 @@ export function openOverview() {
   $('ovGrid').replaceChildren(...pages.map(tile));
   renderRulesBtn();
   renderAodBtn();
+  renderGraphicsBtn();
   // the phone's own Phone bridge screen (clipboard sharing with a Mac): only inside the Android app, and only when the agent
   // says it has a bridge (macOS). A Windows or Linux agent, or one from before the bridge, sends no such flag: no button.
   const ob = $('ovBridge');
@@ -3481,6 +3494,7 @@ $('nAodExit').addEventListener('click', (e) => { e.stopPropagation(); setAod(fal
 document.body.classList.toggle('aod', aodOn);
 $('ovBridge').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.openBridge?.(); });
 if ($('ovPhoneMedia')) $('ovPhoneMedia').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.openPhoneMedia?.(); });
+$('ovGfx')?.addEventListener('click', (e) => { e.stopPropagation(); haptic(); const m = $('ovGfxMenu'); m.hidden = !m.hidden; renderGraphicsBtn(true); });
 $('ovConn').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.connectionSettings?.(); });
 
 let dotsHoldTimer = 0, dotsHoldStart = null, heldDots = false;
@@ -4017,6 +4031,39 @@ function renderAodWeather() {
   const el = $('nWx');
   el.hidden = !l;
   if (l) el.replaceChildren(h('span', 'nwx-icon', emo(l.icon)), h('span', 'nwx-temp', l.temp), h('span', 'nwx-desc', l.desc));
+}
+
+/**
+ * Graphics: Automatic / Hardware / Safe, kept by the app on this phone (not in the agent's settings: it is about this phone's
+ * GPU driver). The button shows the state; a tap opens the three choices, so that nobody has to pass through Hardware (which
+ * switches the self-healing off) to reach Safe.
+ */
+function renderGraphicsBtn(keepMenu = false) {
+  const b = $('ovGfx'), menu = $('ovGfxMenu');
+  if (!b || !menu) return;
+  const g = PREVIEW ? null : readGraphics();
+  b.hidden = !g;
+  if (!keepMenu || !g) menu.hidden = true;
+  if (!g) return;
+  applyGraphics(g);
+  const label = g.mode === 'safe' ? t('panel.graphicsSafe') : g.mode === 'hardware' ? t('panel.graphicsHardware')
+    : g.safe ? t('panel.graphicsAutoSafe') : t('panel.graphicsAuto');
+  b.classList.toggle('on', g.safe === true);
+  b.title = t('panel.graphicsHint');
+  b.setAttribute('aria-expanded', String(!menu.hidden));
+  b.replaceChildren(icon('image', 'm'), `${t('panel.graphics')}: ${label}`);
+  menu.replaceChildren(...[['auto', 'panel.graphicsAuto'], ['hardware', 'panel.graphicsHardware'], ['safe', 'panel.graphicsSafe']].map(([mode, key]) => {
+    const c = h('button', 'ov-pc' + (g.mode === mode ? ' on' : ''), t(key));
+    c.dataset.mode = mode;
+    c.title = t('panel.graphicsHint');
+    c.addEventListener('click', (e) => { e.stopPropagation(); haptic(); chooseGraphics(mode); });
+    return c;
+  }));
+}
+
+function chooseGraphics(mode) {
+  try { applyGraphics(JSON.parse(bridge.setGraphics(mode) || 'null')); } catch (_) {}
+  renderGraphicsBtn(true);
 }
 
 function renderAodBtn() {

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Safe graphics (Android)**: The app no longer crash-loops on phones whose GPU driver crashes in WebView: some
+  Mali phones (seen on an Android 11 phone with a MediaTek Helio P35) lose the whole app seconds after every start to
+  a native crash in the driver (`libGLES_mali.so`, from `glCopyTexSubImage2D`, on the WebView's GPU thread), which
+  nothing in the app can catch. When the app has crashed natively twice within 15 minutes, PhoneBox now switches
+  itself to safe graphics for the following launches and says so once: the panel is drawn in software, and blur,
+  glass (backdrop filter), blend and filter effects and the fades of large layers are off. The page overview has a
+  new **Graphics** button (Automatic, Hardware or Safe) to choose it yourself; it is kept on that phone only. Android
+  10 and older phones never switch by themselves (they do not report why the app ended) but can pick Safe. See
+  [Installation](docs/SETUP.md#faq--troubleshooting).
 - **Choosing the phone, made clearer (#951)**: **Settings › Phone connection** now names the phones. **Phone to use**
   and **Ignored USB devices** list each phone with the name set on it (Settings › About phone › Device name), else its
   model, next to its adb serial. The agent reads the name over adb in the background, once per connection and again

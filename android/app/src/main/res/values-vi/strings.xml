@@ -56,4 +56,5 @@
     <string name="bridge_last_failed">Thông báo gần nhất không tới được Mac; nó được giữ hai phút</string>
     <string name="bridge_access_idle">Đã cho phép truy cập thông báo, nhưng Android chưa khởi động trình lắng nghe. Hãy mở lại màn hình này hoặc kiểm tra cài đặt pin của PhoneBox.</string>
     <string name="no_clock_app">Không tìm thấy ứng dụng đồng hồ</string>
+    <string name="safe_graphics_on">PhoneBox đã bị sập hai lần trong 15 phút, có thể do trình điều khiển đồ họa của điện thoại này. Giờ ứng dụng dùng đồ họa an toàn (không làm mờ, không hiệu ứng kính). Bạn có thể đổi trong mục Đồ họa ở màn hình tổng quan trang.</string>
 </resources>
