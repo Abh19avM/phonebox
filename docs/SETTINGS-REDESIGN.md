@@ -1,6 +1,7 @@
 # Settings redesign: analysis and a staged plan
 
-Status: analysis and plan, nothing built. This file says what the Settings page does today (measured), what is wrong
+Status: stage 1 (the widget list, PR 1, #1681) and stage 2 (the first-run guide, PR 2) are built; stages 3 to 6 are plan.
+This file says what the Settings page does today (measured), what is wrong
 with it, and a sequence of six small pull requests that fix it without a rewrite. Open questions for the owner are in
 [section 8](#8-open-questions). Line numbers are from `main` at `82954ba5` and will drift, so every pointer also names the
 function. Plan style follows [PLUGINS-DESIGN.md](PLUGINS-DESIGN.md).
@@ -130,7 +131,7 @@ in one new `locale-zz-<name>.js` (the existing pattern, 25 languages, covered by
 existing id and class that a spec selects. PR 2 and PR 3 can swap. Cost is focused working days including tests, my
 estimate.
 
-### PR 1. A catalog you can search (S-M, 2-3 days)
+### PR 1. A catalog you can search (S-M, 2-3 days) [done: #1681]
 
 Scope: the widget list only, no schema change, no agent change.
 
@@ -160,7 +161,7 @@ there and a drop on an occupied cell places nothing; the existing six specs unch
 
 Stays untouched: `widgets.json`, the agent, the grid, the inspector, templates, the index.
 
-### PR 2. A first-run guide (M, 3-4 days)
+### PR 2. A first-run guide (M, 3-4 days) [done]
 
 Scope: a card at the top of **Pages** and a "Setup guide" row in the index (Layout area) that reopens it. Details in
 [section 5](#5-the-first-run-guide). Settings page and docs only; no agent change is needed, because the restart and
@@ -289,6 +290,17 @@ Tests: a new user (fake `/api/phones` empty, connected false) sees it; an existi
 edited layout) does not; Skip and Don't show again persist; a look adds missing template pages once, never deletes or
 duplicates a page, and only changes `enabled` and order on the existing ones; the Wi-Fi button asks before it saves and
 restarts; the connected state ticks step 1; the shipped-pages constant equals the three default files.
+
+**As built (PR 2).** `settings.html` holds `SHIPPED_PAGES` (the nine template ids with their on/off) and `GUIDE_LOOKS`.
+A page counts as a template's page by its widgets (type, position, size, options with the defaults filled in), never by id
+or title, so the same comparison tells a shipped page, a page a look added and a page the owner edited apart.
+`localStorage['pb-guide-look']` holds the chosen look and a signature of the page list right after it (on or off, order,
+widgets), so any later edit ends the offer. Once the card has shown in a page visit it stays until it is closed, so a phone
+that connects does not take it away from under step 3. **Skip** is kept in `sessionStorage` (this tab), **Don't show
+again** in `localStorage['pb-guide-done']`, and the index row is the link `#guide`, which opens the card and leaves the
+address at `#pages`. The Wi-Fi handoff `#resume=pair` is read before the first `route()` and cleared at once (an unknown
+fragment would be taken for a section); the pairing codes open when the first `/api/info` answer arrives. The guide never
+touches `display.homePage`.
 
 ## 6. The catalog proposal
 

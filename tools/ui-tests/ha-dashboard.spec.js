@@ -84,7 +84,8 @@ test('the settings offer the dashboards Home Assistant lists', async ({ page }) 
   await expect(page.getByRole('link', { name: 'kiosk-mode' })).toHaveAttribute('href', 'https://github.com/NemesisRE/kiosk-mode');
   // valid YAML, on two lines as it is pasted into configuration.yaml
   await expect(page.locator('.hint pre')).toHaveText('http:\n  use_x_frame_options: false');
-  await expect(page.getByRole('link', { name: 'Setup guide' })).toHaveAttribute('href', /docs\/HOME-ASSISTANT\.md$/);
+  // the settings index has a Setup guide row too (the first-run guide), so the link is told by where it goes
+  await expect(page.locator('a', { hasText: 'Setup guide' }).and(page.locator('[href$="docs/HOME-ASSISTANT.md"]'))).toHaveAttribute('href', /docs\/HOME-ASSISTANT\.md$/);
   expect(errors).toEqual([]);
 });
 

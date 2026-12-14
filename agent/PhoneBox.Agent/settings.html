@@ -215,6 +215,31 @@ button.pic-crop:hover { border-color: var(--accent); }
 .tpl small { color: var(--muted); font-size: 12px; }
 .mini { aspect-ratio: 2.26; display: grid; grid-template-columns: repeat(12, 1fr); grid-template-rows: repeat(6, 1fr); gap: 2px; background: #06080b; border-radius: 8px; padding: 4px; margin-bottom: 4px; }
 .mini span { background: #1f2937; border-radius: 3px; display: grid; place-items: center; font-size: 12px; overflow: hidden; }
+
+/* the first-run guide above the page tabs (docs/SETTINGS-REDESIGN.md, stage 2) */
+.guide { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.guide[hidden] { display: none; }
+.guide-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.guide-head h3 { margin: 0; flex: 1 1 180px; }
+.guide .guide-lead { color: var(--muted); margin: 0 0 12px; }
+.guide-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.guide-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.guide-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 650; border: 1px solid var(--line); background: var(--panel); }
+.guide-step.done .guide-n { background: var(--ok); border-color: transparent; color: #fff; }
+.guide-step h4 { margin: 3px 0 8px; font-size: 14px; }
+.guide-body > * + * { margin-top: 8px; }
+.guide-body p { margin: 0; }
+.guide-ask { padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.guide-state { font-weight: 600; }
+.guide-state.ok { color: var(--ok); }
+.guide-state.warn { color: var(--warn); }
+.guide-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.guide-looks .tpl[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.guide-looks .tpl small { overflow-wrap: anywhere; }
+.guide-city label { font-weight: 600; }
+.guide-city { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.guide-city input { flex: 1 1 160px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .empty-mini { display: grid; place-items: center; font-size: 28px; color: #64748b; }
 /* webhooks */
 .ex { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 6px; }
@@ -517,6 +542,7 @@ nav a[href="#rules"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csv
 nav a[href="#webhooks"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%2017H7A5%205%200%200%201%207%207h2'/%3E%3Cpath%20d='M15%207h2a5%205%200%201%201%200%2010h-2'/%3E%3Cline%20x1='8'%20x2='16'%20y1='12'%20y2='12'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%2017H7A5%205%200%200%201%207%207h2'/%3E%3Cpath%20d='M15%207h2a5%205%200%201%201%200%2010h-2'/%3E%3Cline%20x1='8'%20x2='16'%20y1='12'%20y2='12'/%3E%3C/svg%3E"); }
 nav a[href="#general"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cline%20x1='21'%20x2='14'%20y1='4'%20y2='4'/%3E%3Cline%20x1='10'%20x2='3'%20y1='4'%20y2='4'/%3E%3Cline%20x1='21'%20x2='12'%20y1='12'%20y2='12'/%3E%3Cline%20x1='8'%20x2='3'%20y1='12'%20y2='12'/%3E%3Cline%20x1='21'%20x2='16'%20y1='20'%20y2='20'/%3E%3Cline%20x1='12'%20x2='3'%20y1='20'%20y2='20'/%3E%3Cline%20x1='14'%20x2='14'%20y1='2'%20y2='6'/%3E%3Cline%20x1='8'%20x2='8'%20y1='10'%20y2='14'/%3E%3Cline%20x1='16'%20x2='16'%20y1='18'%20y2='22'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cline%20x1='21'%20x2='14'%20y1='4'%20y2='4'/%3E%3Cline%20x1='10'%20x2='3'%20y1='4'%20y2='4'/%3E%3Cline%20x1='21'%20x2='12'%20y1='12'%20y2='12'/%3E%3Cline%20x1='8'%20x2='3'%20y1='12'%20y2='12'/%3E%3Cline%20x1='21'%20x2='16'%20y1='20'%20y2='20'/%3E%3Cline%20x1='12'%20x2='3'%20y1='20'%20y2='20'/%3E%3Cline%20x1='14'%20x2='14'%20y1='2'%20y2='6'/%3E%3Cline%20x1='8'%20x2='8'%20y1='10'%20y2='14'/%3E%3Cline%20x1='16'%20x2='16'%20y1='18'%20y2='22'/%3E%3C/svg%3E"); }
 nav a[href="#advanced"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='4%2017%2010%2011%204%205'/%3E%3Cline%20x1='12'%20x2='20'%20y1='19'%20y2='19'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='4%2017%2010%2011%204%205'/%3E%3Cline%20x1='12'%20x2='20'%20y1='19'%20y2='19'/%3E%3C/svg%3E"); }
+nav a[href="#guide"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m3%2017%202%202%204-4'/%3E%3Cpath%20d='m3%207%202%202%204-4'/%3E%3Cpath%20d='M13%206h8'/%3E%3Cpath%20d='M13%2012h8'/%3E%3Cpath%20d='M13%2018h8'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m3%2017%202%202%204-4'/%3E%3Cpath%20d='m3%207%202%202%204-4'/%3E%3Cpath%20d='M13%206h8'/%3E%3Cpath%20d='M13%2012h8'/%3E%3Cpath%20d='M13%2018h8'/%3E%3C/svg%3E"); }
 
 /* ---------------------------------------------------------------- feel, round 2: clearer selection, calmer chrome */
 h2 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 6px; }
@@ -663,6 +689,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       <p class="lead" data-i18n="s.pages.lead">Each page is a 12 × 6 grid of widgets. Pick a page on the left, arrange its widgets on the phone below and set their options.
         Drag pages to reorder them; the first one is the home page the panel returns to when idle. On the phone, swipe, use the volume keys,
         or tap a dot to go to its page (or slide along the dots to pick one); tap the current dot or the grid button next to the dots, or long-press an empty part of a page, for an overview of all pages.</p>
+      <div class="card guide" id="setupGuide" role="region" aria-labelledby="guideTitle" hidden></div>
       <div class="pages-layout">
         <div id="pageTabs"></div>
         <div id="pageEditor">
@@ -1718,6 +1745,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-plugins.js"></script>
 <script src="../panel/locale-zz-safe-graphics.js"></script>
 <script src="../panel/locale-zz-widget-list.js"></script>
+<script src="../panel/locale-zz-setup-guide.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -1978,6 +2006,13 @@ let pluginData = null; // Settings › Plugins: the agent's last list, { plugins
 let pluginBusy = false; // one plugin upload or change at a time
 let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
 let selKey = 0;
+// the setup guide (see "the setup guide" below): declared here, with the other state, because the first render can run early
+let guideInfo = null;          // the last /api/info answer
+let guidePhonesLoaded = false; // /api/phones was read at least once (an empty list before that says nothing)
+let guideLatched = false;      // the card is open; once open it stays until the reader closes it
+let guideWay = 'usb', guideAsk = false, guideBusy = false, guideMessage = {}, guideSavedPage = null, guideView = '';
+let guideResumePending = false; // a restart for Wi-Fi pairing was asked from the guide: open the pairing codes once the agent listens on Wi-Fi
+let guideResumeSince = 0;
 
 // ---------------------------------------------------------------- helpers
 function toast(msg, err = false) {
@@ -2363,6 +2398,7 @@ function renderPages() {
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.saveAllPages'), onclick: () => exportPages(cfg.pages, 'phonebox-pages') }, icon('download', 'm'), t('s.js.export')),
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.loadPages'), onclick: importPages }, icon('upload', 'm'), t('s.js.import'))));
   renderPageEditor();
+  refreshGuide(); // every change of the page list (a load, a Revert, a look) ends here
 }
 
 const fmtIdle = (s) => (!s ? t('s.js.never') : s < 60 ? `${s} s` : s % 60 ? `${Math.round(s / 6) / 10} ${t('s.js.min')}` : `${s / 60} ${t('s.js.min')}`);
@@ -4334,6 +4370,7 @@ $('pluginRescan').onclick = rescanPlugins;
 let phonesSeen = [];
 async function loadPhones(renderList = true) {
   try { phonesSeen = await (await fetch('/api/phones')).json(); } catch (_) { return; }
+  guidePhonesLoaded = true;
   previewPhones = phonesSeen.filter(p => p.viewport && Date.now() - p.lastSeen < 45_000);
   if (!previewPhones.some(p => p.id === previewDeviceId)) previewDeviceId = '';
   if (!previewPhones.some(p => p.id === automaticPreviewDeviceId))
@@ -4341,6 +4378,7 @@ async function loadPhones(renderList = true) {
   syncPreviewViewports();
   if ($('openPhoneMenu').hidden) renderOpenPhonePick();
   if (renderList) renderPhones();
+  refreshGuide();
 }
 
 setInterval(() => {
@@ -7332,6 +7370,7 @@ function applyLanguageUi(langPref) {
   renderLhmSetup();
   renderPlugins();
   updateStageText();
+  renderGuide(true);
   $('chargeRangeAnd').textContent = tc('and');
   if ($('advancedVersionLabel')) $('advancedVersionLabel').textContent = tc('Version');
   document.querySelector('[data-bind="adbPath"]').placeholder = tc('auto-detected');
@@ -7473,9 +7512,9 @@ function bindCodexBar() {
   });
 }
 
-async function searchCity() {
-  const q = $('citySearch').value.trim();
-  const box = $('cityResults');
+// The place search of Settings › Weather and of the setup guide: each passes its own field and result list.
+async function searchCity(field = $('citySearch'), box = $('cityResults'), picked = null) {
+  const q = field.value.trim();
   if (!q) return;
   box.hidden = false;
   box.replaceChildren(h('button', { disabled: true }, t('s.searching')));
@@ -7488,6 +7527,7 @@ async function searchCity() {
       // a new place keeps the temperature unit
       cfg.weather = { ...cfg.weather, city: c.name, lat: +c.latitude.toFixed(3), lon: +c.longitude.toFixed(3) };
       bindForm(); changed(); box.hidden = true; toast(`Location: ${c.name}`);
+      picked?.();
     } }, c.name, ' ', h('small', {}, [c.admin1, c.country].filter(Boolean).join(', ')))) : [h('button', { disabled: true }, t('s.noResults'))]));
   } catch (_) { box.replaceChildren(h('button', { disabled: true }, t('s.searchFailed'))); }
 }
@@ -7541,6 +7581,7 @@ async function loadInfo() {
   loadWorkBuddyAlways();
   try {
     const i = await (await fetch('/api/info')).json();
+    guideInfo = i; // the setup guide reads it (see refreshGuide, run when this ends)
     $('ver').textContent = 'v' + i.version;
     const pill = $('phone');
     pill.className = 'pill' + (i.connected ? ' on' : '');
@@ -7649,6 +7690,7 @@ async function loadInfo() {
       h('dt', {}, t('s.adv.log')), h('dd', {}, h('code', {}, i.logPath)),
       h('dt', {}, 'adb'), h('dd', {}, i.adb || '—'));
   } catch (_) {}
+  finally { guideAfterInfo(); }
 }
 
 // ---------------------------------------------------------------- load / save
@@ -7831,7 +7873,7 @@ $('openPhone').onclick = async () => {
     toast(tcv('Showing {title} on the phone', { title: p.title || tc('this page') }));
   } else toast(t('s.js.openingPanel'));
 };
-$('cityBtn').onclick = searchCity;
+$('cityBtn').onclick = () => searchCity();
 function renderUpdate(u) {
   const s = u.status;
   $('updRepo').textContent = cfg.updates?.repo || 'ersinkoc/phonebox';
@@ -7964,8 +8006,9 @@ $('lanRegen').onclick = () => {
   changed();
   toast(t('s.js.newPairKey'));
 };
-$('restartBtn').onclick = async () => {
-  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return; }
+// resume: a fragment the reloaded page reads to carry on (the setup guide's "#resume=pair" opens the pairing codes)
+async function restartAgent(resume = '') {
+  if (!$('save').disabled) { toast(t('s.js.saveFirst'), true); return false; }
   // asked now: the status on the page can be from before the last save. Without an answer the agent is not restarted:
   // the page would not know whether it comes back at another port, and would wait for it at the wrong address
   let moved;
@@ -7973,7 +8016,7 @@ $('restartBtn').onclick = async () => {
     const r = await fetch('/api/lan', { cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
     moved = (await r.json()).localPortRestart;
-  } catch (_) { toast(t('s.js.couldNotRun'), true); return; }
+  } catch (_) { toast(t('s.js.couldNotRun'), true); return false; }
   toast(t('s.js.restarting'));
   try { await fetch('/api/restart', { method: 'POST' }); } catch (_) {}
   const started = Date.now();
@@ -7982,13 +8025,20 @@ $('restartBtn').onclick = async () => {
   const next = moved ? `${location.protocol}//${location.hostname}:${moved}/` : null;
   const wait = async () => {
     try {
-      if (next) { await fetch(next + 'api/info', { mode: 'no-cors', cache: 'no-store' }); location.href = next; }
-      else { await fetch('/api/info', { cache: 'no-store' }); location.reload(); }
+      if (next) { await fetch(next + 'api/info', { mode: 'no-cors', cache: 'no-store' }); location.href = next + resume; }
+      else {
+        await fetch('/api/info', { cache: 'no-store' });
+        // the fragment is set without a hashchange: the page is about to be reloaded and reads it then
+        if (resume) history.replaceState(null, '', location.pathname + location.search + resume);
+        location.reload();
+      }
     }
     catch (_) { if (Date.now() - started < 30000) setTimeout(wait, 1000); else toast(t('s.js.agentGone'), true); }
   };
   setTimeout(wait, 1500);
-};
+  return true;
+}
+$('restartBtn').onclick = () => restartAgent();
 for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi', 'pet']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an
   // unsaved change would be silently left out
@@ -8641,6 +8691,276 @@ function fitLeads() {
 }
 window.addEventListener('resize', fitLeads);
 
+// ---------------------------------------------------------------- the setup guide (docs/SETTINGS-REDESIGN.md, stage 2)
+// A card above the page tabs for a computer nobody has connected a phone to yet: connect the phone, pick a look, see it
+// on the phone. It changes nothing in the agent: it reads /api/info and /api/phones, edits the page list the editor
+// already edits (it adds pages and switches others off, it never deletes or copies one) and saves with the ordinary Save.
+
+// The nine pages config.default*.json ships, in order, and whether each is on. A spec reads the three files and fails
+// when they stop agreeing with this list. A page's widgets come from templates.json, the file the agent expands them from.
+const SHIPPED_PAGES = [['home', true], ['ai', true], ['work', true], ['system', true], ['procs', true], ['deck', true], ['music', true], ['focus', false], ['world', false]];
+// A look is a short list of templates (by id) whose pages come first. A spec checks every id is in templates.json.
+const GUIDE_LOOKS = [
+  { id: 'desk', pages: ['home', 'system', 'music'] },
+  { id: 'work', pages: ['work', 'ai', 'devops'] },
+  { id: 'calm', pages: ['clock', 'calm', 'ambient'] },
+  { id: 'deck', pages: ['audio-deck', 'system-deck', 'music-deck'] },
+];
+const GUIDE_LOOK_KEYS = { desk: 's.guide.lookDesk', work: 's.guide.lookWork', calm: 's.guide.lookCalm', deck: 's.guide.lookDeck', standard: 's.guide.lookStandard' };
+
+const guideFlag = (key, session = false) => { try { return !!(session ? sessionStorage : localStorage).getItem(key); } catch (_) { return false; } };
+const guideSetFlag = (key, session = false) => { try { (session ? sessionStorage : localStorage).setItem(key, '1'); } catch (_) {} };
+const guideTemplate = (id) => (catalogRaw?.templates || []).find((x) => x.id === id);
+
+// A page is told from a template by what is on it, not by its id or title: a page made in Settings has no template id
+// (its id comes from its title once saved) and the titles are translated. Options are compared with the defaults filled
+// in, because the agent keeps a shipped page's options as the template has them and Settings writes the defaults out.
+function guideCanon(v) {
+  if (Array.isArray(v)) return '[' + v.map(guideCanon).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter((k) => v[k] != null).map((k) => JSON.stringify(k) + ':' + guideCanon(v[k])).join(',') + '}';
+  return JSON.stringify(v ?? null);
+}
+const guideWidgetSig = (w) => guideCanon({ type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, options: { ...defaultOptions(w.type), ...(w.options || {}) } });
+const guidePageSig = (p) => (p.widgets || []).map(guideWidgetSig).sort().join('|');
+function guideLayoutSig(pages) {
+  const text = pages.map((p) => (p.enabled !== false ? '1:' : '0:') + guidePageSig(p)).join('\n');
+  let x = 2166136261;
+  for (let i = 0; i < text.length; i++) { x ^= text.charCodeAt(i); x = Math.imul(x, 16777619); }
+  return (x >>> 0).toString(36) + ':' + pages.length;
+}
+// the pages are the nine shipped ones: same order, same on/off, widgets as the templates have them
+function guideShippedLayout(pages) {
+  return pages.length === SHIPPED_PAGES.length && SHIPPED_PAGES.every(([id, on], i) => {
+    const tpl = guideTemplate(id);
+    return tpl && (pages[i].enabled !== false) === on && guidePageSig(pages[i]) === guidePageSig(tpl);
+  });
+}
+function guideLookState() {
+  try {
+    const v = JSON.parse(localStorage.getItem('pb-guide-look') || 'null');
+    return v && typeof v.look === 'string' && typeof v.sig === 'string' ? v : null;
+  } catch (_) { return null; }
+}
+// the pages are what the last look made of them: that look's layout and nothing else, so any other edit ends the offer
+function guideLookLayout(pages) {
+  const state = guideLookState();
+  if (!state || state.sig !== guideLayoutSig(pages)) return false;
+  const known = new Set((catalogRaw?.templates || []).map(guidePageSig));
+  return pages.every((p) => known.has(guidePageSig(p)))
+    && SHIPPED_PAGES.every(([id]) => guideTemplate(id) && pages.some((p) => guidePageSig(p) === guidePageSig(guideTemplate(id))));
+}
+const guideOffersLooks = () => !!cfg && !!catalogRaw && (guideShippedLayout(cfg.pages) || guideLookLayout(cfg.pages));
+
+// No phone now, none seen since the agent started (/api/phones is its memory plus the phones named in the settings) and
+// none remembered for Wi-Fi ADB; the pages are the shipped ones or a look's; nobody asked to stop. Best effort: an agent
+// that was restarted forgets a phone nobody named, and Don't show again ends it for that case.
+function guideEligible() {
+  if (!cfg || !catalogRaw || !guideInfo || !guidePhonesLoaded) return false;
+  if (guideFlag('pb-guide-done') || guideFlag('pb-guide-skip', true)) return false;
+  if (guideInfo.connected || phonesSeen.length || guideInfo.wifiAdb?.phones?.length) return false;
+  return guideOffersLooks();
+}
+// Once the card has shown, only the reader closes it: a phone that connects or a look that is picked must not take the
+// card away from under the third step.
+function refreshGuide() {
+  if (!guideLatched && guideEligible()) guideLatched = true;
+  renderGuide();
+}
+function guideAfterInfo() {
+  if (!guideInfo) return;
+  refreshGuide();
+  if (guideResumePending) {
+    // the restart poll can answer from the old agent just before it exits: wait for the agent that listens on Wi-Fi,
+    // for about 30 s (/api/lan was read just now, when this ran after loadInfo)
+    const waited = Date.now() - guideResumeSince;
+    if (lanInfo?.active) { guideResumePending = false; pairOverWifi(); }
+    else if (waited > 30000) { guideResumePending = false; guideMessage = { wifiFailed: true }; renderGuide(true); }
+    else setTimeout(loadInfo, 1500);
+  }
+}
+function guideOpen() { // the index row and #guide
+  try { sessionStorage.removeItem('pb-guide-skip'); } catch (_) {}
+  guideLatched = true;
+  renderGuide(true);
+}
+function guideClose(forever) {
+  guideSetFlag(forever ? 'pb-guide-done' : 'pb-guide-skip', !forever);
+  guideLatched = false;
+  renderGuide();
+}
+function guideIndexRow() {
+  return h('a', { href: '#guide', id: 'idxGuide' }, h('span', { class: 'nm' }, t('s.guide.row')), h('span', { class: 'st' }));
+}
+
+const guidePhoneName = () => {
+  const p = connectedPhones()[0], e = guideInfo?.deviceEntries?.[0];
+  return p?.name || p?.model || e?.name || e?.model || guideInfo?.devices?.[0] || guideInfo?.via || '';
+};
+
+// a look: its pages come first and are on, the pages of the page list it does not name are off, the ones it names and
+// the page list lacks are added from their template. Nothing is deleted and no page is copied: a page counts as the
+// template's when its widgets are the template's.
+function guideApplyLook(id) {
+  const look = id === 'standard' ? { id, pages: SHIPPED_PAGES.map(([x]) => x), on: Object.fromEntries(SHIPPED_PAGES) } : GUIDE_LOOKS.find((l) => l.id === id);
+  if (!look || !guideOffersLooks()) return;
+  const used = new Set(), wanted = [];
+  for (const tplId of look.pages) {
+    const tpl = guideTemplate(tplId);
+    if (!tpl) continue;
+    const sig = guidePageSig(tpl);
+    let page = cfg.pages.find((p) => !used.has(p) && guidePageSig(p) === sig);
+    if (!page) {
+      const shown = catalog.templates.find((x) => x.id === tplId) || tpl;
+      const widgets = JSON.parse(JSON.stringify(tpl.widgets));
+      for (const w of widgets) w.options = { ...defaultOptions(w.type), ...(w.options || {}) };
+      page = { id: '', title: shown.title, icon: shown.icon, enabled: true, widgets };
+      cfg.pages.push(page);
+    }
+    const on = look.on ? look.on[tplId] : true;
+    if ((page.enabled !== false) !== on) page.enabled = on;
+    used.add(page); wanted.push(page);
+  }
+  const rest = cfg.pages.filter((p) => !used.has(p));
+  for (const p of rest) if (p.enabled !== false) p.enabled = false;
+  cfg.pages.splice(0, cfg.pages.length, ...wanted, ...rest);
+  selPage = 0; selWidget = -1;
+  try { localStorage.setItem('pb-guide-look', JSON.stringify({ look: id, sig: guideLayoutSig(cfg.pages) })); } catch (_) {}
+  guideMessage = { look: t(GUIDE_LOOK_KEYS[id]) };
+  renderPages(); changed();
+  toast(t('s.guide.lookDone', { look: t(GUIDE_LOOK_KEYS[id]) }));
+}
+
+// Wi-Fi pairing: switch it on, save, restart if the agent says it must, and open the pairing codes. The restart reloads
+// the page and may move it to another port, so the codes are asked for by the fragment the reloaded page reads.
+async function guideTurnOnWifi() {
+  guideAsk = false; guideMessage = {}; guideBusy = true; renderGuide(true);
+  try {
+    if (!cfg.lan?.enabled) { cfg.lan = { ...(cfg.lan || {}), enabled: true }; changed(); }
+    if (!$('save').disabled && !(await save())) { guideMessage = { wifiFailed: true }; return; }
+    let lan;
+    try { lan = await (await fetch('/api/lan', { cache: 'no-store' })).json(); } catch (_) { guideMessage = { wifiFailed: true }; return; }
+    lanInfo = lan; renderLanStatus();
+    if (lan.restartNeeded || lan.localPortRestart) { if (!(await restartAgent('#resume=pair'))) guideMessage = { wifiFailed: true }; }
+    else pairOverWifi();
+  } finally { guideBusy = false; renderGuide(true); }
+}
+
+// Save, then show the page the look put first on the phone. Only a save that returned true opens anything.
+async function guideShowOnPhone() {
+  if (guideBusy) return;
+  guideBusy = true; guideMessage = {}; renderGuide(true);
+  try {
+    if (guideLookLayout(cfg.pages)) {
+      const first = cfg.pages.findIndex((p) => p.enabled !== false);
+      if (first >= 0) { selPage = first; selWidget = -1; renderPages(); }
+    }
+    const ok = $('save').disabled ? true : await save();
+    if (!ok) { guideMessage = { saveFailed: true }; guideSavedPage = null; return; }
+    const title = cfg.pages[selPage]?.title || '';
+    await loadInfo();
+    if (guideInfo?.connected) await $('openPhone').onclick();
+    guideSavedPage = title; // ticked only once the phone was asked, not while it is
+  } finally { guideBusy = false; renderGuide(true); }
+}
+
+function guideStateKey() {
+  const i = guideInfo || {};
+  return JSON.stringify([guideWay, guideAsk, guideBusy, guideMessage, guideSavedPage, i.connected, i.via, i.devices?.length, i.unauthorized?.length, i.usbProblem,
+    i.appMissing?.length, guidePhoneName(), lanInfo && [lanInfo.configured, lanInfo.active, lanInfo.restartNeeded], guideOffersLooks(), guideLookState()?.look,
+    cfg?.weather?.city, cfg?.pages?.length]);
+}
+
+function renderGuide(force = false) {
+  const box = $('setupGuide');
+  if (!box) return;
+  const show = guideLatched && !!cfg && !!catalogRaw;
+  box.hidden = !show;
+  if (!show) { guideView = ''; return; }
+  const key = guideStateKey();
+  if (!force && key === guideView) return;
+  guideView = key;
+  const info = guideInfo || {}, connected = !!info.connected, offers = guideOffersLooks();
+  const typed = $('guideCity')?.value ?? '', typing = document.activeElement?.id === 'guideCity';
+  const step = (n, done, title, ...body) => h('li', { class: 'guide-step' + (done ? ' done' : ''), id: 'guideStep' + n, 'data-done': done ? '1' : '0' },
+    h('span', { class: 'guide-n', 'aria-hidden': 'true' }, done ? '\u2713' : String(n)),
+    h('div', { class: 'guide-body' }, h('h4', {}, title, done ? h('span', { class: 'sr-only' }, ' (' + t('s.guide.done') + ')') : null), ...body));
+
+  // 1. connect the phone
+  const way = (id, label) => h('button', { type: 'button', id: 'guideWay-' + id, class: guideWay === id ? 'on' : '', 'aria-pressed': String(guideWay === id),
+    onclick: () => { guideWay = id; guideAsk = false; renderGuide(true); } }, t(label));
+  let connect;
+  if (connected) connect = [h('p', { class: 'guide-state ok', id: 'guideState', role: 'status' }, t('s.conn.connected') + (info.via ? ' \u00b7 ' + info.via : ''))];
+  else {
+    connect = [h('div', { class: 'seg', role: 'group', 'aria-label': t('s.guide.step1') }, way('usb', 's.guide.usb'), way('wifi', 's.guide.wifi'))];
+    if (guideWay === 'usb') {
+      const state = info.unauthorized?.length ? ['warn', t('s.guide.usbAllow')]
+        : info.appMissing?.length ? ['warn', t('s.guide.appMissing')]
+        : info.devices?.length ? ['', t('s.guide.usbSeen')] : ['', t('s.guide.usbNone')];
+      connect.push(h('p', { class: 'guide-state ' + state[0], id: 'guideState', role: 'status' }, state[1]));
+      if (info.usbProblem) connect.push(h('p', { class: 'guide-state warn' }, info.usbProblem));
+      if (info.appMissing?.length && !info.unauthorized?.length) {
+        connect.push(h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary sm', id: 'guideInstall', onclick: () => {
+          $('installApp').click(); guideMessage = { installing: true }; renderGuide(true);
+        } }, t('s.conn.installApp')), guideMessage.installing ? h('span', { class: 'hint' }, t('s.guide.installing')) : null));
+      }
+      connect.push(h('p', { class: 'hint' }, t('s.guide.usbSteps')));
+    } else {
+      connect.push(h('p', { class: 'hint' }, t('s.guide.wifiText')));
+      const ready = lanInfo?.configured && lanInfo?.active && !lanInfo?.restartNeeded;
+      connect.push(h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary sm', id: 'guideWifi', disabled: guideBusy,
+        onclick: () => (ready ? pairOverWifi() : (guideAsk = true, renderGuide(true))) }, t(ready ? 's.wifi.pair' : 's.guide.wifiOn'))));
+      if (guideAsk) {
+        connect.push(h('div', { class: 'guide-ask', id: 'guideAsk', role: 'group', 'aria-label': t('s.guide.wifiOn') }, h('p', {}, t('s.guide.wifiAsk')),
+          h('div', { class: 'row', style: { marginTop: '8px' } },
+            h('button', { type: 'button', class: 'btn primary sm', id: 'guideAskYes', onclick: guideTurnOnWifi }, t('s.guide.go')),
+            h('button', { type: 'button', class: 'btn sm', id: 'guideAskNo', onclick: () => { guideAsk = false; renderGuide(true); } }, t('s.cancel')))));
+      }
+      if (guideMessage.wifiFailed) connect.push(h('p', { class: 'guide-state warn', role: 'alert' }, t('s.guide.wifiFailed')));
+    }
+  }
+
+  // 2. pick a look and a city
+  const looks = [...GUIDE_LOOKS, { id: 'standard', pages: SHIPPED_PAGES.filter(([, on]) => on).map(([x]) => x) }].filter((l) => l.pages.every(guideTemplate));
+  const chosen = guideLookLayout(cfg.pages) ? guideLookState()?.look : null;
+  const shownTitle = (tplId) => (catalog.templates.find((x) => x.id === tplId) || guideTemplate(tplId))?.title || tplId;
+  const pick = offers ? [
+    h('p', { class: 'hint' }, t('s.guide.lookHint')),
+    h('div', { class: 'guide-looks', id: 'guideLooks', role: 'group', 'aria-label': t('s.guide.step2') }, ...looks.map((l) => h('button', { type: 'button', class: 'tpl', id: 'guideLook-' + l.id,
+      'aria-pressed': String(chosen === l.id), onclick: () => guideApplyLook(l.id) },
+    miniMap(guideTemplate(l.pages[0]).widgets), h('b', {}, t(GUIDE_LOOK_KEYS[l.id])), h('small', {}, l.pages.map(shownTitle).join(' \u00b7 '))))),
+    guideMessage.look ? h('p', { class: 'guide-state ok', role: 'status' }, t('s.guide.lookDone', { look: guideMessage.look })) : null,
+  ] : [h('p', { class: 'hint', id: 'guideEdited' }, t('s.guide.lookEdited'))];
+  const results = h('div', { class: 'results', id: 'guideCityResults', hidden: true });
+  const field = h('input', { type: 'text', id: 'guideCity', placeholder: t('s.weather.searchPlaceholder'), value: typed });
+  const find = () => searchCity(field, results, () => renderGuide(true));
+  field.addEventListener('keydown', (e) => { if (e.key === 'Enter') find(); });
+  const city = h('div', { class: 'guide-city' }, h('label', { for: 'guideCity' }, t('s.guide.city')), field, h('button', { type: 'button', class: 'btn', id: 'guideCityBtn', onclick: find }, t('s.weather.searchBtn')));
+
+  // 3. see it on the phone
+  const showing = connected && guideSavedPage != null;
+  const after = showing ? h('p', { class: 'guide-state ok', id: 'guideShowing', role: 'status' }, t('s.guide.showing', { page: guideSavedPage, phone: guidePhoneName() }))
+    : guideMessage.saveFailed ? h('p', { class: 'guide-state warn', role: 'alert' }, t('s.guide.saveFailed'))
+    : guideSavedPage != null ? h('p', { class: 'hint', id: 'guideSavedOnly' }, t('s.guide.savedOnly')) : null;
+
+  box.replaceChildren(
+    h('div', { class: 'guide-head' }, h('h3', { id: 'guideTitle' }, t('s.guide.title')),
+      h('button', { type: 'button', class: 'btn sm', id: 'guideSkip', onclick: () => guideClose(false) }, t('s.guide.skip')),
+      h('button', { type: 'button', class: 'btn sm', id: 'guideNever', onclick: () => guideClose(true) }, t('s.guide.never'))),
+    h('p', { class: 'guide-lead' }, t('s.guide.lead')),
+    h('ol', { class: 'guide-steps' },
+      step(1, connected, t('s.guide.step1'), ...connect),
+      step(2, !!chosen, t('s.guide.step2'), ...pick, city, results,
+        h('p', { class: 'hint', id: 'guideCityNow' }, t('s.guide.cityNow', { city: cfg.weather?.city || '' })),
+        h('p', { class: 'hint' }, t('s.guide.needs'), ' ', h('a', { href: '#s/ai' }, t('s.area.ai')))),
+      step(3, showing, t('s.guide.step3'),
+        h('div', { class: 'row' },
+          h('button', { type: 'button', class: 'btn primary sm', id: 'guideShow', disabled: guideBusy, onclick: guideShowOnPhone }, t('s.guide.show')),
+          h('button', { type: 'button', class: 'btn sm', id: 'guideAddWidgets', onclick: () => { const s = $('palSearch'); s?.scrollIntoView({ block: 'center' }); s?.focus({ preventScroll: true }); } }, t('s.guide.addWidgets')),
+          h('button', { type: 'button', class: 'btn sm', id: 'guideLive', onclick: () => { document.querySelector('#stageSeg [data-v="live"]')?.click(); $('stage')?.scrollIntoView({ block: 'start' }); } }, t('s.pages.livePreview'))),
+        after)));
+  if (typing) $('guideCity')?.focus({ preventScroll: true });
+}
+
 /* ---------- the settings index ---------- */
 // The index groups the General cards by the `data-area` each one declares. `layout` is not a card area: its rows are
 // the Pages, Shortcuts and Rules editors, which stay their own sections.
@@ -8762,6 +9082,7 @@ function buildIndex({ keepView = false } = {}) {
     const { group, items } = indexGroup(area.id, t(area.key));
     if (area.id === 'layout') {
       for (const id of LAYOUT_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
+      items.append(guideIndexRow());
     } else {
       for (const card of generalCards().filter((c) => c.dataset.area === area.id)) {
         const row = indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card));
@@ -8872,6 +9193,9 @@ function bindIndex() {
 // A save or a language change draws the same setting again, and the reader keeps the place and the field they were in:
 // only a real navigation scrolls to the top and moves the focus onto the setting its address names.
 function route({ keepView = false } = {}) {
+  // the index row "Setup guide" is the link #guide: it opens the card on Pages and leaves the address at #pages
+  const askedGuide = location.hash === '#guide';
+  if (askedGuide) { history.replaceState(null, '', location.pathname + location.search + '#pages'); guideOpen(); }
   const r = currentRoute();
   const focused = !r.legacy && r.area !== 'layout';
   const id = r.legacy || (focused ? 'general' : 'pages');
@@ -8881,6 +9205,7 @@ function route({ keepView = false } = {}) {
   if (id === 'webhooks') loadPushed();
   if (focused && !keepView) window.scrollTo(0, 0);
   fitLeads();
+  if (askedGuide && !$('setupGuide').hidden) $('setupGuide').scrollIntoView({ block: 'nearest' });
 }
 window.addEventListener('hashchange', () => route());
 // the sticky header's height is measured, not assumed: the index starts under it and ends at the window's bottom edge
@@ -8891,6 +9216,12 @@ function measureHeader() {
 window.addEventListener('resize', measureHeader);
 // the header grows on its own too: its buttons appear and its words change with the language
 if (window.ResizeObserver && $('hdr')) new ResizeObserver(measureHeader).observe($('hdr'));
+// "#resume=pair" is what the setup guide leaves when it restarts the agent for Wi-Fi pairing. It is read before the first
+// route(), which would take any other fragment for a section, and answered once the agent responds (guideAfterInfo).
+if (location.hash === '#resume=pair') {
+  history.replaceState(null, '', location.pathname + location.search + '#pages');
+  guideResumePending = true; guideResumeSince = Date.now(); guideLatched = true; guideWay = 'wifi';
+}
 bindIndex();
 applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'auto');
 buildIndex();

@@ -66,7 +66,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Settings redesign** (analysis and plan: [SETTINGS-REDESIGN.md](SETTINGS-REDESIGN.md)): a searchable widget
   catalog, an easier layout editor and a first-run guide, without a rewrite. Next steps, in order, each its own pull
   request: (1) the widget list (done: word search, category chips, recent, size chips, drop onto the canvas); (2) the
-  first-run guide (connect the phone, pick a look from the existing templates, see it on the phone); (3) the editor
+  first-run guide (done, in the next release: connect the phone, pick a look from the existing templates, see it on the
+  phone); (3) the editor
   layout: canvas and widget list in the first screen, page options folded; (4) `needs` / `setup` / `keywords` / `group`
   in `widgets.json` with badges ("needs a key", "needs the internet", "Windows only"); (5) keyboard operation of the
   canvas; (6) undo and redo for the layout. Five open questions for the owner are at the end of the document.

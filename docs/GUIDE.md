@@ -577,6 +577,14 @@ Select an area heading to collapse or expand its rows. The browser remembers whi
 matches inside those areas, and opening a setting by its link expands its area. Save still applies changes across every
 section.
 
+- **Setup guide**: on a computer with no phone connected yet and the shipped pages, a **Set up PhoneBox** card sits above
+  the page tabs: connect the phone (the USB state live, or **Turn on Wi-Fi pairing**, which asks first, then switches
+  Wi-Fi on, saves, restarts the agent and opens the pairing codes), pick a **look** and your city, then **Save and open
+  on phone**. A look is a short list of the templates below: it switches on its pages, adds the ones you do not have yet
+  (once, never a second copy) and switches the others off. Nothing is deleted, so another look or **Keep the standard
+  pages** brings the old ones back with their edits; looks are offered only while the pages are the shipped ones or the
+  last look's. **Skip** hides the card for this browser tab, **Don't show again** for good, and **Setup guide** under
+  **Layout** in the index opens it again.
 - **Pages**: add pages from templates, reorder, show/hide, export and import them as files, choose how long each page
   may stay before the panel goes home; arrange widgets on a phone-sized canvas (drag to move, drag
   the corner to resize) and set their options. The widget list is grouped by category and searched by words in any

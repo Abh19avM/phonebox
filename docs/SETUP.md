@@ -179,6 +179,14 @@ Update a portable copy manually. Wi-Fi pairing below works without Android USB d
 
 The settings are at <http://127.0.0.1:8765>, on Windows also from the tray icon.
 
+**Setup guide.** On a computer that no phone has connected to yet and whose pages are still the ones PhoneBox ships,
+**Settings › Pages** opens with a **Set up PhoneBox** card above the page tabs. Step 1 shows the USB state live (the three
+phone-side steps above, *Tap Allow on the phone*, *Install the phone app*) or turns on Wi-Fi pairing for you: after you
+confirm, it switches Wi-Fi on, saves, restarts the agent for a moment and opens the pairing codes when the page comes back.
+Step 2 picks a look (a short list of pages built from the templates) and your city for the weather; step 3 saves and shows
+the first page on the phone. **Skip** hides the card for this browser tab, **Don't show again** for good, and the
+**Setup guide** row under **Layout** in the index opens it again at any time.
+
 #### Another port than 8765
 
 If another program needs port 8765, choose another one under *Settings › System › Local port*, click **Save**, then

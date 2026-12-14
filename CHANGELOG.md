@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Settings: a setup guide for a new install**: on a computer that no phone has connected to yet and whose pages are
+  still the ones PhoneBox ships, **Settings › Pages** opens with a **Set up PhoneBox** card above the page tabs, in three
+  steps. **Connect your phone** shows the USB state as it changes (plug in, tap Allow on the phone, install the app) or,
+  for Wi-Fi, **Turn on Wi-Fi pairing**: it says what it does, then switches Wi-Fi on, saves, restarts the agent for a
+  moment and opens the pairing codes when the page is back. **Pick a look** (Desk, Work and AI, Calm, Control deck, or
+  **Keep the standard pages**) switches on a short list of pages, adds the ones you do not have yet and switches the others
+  off; nothing is deleted or copied, so another look brings everything back with its edits. It also asks for your city,
+  because the weather starts at Tallinn. **See it on your phone** saves and shows the first page on the phone. **Skip**
+  hides the card for this tab, **Don't show again** for good, and the new **Setup guide** row under **Layout** in the index
+  opens it at any time. It never shows for a computer with a phone, or with pages you have changed. Page-only change;
+  translated into all 25 languages.
 - **Rules: a sentence under each rule, and the phone's battery level (#943)**: under every rule, **Settings › Rules**
   now says in plain words what it does, written from the rule's own settings and kept up to date as you edit it: *When
   the CPU load is 90% or higher for 30 s, show the notification “CPU busy”. It stays active for 20 s after the condition
