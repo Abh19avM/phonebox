@@ -62,6 +62,14 @@ people who proposed or prototyped something are credited in the [changelog](../C
   (section 8), the agent's layout checks using a plugin widget's own minimum size, and a way to remove a folder whose
   name is not a plugin id without leaving Settings.
 
+- **Settings redesign** (analysis and plan: [SETTINGS-REDESIGN.md](SETTINGS-REDESIGN.md)): a searchable widget
+  catalog, an easier layout editor and a first-run guide, without a rewrite. Next steps, in order, each its own pull
+  request: (1) the widget list: word search, category chips, recent, size chips and drop onto the canvas; (2) the
+  first-run guide (connect the phone, pick a look from the existing templates, see it on the phone); (3) the editor
+  layout: canvas and widget list in the first screen, page options folded; (4) `needs` / `setup` / `keywords` / `group`
+  in `widgets.json` with badges ("needs a key", "needs the internet", "Windows only"); (5) keyboard operation of the
+  canvas; (6) undo and redo for the layout. Five open questions for the owner are at the end of the document.
+
 - **Choosing the phone, made clearer** ([#951](https://github.com/ersinkoc/phonebox/issues/951)): what is left is a
   decision on whether app updates should reach the other phones that have the app, not only the chosen one. Device
   names, one entry per phone, the app version per phone and the missing-phone warning are in.
