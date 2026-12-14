@@ -2,6 +2,62 @@
 
 ## Unreleased
 
+## 0.11.4 — 2026-12-14
+
+- **Turn pages with the mouse wheel (#966)**: over the panel (in a browser, or on a desktop next to the desk) the wheel
+  turns one page at a time, like the arrow keys, with about 300 ms of quiet between steps so a flick does not run through
+  every page. It never turns the page over a widget that scrolls or uses the wheel itself, while you type or edit, or
+  while a sheet, the overview, a permission prompt or the night screen is up. Page-only change.
+- **Discord: stopping the agent is no longer reported as a crash (#1719)**: when the agent stopped while Discord did not
+  answer, the pending request ended as "Discord did not answer" instead of a cancellation, and the host logged it as a
+  failed background service. A stop is now a stop; only Discord's own silence is a timeout.
+- **Now playing: a Show volume option**: the card can hide its volume row and mute button (on by default). The old
+  **Volume** option is now called **Volume row sets the playing app's own volume**; saved cards keep working.
+  Translated into all 25 languages.
+- **macOS: Spotify's position bar (#1715) and Deezer's cover (#1705)**: Spotify on macOS 26 could publish a position of 0
+  with a timestamp older than the track, and the bar ran minutes ahead of the song; for Spotify and Music a position of 0
+  now asks the player for its real position. Deezer on macOS 27 announced the same track under a new id about once a
+  second, so its cover blinked and reloaded; the cover now stays.
+- **Antigravity quota with agy 1.5.22 and later (#1683)**: the card reads the limits through `agy usage --json`.
+- **Lyrics: the highlighted line stays inside the list (#1650)**: a long synced lyric no longer pokes out of the widget
+  as the highlight moves, in left-to-right and right-to-left languages.
+- **WorkBuddy: a quiet session shows an age (#1695)**: a session whose heartbeat stopped shows how long ago the last beat
+  was ("42 s", "3 min") in the session's details instead of calling it "stale", which read as a verdict that the chat had
+  ended; the row's own badge is unchanged.
+- **Linux: the adb server survives an agent restart (#1676)**: the agent starts the adb server in its own systemd user
+  scope, so a restart or a self-update no longer kills the adb that scrcpy, Android Studio and others share. It needs
+  `systemd-run` on the computer; without it the adb server is started as before.
+- **Agenda: text no longer overlaps at larger font sizes (#1673)**: localized all-day labels stay apart from the event
+  title, and short time labels keep the titles aligned.
+- **Pages: a template, Second brain (#1672)**: Agenda and today's checklist on top, a note, unread mail and a focus
+  timer below, from the existing widgets. Translated into all 25 languages.
+- **Page buttons: your own button titles (#1710)**: the **Page buttons** widget has a new **Button titles** option, one
+  `page=title` per line, where the page is its name, its number or its id (`Music=Tunes`, `3=Back`). A button without a
+  line keeps its page's name, and a tap still opens that page. Translated into all 25 languages.
+- **Windows: keys from the App console reach games (#1647)**: every shortcut was sent with all its keys going down and up in
+  one batch, so each key was held for 0 ms and a game that polls the keyboard once per frame (Assetto Corsa EVO) never saw
+  it. The keys of a combo now stay down for 40 ms before they are released (the same for every shortcut the agent presses:
+  Shortcuts, Dictation, rules), and they are always released, even when sending fails midway. For games that read raw
+  scan codes and ignore ordinary key events there is a new switch, **Settings › General › App console › Game mode: send
+  hardware scan codes** (off by default; arrows, Insert/Delete, Home/End, Page Up/Down and the keypad's Enter and / carry
+  the E0 prefix). A game running as administrator blocks input from a normal program (Windows UIPI), so PhoneBox has to
+  run as administrator too for its keys to reach it; the guide says so. Translated into all 25 languages.
+- **Windows: no "adb.exe - Application Error 0xc0000142" box at shutdown (#1658)**: the agent already held adb back for a
+  minute after Windows announced the end of the session, but the announcement can arrive after the adb server is gone, and
+  the agent's own fallback could then start a new server. The agent now also asks Windows whether a shutdown has begun
+  (a cancelled shutdown clears it at once), waits a second and checks again before it starts the adb server after a lost
+  connection, and every adb start the agent makes itself (the updater, Wi-Fi ADB, the phone microphone) is refused while
+  the session ends. A program you start yourself that runs adb is not covered, and a real shutdown has not been
+  confirmed on a machine that showed the box, so the issue stays open for feedback.
+- **The wallpaper and page photos on older Android System WebViews (#1689)**: on a phone whose WebView is 83 to 86 the
+  wallpaper, a page's photo background and the dimming over them could shrink to nothing and show a plain page; they are
+  drawn again, and so are a few other full-size layers (the Jellyfin poster, the Steam library cover, the
+  note editor and the camera notice) and the small corner badges (the media switch and the Discord dots, which keep
+  their mirrored place in right-to-left languages). Page-only change.
+- **The "panel did not start" box on slow phones (#1652)**: the red box no longer appears after 8 seconds while the panel
+  is still loading on a slow phone. The panel now keeps waiting while the page is still loading (up to 40 seconds of
+  visible time; time while the page is hidden does not count) and reports a problem at once when the page has finished
+  loading and the panel still did not start, or when the 40 seconds are over.
 - **Settings: the layout editor puts the canvas first**: on **Settings › Pages** the page head is now one row (icon, name,
   **Shown**, **Home page**) with a **Page settings** button that opens the rest: move the page, **Replace with template**,
   duplicate, export, **Clear**, delete, **Back home after**, the photo background and the page appearance. The canvas starts
