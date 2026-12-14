@@ -358,9 +358,12 @@ public sealed class MacMediaTests
     }
 
     // Chrome (Chrome 158 on macOS 27) publishes a new contentItemIdentifier every second or two while a video plays, at
-    // times without its artwork. The picture and its artId must stay the same.
-    [Fact]
-    public void ChromeNewItemIdentifierWhilePlayingKeepsArtworkAndArtId()
+    // times without its artwork; Deezer (8.0.10 on macOS 27) about once a second, each first without the artwork. The
+    // picture and its artId must stay the same.
+    [Theory]
+    [InlineData("com.google.Chrome")]
+    [InlineData("com.deezer.deezer-desktop")]
+    public void NewItemIdentifierWhilePlayingKeepsArtworkAndArtId(string bundle)
     {
         var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
         var png = Convert.ToBase64String([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
@@ -368,7 +371,7 @@ public sealed class MacMediaTests
         string Frame(string item, int elapsed, bool art)
         {
             var artPart = art ? ",\"artworkData\":\"" + png + "\"" : "";
-            return "{\"title\":\"Episode\",\"artist\":\"Show\",\"bundleIdentifier\":\"com.google.Chrome\","
+            return "{\"title\":\"Episode\",\"artist\":\"Show\",\"bundleIdentifier\":\"" + bundle + "\","
                 + "\"duration\":1371,\"elapsedTime\":" + elapsed + ",\"playbackRate\":1,\"playing\":true"
                 + ",\"timestamp\":" + t0.ToUnixTimeSeconds() + ",\"contentItemIdentifier\":\"" + item + "\"" + artPart + "}";
         }
