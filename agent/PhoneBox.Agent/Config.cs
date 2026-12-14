@@ -1230,7 +1230,7 @@ public sealed class RuleConfig : RuleCondition
     public string? LoadProblem { get; set; }
 
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
-        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "always"];
+        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "phone-battery-below", "phone-battery-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "trello-due", "mail-unread", "always"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
 }
 

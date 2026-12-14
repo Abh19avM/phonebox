@@ -220,11 +220,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   [#942](https://github.com/ersinkoc/phonebox/issues/942)): a page shown over the current one, opened by a tap on a
   widget (a per-widget option, off by default, only on widgets without a tap action) or by a rule's existing `goto`
   with *While active*; out of the dots, the page bar and the overview. Layout only: nothing new is sent to the agent.
-- **Rules: more conditions** ([#943](https://github.com/ersinkoc/phonebox/issues/943)): `not`, all / any and a hold
-  after the condition ends are in; next, new conditions one by one (window and media title matched on the computer only
-  and never sent to the phone, the phone's battery from the app's own report, Discord voice state while connected), and
-  a sentence under each rule in Settings that says what it does. No "open an app" action: the `shortcut` action covers
-  it.
+- **Rules: more conditions** ([#943](https://github.com/ersinkoc/phonebox/issues/943)): `not`, all / any, a hold after
+  the condition ends, the sentence under each rule and the phone's battery level are in; next, window and media title
+  conditions (matched on the computer only and never sent to the phone) and Discord voice state while connected. No
+  "open an app" action: the `shortcut` action covers it.
 - **Rules: screen off while the computer is idle** ([#944](https://github.com/ersinkoc/phonebox/issues/944)): an
   option on the `night` action, off by default, over adb on the phone chosen in **Phone to use** only; it wakes only a
   phone it put to sleep itself and never touches a secure lock screen.
@@ -417,11 +416,6 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   senders and subjects behind a widget option, off by default and never logged; an "unread mail from…" rule matched on
   the computer. Read only while shown or used by a rule. OAuth providers later, if asked. The counts and an
   account rule are in review as [#1459](https://github.com/ersinkoc/phonebox/pull/1459); senders, subjects and the "unread mail from…" rule follow.
-- **Rules: a calendar event starts in N minutes** ([#982](https://github.com/ersinkoc/phonebox/issues/982)): a condition
-  next to "a calendar event is on", from N minutes before an event (optionally matched by title) until it starts,
-  all-day events excluded; with `notify`, a meeting reminder from the calendars already set up. No `/api/remind`: a
-  scheduler calling `/api/notify` covers one-off reminders.
-
 - **Claude Code subagents in AI sessions** ([#928](https://github.com/ersinkoc/phonebox/issues/928)): under their
   session, from the subagent transcripts Claude Code writes next to it: type, elapsed time and state (running, just
   finished, or unknown after a long time); the task description only while session titles are shown. A widget option.

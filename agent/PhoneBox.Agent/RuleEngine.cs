@@ -50,6 +50,9 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     /// <summary>The clock rules time their "for", release and hold with (ms); the tests move it by hand.</summary>
     internal Func<long> Ticks = () => Environment.TickCount64;
 
+    /// <summary>The phone's latest battery report; the tests give their own instead of the shared one.</summary>
+    internal Func<PhoneBatteryReport?> PhoneReport = () => ChargeGuard.LastReport;
+
     /// <summary>Ids of the rules whose condition holds right now (the phone keeps a rule's page only while it is listed).</summary>
     public IReadOnlyList<string> Active() => _active;
 
@@ -288,6 +291,19 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         report?.Temp is { } temp && nowMs - report.At < PhoneReportFreshMs && temp >= (limit ?? 40)
             ? (true, $"Phone battery {temp:0} °C") : (false, "");
 
+    /// <summary>
+    /// The phone's battery level (the panel's battery report) at or below the limit (20 % by default) while the phone is not
+    /// charging, like the device battery condition. Only a recent report counts, so a phone that went away does not stay "low".
+    /// </summary>
+    internal static (bool Holds, string Detail) PhoneBatteryBelow(PhoneBatteryReport? report, double? limit, long nowMs) =>
+        report is not null && nowMs - report.At < PhoneReportFreshMs && !report.Plugged && report.Level <= (limit ?? 20)
+            ? (true, $"Phone battery {report.Level}%") : (false, "");
+
+    /// <summary>The phone's battery level at or above the limit (80 % by default), charging or not; a recent report only.</summary>
+    internal static (bool Holds, string Detail) PhoneBatteryAbove(PhoneBatteryReport? report, double? limit, long nowMs) =>
+        report is not null && nowMs - report.At < PhoneReportFreshMs && report.Level >= (limit ?? 80)
+            ? (true, $"Phone battery {report.Level}%") : (false, "");
+
     /// <param name="latched">A push comparison with a release value crossed its threshold on the last pass and still holds
     /// until the value comes back over the release value.</param>
     /// <param name="subjects">For conditions that can move from one thing to another while they hold (the calendar's next
@@ -356,7 +372,11 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             case "cpu-temp-above":
                 return CpuTempAbove(system.Snapshot()?.CpuTemp, r.Value);
             case "phone-battery-temp-above":
-                return PhoneBatteryTempAbove(ChargeGuard.LastReport, r.Value, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                return PhoneBatteryTempAbove(PhoneReport(), r.Value, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            case "phone-battery-below":
+                return PhoneBatteryBelow(PhoneReport(), r.Value, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            case "phone-battery-above":
+                return PhoneBatteryAbove(PhoneReport(), r.Value, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             case "cpu-above":
             {
                 var cpu = system.Snapshot()?.Cpu;

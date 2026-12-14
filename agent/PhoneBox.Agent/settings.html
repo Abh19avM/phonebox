@@ -243,6 +243,7 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .rule .rsub { display: grid; gap: 8px; }
 .rule .rnot { margin-inline-end: 0; font-size: 13px; color: var(--muted); }
 .rule .rdel { margin-inline-start: auto; }
+.rule .rsentence { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .rule input[aria-invalid="true"] { border-color: var(--danger); }
 .rule .day.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1670,6 +1671,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
 <script src="../panel/locale-zz-rule-conditions.js"></script>
+<script src="../panel/locale-zz-rule-sentence.js"></script>
 <script src="../panel/locale-zz-colorscheme.js"></script>
 <script src="../panel/locale-zz-windowslock.js"></script>
 <script src="../panel/locale-zz-klipper.js"></script>
@@ -5863,6 +5865,8 @@ const TRIGGERS = {
   'cpu-above': { label: 'the CPU is busy', value: '% (for 15 s)', def: 85 },
   'cpu-temp-above': { label: 'the CPU temperature is above', value: '°C (for 15 s)', def: 85 },
   'phone-battery-temp-above': { label: 'the phone battery temperature is above', value: '°C', def: 40 },
+  'phone-battery-below': { label: 'the phone battery is at or below', value: '% (not charging)', def: 20 },
+  'phone-battery-above': { label: 'the phone battery is at or above', value: '%', def: 80 },
   idle: { label: 'I am away from the PC', value: 'minutes', def: 5 },
   time: { label: 'it is between', match: '22:00-07:00' },
   push: { label: 'a pushed value', match: 'key, e.g. doorbell' },
@@ -6062,7 +6066,8 @@ function ruleCard(r, i) {
       h('span', { class: 'hint' }, '· ' + t('s.r.countdown')), num('countdownSec', 0, 30, 56), h('span', { class: 'hint' }, t('s.r.countdownEmpty', { n: cfg.display.switchCountdownSec ?? 3 }))) : null);
 
   const live = activeRules.includes(r.id);
-  return h('div', { class: 'card rule' + (r.enabled === false ? ' off' : '') },
+  const sentence = h('p', { class: 'rsentence' }, ruleSentence(r));
+  const card = h('div', { class: 'card rule' + (r.enabled === false ? ' off' : '') },
     h('div', { class: 'line' },
       h('label', { class: 'switch', title: t('s.r.enabled') }, h('input', { type: 'checkbox', checked: r.enabled !== false, onchange: (e) => set('enabled', e.target.checked, true) }), h('span')),
       h('input', { type: 'text', class: 'grow', value: r.name || '', placeholder: t('s.r.namePlaceholder'), oninput: (e) => set('name', e.target.value) }),
@@ -6077,7 +6082,80 @@ function ruleCard(r, i) {
     r.then === 'night' ? h('span', { class: 'hint' }, t('s.r.onlyWhileNight')) :
       r.then !== 'notify' ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: r.whileActive !== false, onchange: (e) => set('whileActive', e.target.checked) }),
         r.then === 'goto' ? t('s.r.onlyWhileGoto') : r.then === 'shortcut' ? t('s.r.onlyWhileShortcut') : t('s.r.onlyWhileValue')) : null,
+    sentence,
     opts);
+  // most fields change the rule without drawing the card again: the sentence follows every edit
+  const refresh = () => { sentence.textContent = ruleSentence(r); };
+  card.addEventListener('input', refresh);
+  card.addEventListener('change', refresh);
+  return card;
+}
+
+// A plain-language sentence under each rule (#943): what it does, written from the rule's own condition tree, in the
+// language of the page. Every clause is one translated template with {placeholders}, so each language orders the
+// words its own way; the user's own text (names, match lists, keys) goes in as text only.
+const ruleUses = (c, when) => isRuleGroup(c) ? (c.conditions || []).some((x) => ruleUses(x, when)) : c.when === when;
+const RULE_PUSH_OPS = { '>': 'pushGt', '>=': 'pushGe', '<': 'pushLt', '<=': 'pushLe', '=': 'pushEq', '!=': 'pushNe' };
+function ruleConditionSentence(c) {
+  const sn = (k, v) => t('s.r.sn.' + k, v);
+  let text;
+  if (isRuleGroup(c)) {
+    const parts = (c.conditions || []).map((x) => { const s = ruleConditionSentence(x); return isRuleGroup(x) ? `(${s})` : s; });
+    text = parts.length ? parts.reduce((a, b) => sn(c.when === 'all' ? 'and' : 'or', { a, b })) : '…';
+    return c.not ? sn('not', { c: `(${text})` }) : text;
+  }
+  const trig = TRIGGERS[c.when];
+  if (!trig) return '…';
+  const n = c.value ?? trig.def ?? '';
+  const names = String(c.match || '').split('|').map((x) => x.trim()).filter(Boolean).join(', ');
+  if (c.when === 'time') {
+    const [from, to] = String(c.match || '').split('-').map((x) => x.trim());
+    text = to ? sn('time', { from, to }) : sn('timeAt', { at: from || '…' });
+  } else if (c.when === 'push') {
+    const key = String(c.match || '').trim() || '…';
+    const num = Number(c.arg);
+    if (c.op === 'stale') text = sn('pushStale', { key, n: Number.isFinite(num) && num > 0 ? num : 60 });
+    else if (RULE_PUSH_OPS[c.op]) {
+      text = sn(RULE_PUSH_OPS[c.op], { key, v: String(c.arg ?? '') || '…' });
+      if (['>', '>=', '<', '<='].includes(c.op) && c.releaseArg != null && c.releaseArg !== '') text = sn('release', { c: text, r: String(c.releaseArg) });
+    } else text = sn('pushOn', { key });
+  } else {
+    text = sn('c.' + c.when, { n });
+    if (names && trig.match) text = sn('matching', { c: text, m: names });
+  }
+  return c.not ? sn('not', { c: text }) : text;
+}
+function ruleSentence(r) {
+  const sn = (k, v) => t('s.r.sn.' + k, v);
+  const group = isRuleGroup(r);
+  const forSec = r.forSec > 0 ? r.forSec : (ruleUses(r, 'cpu-above') || ruleUses(r, 'cpu-temp-above') ? 15 : 0);
+  let when = ruleConditionSentence(r);
+  if (forSec) when = sn('for', { c: group ? `(${when})` : when, n: forSec });
+  const page = plain(cfg.pages.find((p) => p.id === r.page)?.title || '') || '…';
+  const shortcut = (cfg.shortcuts || []).find((x) => x.id === r.shortcut);
+  const then = {
+    goto: () => sn('then.goto', { page }),
+    notify: () => r.text ? sn('then.notifyText', { text: r.text }) : sn('then.notify'),
+    push: () => sn('then.push', { key: r.key || '…', value: r.pushValue ?? 'true' }),
+    shortcut: () => sn('then.shortcut', { name: shortcut ? plain(shortcut.label) || shortcut.id : '…' }),
+    night: () => sn('then.night'),
+  }[r.then]?.() || '…';
+  const out = [!group && !r.not && r.when === 'always' ? sn('ruleAlways', { then }) : sn('rule', { when, then })];
+  if (r.then === 'night' || (r.then !== 'notify' && r.whileActive !== false)) out.push(sn('undo.' + r.then));
+  if (r.holdSec > 0) out.push(sn('hold', { n: r.holdSec }));
+  const days = (r.days || '').split(',').filter(Boolean);
+  if (days.length) {
+    const fmt = new Intl.DateTimeFormat(window.PhoneBoxI18n?.getLocale?.() || undefined, { weekday: 'short' });
+    out.push(sn('days', { days: DAYS.filter(([d]) => days.includes(d)).map(([d]) => fmt.format(new Date(2024, 0, 1 + DAYS.findIndex(([x]) => x === d)))).join(', ') }));
+  }
+  if (r.during) {
+    const [from, to] = String(r.during).split('-').map((x) => x.trim());
+    out.push(to ? sn('during', { from, to }) : sn('duringAt', { at: from }));
+  }
+  if (r.cooldownMin > 0) out.push(sn('cooldown', { n: r.cooldownMin }));
+  if (r.enabled === false) out.push(sn('off'));
+  // no space after an ideographic full stop; an abbreviated weekday ("wt.") must not double the sentence's own full stop
+  return out.join(' ').replace(/([。！？]) /g, '$1').replace(/\.\.(?= |$)/g, '.');
 }
 
 function ruleSummary(r) {
