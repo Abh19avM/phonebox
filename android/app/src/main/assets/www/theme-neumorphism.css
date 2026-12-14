@@ -3,7 +3,7 @@
    left and a shadow on its bottom right, and every recessed surface (bar tracks, wells, pressed keys) the same pair
    inset. Nothing has a border and nothing glows.
    The selectors sit on <html> because widgets read the metric colours with getComputedStyle(document.documentElement)
-   (see theme-instrument.css). This file targets Chromium 83 like the rest of the panel: no :is(), no color-mix() and
+   (see theme-instrument.css). This file targets Chromium 80 like the rest of the panel: no :is(), no color-mix() and
    no container units without a fallback. */
 
 html[data-theme="neumorphism"] {

@@ -3,7 +3,7 @@
    The theme recolours through the panel's own colour variables, never with a filter over the page, so status colours
    keep their meaning: errors stay red, warnings amber and information cyan, each as its own phosphor shade.
    The selectors sit on <html> because widgets read the metric colours from document.documentElement.
-   This file targets Chromium 83 like the rest of the panel: no :is(), selector lists in :not(), color-mix() or inset,
+   This file targets Chromium 80 like the rest of the panel: no :is(), selector lists in :not(), color-mix() or inset,
    and container units only after a plain fallback.
    Fonts (SIL OFL 1.1, licences next to them in fonts/): JetBrains Mono for text, VT323 for the big numerals, Share Tech
    Mono for labels. */

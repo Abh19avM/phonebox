@@ -73,28 +73,28 @@ body::before {
    zoom would enlarge the blur too, so the blur is divided by it */
 #wallpaper {
   position: fixed;
-  inset: calc(-2 * var(--wp-blur, 0px));
+  top: calc(-2 * var(--wp-blur, 0px)); right: calc(-2 * var(--wp-blur, 0px)); bottom: calc(-2 * var(--wp-blur, 0px)); left: calc(-2 * var(--wp-blur, 0px));
   background: var(--wp-crop, 50% 50%) / cover no-repeat;
   transform: scale(var(--wp-zoom, 1));
   transform-origin: var(--wp-crop, 50% 50%);
   filter: blur(calc(var(--wp-blur, 0px) / var(--wp-zoom, 1)));
   pointer-events: none;
 }
-#wallpaper::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, var(--wp-dim, .45)); }
+#wallpaper::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, var(--wp-dim, .45)); }
 /* the ambient glow would sit under the picture: the album-art tint is not drawn while there is a wallpaper */
 body.has-wallpaper::before { display: none; }
 
 /* a page's photo background (Settings › Pages): one dimmed picture from the Photo frame's folder behind a page's
    widgets; the two layers crossfade like the Photo frame widget, and the grid paints above them */
-.page-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.page-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; overflow: hidden; }
 /* --pb-blur (0-20 px) softens the picture; the picture reaches past the page by twice the blur, like the wallpaper,
    so the blurred edges stay out of sight (.page-bg clips them). --pb-crop and --pb-zoom are the crop of a page's own
    picture; the zoom would enlarge the blur too, so the blur is divided by it */
-.page-bg-img { position: absolute; inset: calc(-2 * var(--pb-blur, 0px)); width: calc(100% + 4 * var(--pb-blur, 0px)); height: calc(100% + 4 * var(--pb-blur, 0px));
+.page-bg-img { position: absolute; top: calc(-2 * var(--pb-blur, 0px)); right: calc(-2 * var(--pb-blur, 0px)); bottom: calc(-2 * var(--pb-blur, 0px)); left: calc(-2 * var(--pb-blur, 0px)); width: calc(100% + 4 * var(--pb-blur, 0px)); height: calc(100% + 4 * var(--pb-blur, 0px));
   object-fit: cover; object-position: var(--pb-crop, 50% 50%); transform: scale(var(--pb-zoom, 1)); transform-origin: var(--pb-crop, 50% 50%);
   opacity: 0; transition: opacity 1s ease; filter: blur(calc(var(--pb-blur, 0px) / var(--pb-zoom, 1))); }
 .page-bg-img.on { opacity: 1; }
-.page-bg-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, var(--pb-dim, .45)); }
+.page-bg-dim { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, var(--pb-dim, .45)); }
 .grid { position: relative; z-index: 1; }
 
 button { font: inherit; color: inherit; background: none; border: 0; }
@@ -526,8 +526,9 @@ body.night #navCard, body.night #navChip { display: none; }
 .art-wrap img.on + .art-ph { opacity: 0; }
 .m-text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .m-app { display: flex; align-items: center; gap: 5px; font-size: clamp(9px, 4.5cqh, 13px); letter-spacing: .12em; text-transform: uppercase; color: rgb(var(--ambient)); font-weight: 600; }
-.m-swap { position: absolute; top: clamp(6px, 3cqh, 12px); inset-inline-end: clamp(8px, 2.5cqw, 14px); z-index: 1; display: inline-flex; font-size: 12px; padding: 2px; gap: 2px; border: 1px solid rgba(var(--ambient), .45); border-radius: 999px; background: rgba(255,255,255,.06); color: rgb(var(--ambient)); cursor: pointer; }
+.m-swap { position: absolute; top: clamp(6px, 3cqh, 12px); right: clamp(8px, 2.5cqw, 14px); z-index: 1; display: inline-flex; font-size: 12px; padding: 2px; gap: 2px; border: 1px solid rgba(var(--ambient), .45); border-radius: 999px; background: rgba(255,255,255,.06); color: rgb(var(--ambient)); cursor: pointer; }
 .m-swap[hidden] { display: none; }
+[dir="rtl"] .m-swap { right: auto; left: clamp(8px, 2.5cqw, 14px); }
 .m-swap svg { width: 1.5em; height: 1.5em; padding: .25em; border-radius: 999px; fill: currentColor; opacity: .55; box-sizing: content-box; }
 .m-swap .sw-pc { background: rgb(var(--ambient)); color: #000; opacity: 1; }
 .m-swap.phone .sw-pc { background: none; color: inherit; opacity: .55; }
@@ -1061,7 +1062,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .w-focushistory .fh-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .w-focushistory .fh-total { flex-shrink: 0; margin-inline-start: auto; color: var(--text); letter-spacing: 0; text-transform: none; font-weight: 600; }
 .fh-line { position: relative; flex: 1; min-height: 0; color: var(--q); cursor: pointer; }
-.fh-plot { position: absolute; inset: 0; }
+.fh-plot { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .fh-line svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .fh-guide { position: absolute; top: 0; bottom: -4px; width: 1px; background: var(--muted); opacity: .7; pointer-events: none; }
 .fh-tip { position: absolute; top: 0; transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
@@ -1524,7 +1525,8 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .dcf-call.sel .dcf-disc { background: #5865f2; }
 .dcf-call.live .dcf-disc { background: #f23f43; }
 .dcf-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #f23f43; }
-.dcf-call > .dcf-dot { position: absolute; top: 0; inset-inline-end: 4px; width: 16px; height: 16px; box-shadow: 0 0 0 3px #1a1c22; }
+.dcf-call > .dcf-dot { position: absolute; top: 0; right: 4px; width: 16px; height: 16px; box-shadow: 0 0 0 3px #1a1c22; }
+[dir="rtl"] .dcf-call > .dcf-dot { right: auto; left: 4px; }
 .dcf-badge { text-transform: uppercase; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #f23f43; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
 .dcf-label { display: inline-flex; align-items: center; gap: 8px; }
 .dcf-hint b { color: var(--text); }
@@ -1646,7 +1648,8 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .dcb-sub { font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dcb-btn { position: relative; }
 .dcb-btn.share.live { background: #f23f43; }
-.dcb-dot { position: absolute; top: 2px; inset-inline-end: 2px; width: 12px; height: 12px; border-radius: 50%; background: #f23f43; box-shadow: 0 0 0 2px var(--dcb-ring); }
+.dcb-dot { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 50%; background: #f23f43; box-shadow: 0 0 0 2px var(--dcb-ring); }
+[dir="rtl"] .dcb-dot { right: auto; left: 2px; }
 /* less room: Sound goes first, then Chat, then Stop (Mic and Leave stay) */
 @container (max-width: 640px) { .dcb-btns.n5 .dcb-btn.deafen { display: none; } }
 @container (max-width: 560px) { .dcb-btns.n4 .dcb-btn.deafen, .dcb-btns.n5 .dcb-btn.chat { display: none; } .dcb-sub { display: none; } }
@@ -1902,7 +1905,7 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .bb-cam { position: relative; flex: 1 1 0; min-height: 36px; border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, .05); }
 .bb-cam-img { width: 100%; height: 100%; object-fit: cover; display: none; }
 .bb-cam-img.on { display: block; }
-.bb-cam-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6px; text-align: center; font-size: 11px; line-height: 1.3; color: var(--muted); }
+.bb-cam-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; padding: 6px; text-align: center; font-size: 11px; line-height: 1.3; color: var(--muted); }
 .bb-cam-note[hidden] { display: none; }
 .w-slack { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
 .sl-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
@@ -2140,7 +2143,7 @@ body[data-theme="white"] :is(.ml-new > .ml-count, .w-mail.ml-has-new .w-sub) { c
 .jf-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(clamp(54px, 20cqh, 96px), 1fr)); }
 .jf-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .jf-poster { position: relative; width: 100%; aspect-ratio: 2 / 3; border-radius: 7px; overflow: hidden; display: grid; place-items: center; background: var(--card-hi); border: 1px solid var(--line); }
-.jf-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.jf-poster img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 /* without aspect-ratio (Chromium before 88) the poster is as tall as the initials: a spacer in the same grid cell makes it 2:3 */
 @supports not (aspect-ratio: 1) {
   .jf-poster::before { content: ''; grid-area: 1 / 1; padding-bottom: 150%; }
@@ -2149,7 +2152,7 @@ body[data-theme="white"] :is(.ml-new > .ml-count, .w-mail.ml-has-new .w-sub) { c
 .jf-initials { font-size: 15px; font-weight: 800; color: var(--dim); }
 .jf-bar { flex: 1; min-width: 0; height: 4px; border-radius: 4px; overflow: hidden; background: var(--line); }
 .jf-bar i { display: block; height: 100%; background: var(--cpu); }
-.jf-poster .jf-bar { position: absolute; z-index: 1; inset: auto 0 0 0; border-radius: 0; background: rgba(0, 0, 0, .6); }
+.jf-poster .jf-bar { position: absolute; z-index: 1; top: auto; right: 0; bottom: 0; left: 0; border-radius: 0; background: rgba(0, 0, 0, .6); }
 
 /* ---------- Computer time (widgets/computer-time.js): the total, the top apps as bars and the last 7 days as columns ---------- */
 .w-computer-time { --q: #60a5fa; padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
@@ -2695,7 +2698,7 @@ body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.
 /* Note editor (tap a Note widget on the phone) */
 /* at the top of the screen: the on-screen keyboard opens over the bottom, and in the app's full screen Android does not
    make the page shorter for it (#1110) */
-.note-edit { position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-start; justify-content: center; padding: 16px; }
+.note-edit { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9999; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-start; justify-content: center; padding: 16px; }
 .note-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; width: min(92vw, 560px); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
 .note-ta { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; line-height: 1.4; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); resize: vertical; }
 .note-actions { display: flex; gap: 8px; justify-content: flex-end; }
@@ -2759,7 +2762,7 @@ body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.
   .sl-cover::before { content: ''; grid-area: 1 / 1; padding-bottom: 150%; }
   .sl-cover > .sl-initials { grid-area: 1 / 1; }
 }
-.sl-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.sl-cover img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
 .sl-cover.has-art img { opacity: 1; }
 /* your own game's picture is the icon uploaded for its shortcut, rarely a 2:3 cover: shown whole, not cut to the tile */
 .sl-tile.own .sl-cover img { object-fit: contain; padding: 12%; box-sizing: border-box; }
@@ -3147,7 +3150,7 @@ body[data-theme="white"] :is(.hm-chip.done b, .hm-column.hm-done .hm-column-name
 .hm-agent .hm-name, .hm-agent .hm-status { width: 100%; }
 
 /* The browser panel's pairing screen (browser.js, #41): over everything until this browser is paired. */
-#browserPair { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg, #06080b); color: var(--text, #e8eaf0); }
+#browserPair { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg, #06080b); color: var(--text, #e8eaf0); }
 #browserPair .bp-card { width: min(420px, 100%); }
 #browserPair h1 { font-size: 22px; margin: 0 0 8px; }
 #browserPair p { line-height: 1.45; margin: 0 0 16px; color: var(--muted, #9aa3b2); }

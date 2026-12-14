@@ -35,7 +35,7 @@ html[data-custom-font] .w.has-custom-font :is(button, input, textarea, select, .
   isolation: isolate;
 }
 .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: linear-gradient(160deg, rgba(255, 255, 255, calc(.22 * var(--tile-fill, 1))), rgba(255, 255, 255, 0) 38%);
 }
 .w[data-widget-surface="glass"] .key {
@@ -57,7 +57,7 @@ html[data-custom-font] .w.has-custom-font :is(button, input, textarea, select, .
    drawn behind a page with a glass widget only (main.js marks it .has-glass), so the other pages keep their own
    background; a page photo background paints over it. */
 body:not(.has-wallpaper) .page.has-glass::before {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none;
   background:
     radial-gradient(45% 55% at 12% 18%, rgba(56, 189, 248, .55), transparent 70%),
     radial-gradient(40% 50% at 88% 22%, rgba(168, 85, 247, .5), transparent 70%),

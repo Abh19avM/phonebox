@@ -2,7 +2,7 @@
    Warm graphite surfaces, cream ink, one signal orange for what needs attention, condensed type for labels and
    readings, and no glow anywhere. The selectors sit on <html> because widgets read the metric colours with
    getComputedStyle(document.documentElement), so a theme on <body> would not reach their charts.
-   This file targets Chromium 83 like the rest of the panel: no :is(), color-mix(), inset or container units without
+   This file targets Chromium 80 like the rest of the panel: no :is(), color-mix(), inset or container units without
    a fallback. */
 
 html[data-theme="instrument"] {

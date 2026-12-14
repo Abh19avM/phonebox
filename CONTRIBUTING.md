@@ -57,8 +57,10 @@ page lists what reviews keep asking for; following it gets a pull request merged
   checks it) and, if it calls the agent, a mock in `tools/pages/demo.js` so the web demo and the UI tests can render
   it. Outside the app (no native bridge) it must show an empty state, not throw.
 - **The Android app** targets Android 5.0 (API 21) and later and runs the panel in the system WebView, which is
-  updated through the Play Store, so its version doesn't follow the Android version. The panel runs from Chromium 83
-  (`compat.js` fills in the newer DOM APIs) and scales widgets fully from Chrome 105 (container query units); below
+  updated through the Play Store, so its version doesn't follow the Android version. The panel runs from Chromium 80
+  (`index.html` lets nothing older in; `compat.js` fills in the newer DOM APIs, and phones stuck on 83 to 86 are the
+  common real case, so a layer's size must not depend on newer CSS: no `inset` or `inset-inline-*` (Chromium 87), which
+  `legacy-css.spec.js` checks) and scales widgets fully from Chrome 105 (container query units); below
   that, `index.html` shows an update notice from a plain script that runs even when the panel's modules don't. The
   last WebView for Android 6 is 106, so widgets scale fully on Android 6; for Android 5 it is 95, so widgets there don't
   scale as well. Newer syntax can't be filled in (one `||=` stops the whole module from parsing), so `syntax-level.spec.js`
