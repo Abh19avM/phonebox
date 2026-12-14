@@ -1,0 +1,28 @@
+// Page buttons widget editor: the text of each button (#1710).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": {"Button titles (page=title, one per line)": "Button titles (page=title, one per line)"} },
+  "tr": { "catalog": {"Button titles (page=title, one per line)": "Düğme başlıkları (sayfa=başlık, her satıra bir tane)"} },
+  "de": { "catalog": {"Button titles (page=title, one per line)": "Tastentitel (Seite=Titel, eine pro Zeile)"} },
+  "fr": { "catalog": {"Button titles (page=title, one per line)": "Titres des boutons (page=titre, un par ligne)"} },
+  "es": { "catalog": {"Button titles (page=title, one per line)": "Títulos de los botones (página=título, uno por línea)"} },
+  "it": { "catalog": {"Button titles (page=title, one per line)": "Titoli dei pulsanti (pagina=titolo, uno per riga)"} },
+  "pt": { "catalog": {"Button titles (page=title, one per line)": "Títulos dos botões (página=título, um por linha)"} },
+  "pt-BR": { "catalog": {"Button titles (page=title, one per line)": "Títulos dos botões (página=título, um por linha)"} },
+  "ro": { "catalog": {"Button titles (page=title, one per line)": "Titlurile butoanelor (pagină=titlu, unul pe rând)"} },
+  "nl": { "catalog": {"Button titles (page=title, one per line)": "Knoptitels (pagina=titel, één per regel)"} },
+  "pl": { "catalog": {"Button titles (page=title, one per line)": "Tytuły przycisków (strona=tytuł, po jednym w wierszu)"} },
+  "ru": { "catalog": {"Button titles (page=title, one per line)": "Названия кнопок (страница=название, по одному в строке)"} },
+  "el": { "catalog": {"Button titles (page=title, one per line)": "Τίτλοι κουμπιών (σελίδα=τίτλος, ένας ανά γραμμή)"} },
+  "vi": { "catalog": {"Button titles (page=title, one per line)": "Tiêu đề nút (trang=tiêu đề, mỗi dòng một mục)"} },
+  "zh": { "catalog": {"Button titles (page=title, one per line)": "按钮标题（页面=标题，每行一个）"} },
+  "ja": { "catalog": {"Button titles (page=title, one per line)": "ボタンのタイトル（ページ=タイトル、1行に1つ）"} },
+  "ko": { "catalog": {"Button titles (page=title, one per line)": "버튼 제목 (페이지=제목, 한 줄에 하나)"} },
+  "id": { "catalog": {"Button titles (page=title, one per line)": "Judul tombol (halaman=judul, satu per baris)"} },
+  "th": { "catalog": {"Button titles (page=title, one per line)": "ชื่อปุ่ม (หน้า=ชื่อ, บรรทัดละหนึ่งรายการ)"} },
+  "uk": { "catalog": {"Button titles (page=title, one per line)": "Назви кнопок (сторінка=назва, по одній у рядку)"} },
+  "hi": { "catalog": {"Button titles (page=title, one per line)": "बटन के शीर्षक (पेज=शीर्षक, प्रति पंक्ति एक)"} },
+  "cs": { "catalog": {"Button titles (page=title, one per line)": "Názvy tlačítek (stránka=název, jeden na řádek)"} },
+  "ar": { "catalog": {"Button titles (page=title, one per line)": "عناوين الأزرار (الصفحة=العنوان، واحد في كل سطر)"} },
+  "zh-Hant": { "catalog": {"Button titles (page=title, one per line)": "按鈕標題（頁面=標題，每行一個）"} },
+  "fa": { "catalog": {"Button titles (page=title, one per line)": "عنوان دکمه‌ها (صفحه=عنوان، هر خط یکی)"} }
+}));

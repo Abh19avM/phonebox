@@ -60,3 +60,22 @@ test('narrow buttons keep only their icon; a page without an icon keeps its name
   await expect(p.locator('.pgb-b').nth(1).locator('.pgb-t')).toBeHidden();
   await expect(p.locator('.pgb-b').nth(2).locator('.pgb-t')).toBeVisible();
 });
+
+test('own button titles: by page name, number or id; a line without a title keeps the page name (#1710)', async ({ page: p }) => {
+  const own = { id: 'pb', type: 'pagebuttons', x: 0, y: 0, w: 12, h: 2, options: { labels: ['music=Tunes', '3=Back', 'games = Play ', 'stats=', '=Nothing', 'no equals sign'] } };
+  await show(p, [
+    page('home', 'Home', '🏠', [own]),
+    page('music', 'Music', '🎵'),
+    page('stats', 'Stats', ''),
+    page('games', 'Games', '🎮'),
+  ]);
+  const b = p.locator('.pgb-b');
+  await expect(b).toHaveCount(4);
+  await expect(b.nth(0).locator('.pgb-t')).toHaveText('Home');          // no line for it
+  await expect(b.nth(1).locator('.pgb-t')).toHaveText('Tunes');         // by name, any case
+  await expect(b.nth(2).locator('.pgb-t')).toHaveText('Back');            // by number (the third page); "stats=" has no title
+  await expect(b.nth(3).locator('.pgb-t')).toHaveText('Play');          // spaces around the name and the title are ignored
+  await expect(b.nth(1)).toHaveAttribute('aria-label', '2 · Tunes');
+  await b.nth(1).click();                               // a tap still goes to the page itself
+  await expect.poll(() => p.locator('#dots i').evaluateAll((d) => d.findIndex((x) => x.classList.contains('on')))).toBe(1);
+});
