@@ -102,7 +102,7 @@ test('the heartbeat age is counted on the computer\'s clock, not the phone\'s', 
   expect(age).toBeLessThan(15);
 });
 
-test('the WorkBuddy check keeps counting the heartbeat while it is open and turns stale', async ({ page }) => {
+test('the WorkBuddy check keeps counting the heartbeat while it is open and reports its age', async ({ page }) => {
   await load(page);
   await setWork(page, [{ name: 'live', status: 'busy', beatAgo: 5_000 }]);
   await page.locator('button.sess').click();
@@ -115,10 +115,10 @@ test('the WorkBuddy check keeps counting the heartbeat while it is open and turn
   const first = parseInt(await beat.textContent(), 10);
   await expect.poll(async () => parseInt(await beat.textContent(), 10), { timeout: 5000 }).toBeGreaterThanOrEqual(first + 2);
 
-  // the agent judges the feed stale: the open card follows the next work frame
+  // a quiet feed is a long silence, not a verdict: the card follows the next frame and names the age
   await setWork(page, [{ name: 'live', status: 'unknown', beatAgo: 120_000 }]);
-  await expect(beat).toHaveText('stale');
-  await expect(beat).toHaveClass(/wb-unknown/);
+  await expect(beat).toHaveText(/^2m ago$/);
+  await expect(beat).not.toHaveClass(/wb-unknown/);
 });
 
 test('a WorkBuddy file with no time at all reads unknown, not stale', async ({ page }) => {
@@ -130,12 +130,12 @@ test('a WorkBuddy file with no time at all reads unknown, not stale', async ({ p
   await expect(beat).toHaveClass(/wb-unknown/);
 });
 
-test('a "recent" judgment from a frame that stopped updating turns stale once the heartbeat is 90 s old', async ({ page }) => {
+test('a "recent" judgment from a frame that stopped updating shows the age once the heartbeat is 90 s old', async ({ page }) => {
   await load(page);
   // the last frame said recent, but its heartbeat is already past the window: the feed went quiet after it
   await setWork(page, [{ name: 'frozen', status: 'busy', beatAgo: 95_000, recent: true }]);
   await page.locator('button.sess').click();
   const beat = page.locator('.wb-check-row').nth(2).locator('strong');
-  await expect(beat).toHaveText('stale');
-  await expect(beat).toHaveClass(/wb-unknown/);
+  await expect(beat).toHaveText(/^1m ago$/);
+  await expect(beat).not.toHaveClass(/wb-unknown/);
 });
