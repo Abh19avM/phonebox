@@ -162,6 +162,50 @@ public sealed class AntigravityTests
     }
 
     [Theory]
+    [InlineData("1.5.22")]
+    [InlineData("1.5.30")]
+    public async Task CliWithTheUsageSubcommandRunsItInsteadOfPrintMode(string version)
+    {
+        // agy 1.5.30 gave no readable quota through print mode while `agy usage --json` did (#1683)
+        var calls = 0;
+        var provider = await QuotaMonitor.ReadAntigravityCliAsync("agy", CancellationToken.None, (start, timeout, ct) =>
+        {
+            calls++;
+            Assert.Equal("true", start.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]);
+            Assert.Equal("false", start.Environment["BROWSER"]);
+            Assert.InRange(timeout.TotalSeconds, 1, 20);
+            if (calls == 1) return Task.FromResult(new ToolProcess.Result(0, version + "\n", ""));
+            Assert.Equal(new[] { "usage", "--json" }, start.ArgumentList);
+            return Task.FromResult(new ToolProcess.Result(0, """
+                {"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[
+                {"name":"Gemini Models","buckets":[
+                  {"id":"gemini-weekly","window":"weekly","remaining_fraction":0.9994,"reset_time":"2026-12-20T14:38:34Z"},
+                  {"id":"gemini-5h","window":"5h","remaining_fraction":0.9978,"reset_time":"2026-12-14T03:53:06Z"}]},
+                {"name":"Claude and GPT models","buckets":[
+                  {"id":"3p-weekly","window":"weekly","remaining_fraction":1},
+                  {"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}
+                """, ""));
+        });
+        Assert.NotNull(provider);
+        Assert.Equal(2, calls);
+        Assert.Equal(new[] { "5-hour (Gemini)", "Weekly (Gemini)", "5-hour (Claude/GPT)", "Weekly (Claude/GPT)" },
+            provider.Limits.Select(l => l.Label));
+    }
+
+    [Fact]
+    public async Task CliBeforeTheUsageSubcommandKeepsThePrintModeCommand()
+    {
+        var args = new List<string[]>();
+        await QuotaMonitor.ReadAntigravityCliAsync("agy", CancellationToken.None, (start, _, _) =>
+        {
+            args.Add(start.ArgumentList.ToArray());
+            return Task.FromResult(start.ArgumentList[0] == "--version" ? new ToolProcess.Result(0, "1.5.21", "")
+                : new ToolProcess.Result(0, "{}", ""));
+        });
+        Assert.Equal(new[] { "-p", "/usage", "--output-format", "json", "--print-timeout", "15s" }, args[^1]);
+    }
+
+    [Theory]
     [InlineData("ERROR", "usage")]
     [InlineData("SUCCESS", "other")]
     public void FailedOrUnrelatedCliCommandsAreNotQuotaData(string status, string command)

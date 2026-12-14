@@ -374,7 +374,8 @@ Redirect or discard the command's output if you do not want account details reco
 **Native Antigravity quotas** use a running app/hub's advertised HTTP port and CSRF token, the HTTPS port of newer IDE
 servers (2.32 picks it at start-up, so the agent tries the loopback ports that server process listens on and accepts
 its self-signed certificate only for loopback addresses), or a signed-in `agy` CLI (1.1.11 or later). The CLI fallback
-runs `agy -p /usage --output-format json`, without a model prompt, and also finds `agy` when its folder is not on
+runs `agy usage --json` (agy 1.5.22 or later) or `agy -p /usage --output-format json` (older versions), without a
+model prompt, and also finds `agy` when its folder is not on
 PATH: in `%USERPROFILE%\.gemini\bin`, where the current Windows installer and its self-update put it, in
 `%LOCALAPPDATA%\agy\bin` from older Windows installers, and in `~/.gemini/bin` on macOS and Linux. To sign in, run
 `agy` in a terminal, by its full path when its folder is not on PATH (for example `%USERPROFILE%\.gemini\bin\agy.exe`

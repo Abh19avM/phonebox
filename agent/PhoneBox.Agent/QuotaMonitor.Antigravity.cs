@@ -410,7 +410,13 @@ public sealed partial class QuotaMonitor
             || parsed < new Version(1, 1, 11))
             return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null);
 
-        var usageStart = Start("-p", "/usage", "--output-format", "json", "--print-timeout", "15s");
+        // agy 1.5.22 added a `usage` subcommand that reads the quota without starting a conversation and never goes
+        // through print mode. With agy 1.5.30 the print-mode `/usage` reply held no quota the agent could read, while
+        // `agy usage --json` returned all four windows (#1683). Older versions keep the print-mode command, since an
+        // unknown subcommand there could be taken as a prompt.
+        var usageStart = parsed >= AntigravityUsageSubcommandVersion
+            ? Start("usage", "--json")
+            : Start("-p", "/usage", "--output-format", "json", "--print-timeout", "15s");
         ToolProcess.Result result;
         if (run is null)
         {
@@ -447,6 +453,9 @@ public sealed partial class QuotaMonitor
         // a usage reply without a quota in use (none, or all paused)
         return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null);
     }
+
+    /// <summary>The first agy version with the <c>usage</c> subcommand (its changelog, 1.5.22).</summary>
+    internal static readonly Version AntigravityUsageSubcommandVersion = new(1, 5, 22);
 
     /// <summary>The limits of a successful structured usage reply, or null when the text is not one.</summary>
     internal static List<QuotaLimit>? AntigravityUsageLimits(string? output)
