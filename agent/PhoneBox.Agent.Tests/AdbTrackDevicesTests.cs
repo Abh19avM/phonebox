@@ -610,11 +610,140 @@ public sealed class AdbTrackDevicesTests : IDisposable
         await StopAsync(adb, stopping);
     }
 
+    [Fact]
+    public void DetachedServerStartInfoUsesSystemdRunScopeOnlyInsideALinuxSystemdUnit()
+    {
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", "/usr/bin/systemd-run", "inv-1", isLinux: false));
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", "/usr/bin/systemd-run", null, isLinux: true));
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", "/usr/bin/systemd-run", "", isLinux: true));
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", null, "inv-1", isLinux: true));
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", "", "inv-1", isLinux: true));
+
+        var adbPath = "/opt/android tools/adb";
+        var psi = AdbReverse.DetachedServerStartInfo(adbPath, "/usr/bin/systemd-run", "inv-1", isLinux: true);
+        Assert.NotNull(psi);
+        Assert.Equal("/usr/bin/systemd-run", psi.FileName);
+        Assert.Equal(
+            ["--user", "--scope", "--quiet", "--collect", "--description=adb server", "--", adbPath, "start-server"],
+            psi.ArgumentList.ToArray());
+    }
+
+    [Fact]
+    public async Task RefusedTrackerStartsADetachedServerBeforeFallingBackToAdbDevices()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb([]);
+        var started = new List<string>();
+        var events = new List<string>();
+        var refusedOnce = 0;
+        using var adb = Agent(fake, Endpoint(listener),
+            connectTrackServer: async (ep, ct) =>
+            {
+                if (Interlocked.Exchange(ref refusedOnce, 1) == 0)
+                    throw new SocketException((int)SocketError.ConnectionRefused);
+                var socket = new Socket(ep.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                await socket.ConnectAsync(ep, ct);
+                return new NetworkStream(socket, ownsSocket: true);
+            },
+            startDetachedServer: (exe, _) =>
+            {
+                lock (events)
+                {
+                    started.Add(exe);
+                    events.Add(Calls().Contains("devices") ? "after-devices" : "before-devices");
+                }
+                return Task.CompletedTask;
+            });
+        using var stopping = new CancellationTokenSource();
+        await adb.StartAsync(stopping.Token);
+
+        using var client = await AcceptTrackerAsync(listener);
+        await SendHandshakeAsync(client, "FAKE1\tdevice\n");
+        await WaitUntilAsync(() => adb.Connected && Calls().Contains("devices"));
+        await Task.Delay(200);
+
+        Assert.Equal([fake], started);
+        Assert.Equal(["before-devices"], events);
+        await StopAsync(adb, stopping);
+    }
+
+    [Fact]
+    public async Task FailReplyFromARunningServerDoesNotStartADetachedServer()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb(["FAKE1"]);
+        var detachedStarts = 0;
+        using var adb = Agent(fake, Endpoint(listener),
+            startDetachedServer: (_, _) =>
+            {
+                Interlocked.Increment(ref detachedStarts);
+                return Task.CompletedTask;
+            });
+        using var stopping = new CancellationTokenSource();
+        await adb.StartAsync(stopping.Token);
+        using var client = await AcceptTrackerAsync(listener);
+        await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes("FAIL0004nope"));
+
+        await WaitUntilAsync(() => adb.Connected && Calls().Contains("devices"));
+        Assert.Equal(0, Volatile.Read(ref detachedStarts));
+        await StopAsync(adb, stopping);
+    }
+
+    [Fact]
+    public async Task StartDetachedServerCoreRunsSystemdRunAndSwallowsFailures()
+    {
+        var argsFile = Path.Combine(_dir, "systemd-run-args.log");
+        string fakeSystemdRun;
+        string failingSystemdRun;
+        if (OperatingSystem.IsWindows())
+        {
+            fakeSystemdRun = Path.Combine(_dir, "systemd-run.cmd");
+            File.WriteAllText(fakeSystemdRun, "@echo off\r\n>>\"%~dp0systemd-run-args.log\" echo %*\r\nexit /b 0\r\n");
+            failingSystemdRun = Path.Combine(_dir, "systemd-run-fail.cmd");
+            File.WriteAllText(failingSystemdRun, "@echo off\r\nexit /b 1\r\n");
+        }
+        else
+        {
+            fakeSystemdRun = Path.Combine(_dir, "systemd-run");
+            File.WriteAllText(fakeSystemdRun, "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$(dirname \"$0\")/systemd-run-args.log\"\nexit 0\n");
+            File.SetUnixFileMode(fakeSystemdRun, (UnixFileMode)0b111_101_101);
+            failingSystemdRun = Path.Combine(_dir, "systemd-run-fail");
+            File.WriteAllText(failingSystemdRun, "#!/bin/sh\nexit 1\n");
+            File.SetUnixFileMode(failingSystemdRun, (UnixFileMode)0b111_101_101);
+        }
+
+        await AdbReverse.StartDetachedServerCoreAsync("/usr/bin/adb", fakeSystemdRun, "inv-1", isLinux: true, CancellationToken.None);
+        var recorded = File.ReadAllText(argsFile);
+        Assert.Contains("--user", recorded);
+        Assert.Contains("--scope", recorded);
+        Assert.Contains("--collect", recorded);
+        Assert.Contains("/usr/bin/adb", recorded);
+        Assert.Contains("start-server", recorded);
+
+        // non-zero exit and missing binary fall back quietly to the next round's normal adb call
+        await AdbReverse.StartDetachedServerCoreAsync("/usr/bin/adb", failingSystemdRun, "inv-1", isLinux: true, CancellationToken.None);
+        await AdbReverse.StartDetachedServerCoreAsync("/usr/bin/adb", Path.Combine(_dir, "no-such-systemd-run"), "inv-1", isLinux: true, CancellationToken.None);
+
+        // while the session is ending, nothing is started
+        File.Delete(argsFile);
+        AdbReverse.MarkSessionEnding();
+        try
+        {
+            await AdbReverse.StartDetachedServerCoreAsync("/usr/bin/adb", fakeSystemdRun, "inv-1", isLinux: true, CancellationToken.None);
+            Assert.False(File.Exists(argsFile));
+        }
+        finally
+        {
+            AdbReverse.ResetSessionEnding();
+        }
+    }
+
     private AdbReverse Agent(string fake, IPEndPoint endpoint,
         Microsoft.Extensions.Hosting.IHostApplicationLifetime? lifetime = null,
         TimeSpan? handshakeTimeout = null,
         ILogger<AdbReverse>? log = null,
         Func<IPEndPoint, CancellationToken, Task<Stream>>? connectTrackServer = null,
+        Func<string, CancellationToken, Task>? startDetachedServer = null,
         string deviceSerial = "",
         TimeSpan? healthInterval = null,
         AdbWatchdog? watchdog = null,
@@ -639,6 +768,7 @@ public sealed class AdbTrackDevicesTests : IDisposable
             Watchdog = watchdog ?? new(),
             ResolveTrackEndpoint = () => endpoint,
             ConnectTrackServer = connectTrackServer,
+            StartDetachedServer = startDetachedServer ?? ((_, _) => Task.CompletedTask),
             StopBudget = TimeSpan.FromSeconds(10),
         };
     }

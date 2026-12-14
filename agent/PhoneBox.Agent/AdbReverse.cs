@@ -201,6 +201,11 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     internal TimeSpan TrackHealthInterval { get; init; } = TimeSpan.FromMinutes(1);
     internal Func<IPEndPoint?> ResolveTrackEndpoint { get; init; } = AdbServerEndpoint;
     internal Func<IPEndPoint, CancellationToken, Task<Stream>>? ConnectTrackServer { get; init; }
+    /// <summary>
+    /// Starts the local adb server in its own transient systemd user scope on Linux so stopping, restarting or updating
+    /// phonebox.service does not kill the shared adb daemon under systemd's default KillMode=control-group.
+    /// </summary>
+    internal Func<string, CancellationToken, Task> StartDetachedServer { get; init; } = StartDetachedServerAsync;
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -345,6 +350,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
                     catch (Exception ex) when (ex is IOException or SocketException)
                     {
                         await CloseTrackerAsync();
+                        if (ex is SocketException && !_stopping) await StartDetachedServer(preflightAdb, rounds.Token);
                         await RunRoundAsync(prelisted: null);
                         await DelayNextRoundAsync();
                         continue;
@@ -1632,6 +1638,39 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         catch (IOException) { }
         catch (TimeoutException) { return (map, true); }
         return (map, false);
+    }
+
+    /// <summary>
+    /// Builds a <c>systemd-run --user --scope</c> invocation to start the local adb server outside the agent's systemd
+    /// service cgroup. Returns null outside Linux, when not running under systemd (<c>INVOCATION_ID</c> unset), or when
+    /// <c>systemd-run</c> is absent.
+    /// </summary>
+    internal static ProcessStartInfo? DetachedServerStartInfo(string adb, string? systemdRun, string? invocationId, bool isLinux)
+    {
+        if (!isLinux || string.IsNullOrEmpty(invocationId) || string.IsNullOrEmpty(systemdRun)) return null;
+        var psi = new ProcessStartInfo(systemdRun);
+        psi.ArgumentList.Add("--user");
+        psi.ArgumentList.Add("--scope");
+        psi.ArgumentList.Add("--quiet");
+        psi.ArgumentList.Add("--collect");
+        psi.ArgumentList.Add("--description=adb server");
+        psi.ArgumentList.Add("--");
+        psi.ArgumentList.Add(adb);
+        psi.ArgumentList.Add("start-server");
+        return psi;
+    }
+
+    internal static Task StartDetachedServerAsync(string adb, CancellationToken ct) =>
+        StartDetachedServerCoreAsync(adb, FirstExisting("/usr/bin/systemd-run", "/bin/systemd-run", "/run/current-system/sw/bin/systemd-run"),
+            Environment.GetEnvironmentVariable("INVOCATION_ID"), OperatingSystem.IsLinux(), ct);
+
+    internal static async Task StartDetachedServerCoreAsync(string adb, string? systemdRun, string? invocationId,
+        bool isLinux, CancellationToken ct)
+    {
+        if (SessionEnding) return;
+        if (DetachedServerStartInfo(adb, systemdRun, invocationId, isLinux) is not { } psi) return;
+        try { await ToolProcess.RunAsync(psi, TimeSpan.FromSeconds(8), ct); }
+        catch (Exception ex) when (ex is IOException or TimeoutException or System.ComponentModel.Win32Exception) { }
     }
 
     internal static Task<string> Adb(string adb, string args, CancellationToken ct, bool anyExit = false) =>
