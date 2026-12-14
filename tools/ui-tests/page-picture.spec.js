@@ -56,6 +56,7 @@ test('settings: the source and blur are saved with the page; a new page asks for
   await show(page, [PAGE({ enabled: true, dim: 45 })]);
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto('/settings/#pages');
+  await page.locator('#pageSettingsBtn').click(); // the photo background lives under Page settings
   const source = page.locator('#peHead select[aria-label="Picture"]');
   await expect(source).toHaveValue('photos');
   const blur = page.locator('#peHead input[type="range"][aria-label="Blur"]');
@@ -92,6 +93,7 @@ test('settings: clicking the thumbnail opens the crop, which is kept only when a
   await show(page, [PAGE({ enabled: true, dim: 45, blur: 0, source: 'image' })]);
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto('/settings/#pages');
+  await page.locator('#pageSettingsBtn').click(); // the photo background lives under Page settings
   // the demo answers fetch inside the page and serves no picture: these two addresses are answered here
   await page.evaluate((svg) => {
     const demoFetch = window.fetch;

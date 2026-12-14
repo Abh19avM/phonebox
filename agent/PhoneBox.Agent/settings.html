@@ -95,6 +95,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 /* pages: layout editor */
 .pages-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; align-items: start; }
 #pageTabs { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 4px; }
+/* the tabs scroll in their own box (33 pages are 1,500 px), so New page, Export and Import stay in reach */
+.ptab-list { position: relative; display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - 220px); min-height: 132px; overflow-y: auto; overscroll-behavior: contain; padding: 3px; margin: -3px; }
 .ptab { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; cursor: pointer; border: 1px solid transparent; user-select: none; }
 .ptab:hover { background: var(--panel-2); }
 .ptab.on { background: var(--panel); border-color: var(--line); box-shadow: var(--shadow); font-weight: 600; }
@@ -138,6 +140,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .rz { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); border-bottom-right-radius: 8px; opacity: .7; }
 .ed-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .palette { display: grid; grid-template-columns: 1fr; gap: 2px; max-height: 620px; overflow-y: auto; }
+/* the widget list stays in view beside a long inspector, and scrolls inside its own box instead of stretching the page */
+@media (min-width: 1101px) {
+  .pal-card { position: sticky; top: 76px; display: flex; flex-direction: column; max-height: max(420px, calc(100vh - 92px)); }
+  .pal-card > * { flex: none; }
+  .pal-card > .palette { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 120px; max-height: none; }
+  .pal-card .palette > * { flex: none; }
+}
 .pal-cat { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 10px 0 2px 8px; }
 .pal-cat:first-child { margin-top: 0; }
 input[type=search] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; outline: none; }
@@ -249,7 +258,9 @@ table.items { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl-scroll { max-width: 100%; overflow-x: auto; }
 table.items td { border-top: 1px solid var(--line); padding: 6px 8px; vertical-align: middle; }
 table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1100px) { .pages-layout, .ed-cols { grid-template-columns: 1fr; } #pageTabs { position: static; } }
+@media (max-width: 1100px) {
+  .pages-layout, .ed-cols { grid-template-columns: 1fr; } #pageTabs { position: static; } .ptab-list { max-height: 40vh; }
+}
 
 /* rules */
 .rule { display: grid; gap: 10px; }
@@ -611,12 +622,19 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 .lead.long.open::after { transform: rotate(180deg); }
 .lead.long:hover { color: var(--text); }
 
-/* page toolbar: the one useful state (home page) stays outlined, the housekeeping buttons go quiet until hovered */
-#peHead .card > .row + .row .btn.sm { border-color: transparent; background: transparent; color: var(--muted); }
-#peHead .card > .row + .row .btn.sm:hover:not(:disabled) { color: var(--text); background: var(--panel-2); border-color: var(--line); }
-#peHead .card > .row + .row .btn.sm.danger { color: var(--danger); }
-#peHead .card > .row + .row .btn.sm.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
-#peHead .card > .row + .row .btn.sm:has(.ico.m) { border-color: var(--line); color: var(--text); }
+/* page head: one compact row (icon, name, Shown, home page, Page settings); the rest is in the panel the last button opens.
+   The home page button stays outlined, the housekeeping buttons in the panel go quiet until hovered */
+.pe-card { padding: 12px 14px; }
+.pe-bar > input[type="text"]:not(.icon-input) { min-width: 140px; }
+.pe-bar .icon-input { width: 56px; padding-inline: 4px; }
+.pe-bar .check { margin-inline-end: 0; }
+.pe-toggle .ico { transition: transform .2s var(--ease); }
+.pe-toggle[aria-expanded="true"] .ico { transform: rotate(180deg); }
+.pe-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+#peHead .pe-actions .btn.sm { border-color: transparent; background: transparent; color: var(--muted); }
+#peHead .pe-actions .btn.sm:hover:not(:disabled) { color: var(--text); background: var(--panel-2); border-color: var(--line); }
+#peHead .pe-actions .btn.sm.danger { color: var(--danger); }
+#peHead .pe-actions .btn.sm.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
 
 /* Save, the one thing waiting for the user: a single pulse the moment there is something to save */
 #save { position: relative; }
@@ -711,7 +729,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <div class="canvas-wrap"><div class="phone"><div class="canvas" id="canvas"></div><div class="preview" id="previewBox" hidden></div></div></div>
             <div class="upright-off" id="uprightOff" hidden></div>
           </div>
-          <div id="lhmHelp" hidden>
+          <div id="peRest"></div>
+          <div id="lhmHelp" hidden style="margin-top:16px">
             <p class="hint">
               <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases" target="_blank" rel="noopener">LibreHardwareMonitor</a>
               <strong id="lhmStatus" role="status"></strong>
@@ -724,7 +743,6 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="nvidiaSmi" aria-labelledby="nvidiaSmiLabel"><span></span></label> <span id="nvidiaSmiLabel" data-i18n="s.gpu.nvidiaSmi">Read NVIDIA cards with nvidia-smi</span></div>
             <p class="hint" data-i18n="s.gpu.nvidiaSmiHint">Turn this off if your screens go black for a moment while PhoneBox runs. nvidia-smi is then never started, and LibreHardwareMonitor (or Windows) supplies the GPU readings.</p>
           </div>
-          <div id="peRest"></div>
         </div>
       </div>
     </section>
@@ -1751,6 +1769,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-widget-list.js"></script>
 <script src="../panel/locale-zz-game-keys.js"></script>
 <script src="../panel/locale-zz-setup-guide.js"></script>
+<script src="../panel/locale-zz-editor-layout.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -2391,17 +2410,26 @@ function fitPages(pages) {
 function renderPages() {
   if (selPage >= cfg.pages.length) selPage = Math.max(0, cfg.pages.length - 1);
   const list = $('pageTabs');
-  list.replaceChildren(...cfg.pages.map((p, i) => {
+  const keepScroll = list.querySelector('.ptab-list')?.scrollTop || 0; // the tabs scroll in their own box, which is rebuilt here
+  const tabBox = h('div', { class: 'ptab-list', role: 'group', tabindex: '0', 'aria-label': t('s.nav.pages') }, ...cfg.pages.map((p, i) => {
     const row = h('div', { class: 'ptab' + (i === selPage ? ' on' : '') + (p.enabled === false ? ' off' : ''), draggable: 'true', 'data-i': i,
       onclick: () => { selPage = i; selWidget = -1; renderPages(); } },
       h('span', { class: 'pt-num' }, String(i + 1)), h('span', { class: 'pt-ico' }, rich(p.icon || '◻')), h('span', { class: 'pt-name' }, p.title || '(untitled)'),
       h('span', { class: 'pt-n' }, String((p.widgets || []).length)));
     dragSort(row, cfg.pages, (from, to) => { selPage = to; renderPages(); changed(); });
     return row;
-  }), h('button', { class: 'btn', style: { width: '100%', marginTop: '8px' }, onclick: () => openTemplates(null) }, t('s.js.newPage')),
+  }));
+  list.replaceChildren(tabBox, h('button', { class: 'btn', style: { width: '100%', marginTop: '8px' }, onclick: () => openTemplates(null) }, t('s.js.newPage')),
     h('div', { class: 'row', style: { gap: '6px', marginTop: '8px' } },
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.saveAllPages'), onclick: () => exportPages(cfg.pages, 'phonebox-pages') }, icon('download', 'm'), t('s.js.export')),
       h('button', { class: 'btn sm', style: { flex: '1' }, title: t('s.js.loadPages'), onclick: importPages }, icon('upload', 'm'), t('s.js.import'))));
+  // keep the scroll position, then bring the selected tab into the box (the box only: scrollIntoView would move the page too)
+  tabBox.scrollTop = keepScroll;
+  const on = tabBox.querySelector('.ptab.on');
+  if (on) {
+    if (on.offsetTop < tabBox.scrollTop) tabBox.scrollTop = on.offsetTop;
+    else if (on.offsetTop + on.offsetHeight > tabBox.scrollTop + tabBox.clientHeight) tabBox.scrollTop = on.offsetTop + on.offsetHeight - tabBox.clientHeight;
+  }
   renderPageEditor();
   refreshGuide(); // every change of the page list (a load, a Revert, a look) ends here
 }
@@ -2452,6 +2480,7 @@ function renderRotationEnabled() {
   if (box) box.checked = !!cfg.display.rotationEnabled;
 }
 
+let pageSettingsOpen = false;
 function renderPageEditor() {
   fillHomeSelect();
   fillRotationPages();
@@ -2469,9 +2498,46 @@ function renderPageEditor() {
   const pbBlur = pb?.blur ?? 0;
   const pbBlurOutput = h('output', { style: { fontVariantNumeric: 'tabular-nums' } }, pbBlur + ' px');
   const pbBlurRange = h('input', { type: 'range', min: 0, max: 20, step: 1, value: pbBlur, 'aria-label': t('s.js.photoBgBlur'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => { p.photoBg.blur = Number(e.target.value); pbBlurOutput.textContent = e.target.value + ' px'; changed(); const thumb = $('pagePicCrop')?.firstChild; if (thumb) drawCrop(thumb, cropOf(p.photoBg), p.photoBg.blur, previewViewport(editorScreen())); } });
+  // The page head is one compact row (icon, name, Shown, home page) and a Page settings panel with the rest. The panel
+  // keeps its state in pageSettingsOpen because this function rebuilds the head on every home, photo or clear click.
+  const settingsPanel = h('div', { id: 'pageSettings', class: 'pe-panel', role: 'group', 'aria-label': t('s.js.pageSettings'), hidden: !pageSettingsOpen },
+    h('div', { class: 'row pe-actions', style: { gap: '6px' } },
+      h('button', { class: 'icon-btn', title: t('s.js.moveEarlier'), disabled: selPage === 0, onclick: () => move(-1) }, icon('chevron-up')),
+      h('button', { class: 'icon-btn', title: t('s.js.moveLater'), disabled: selPage === cfg.pages.length - 1, onclick: () => move(1) }, icon('chevron-down')),
+      h('button', { class: 'btn sm', onclick: () => openTemplates(selPage) }, t('s.js.replaceTpl')),
+      h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; c.title += t('s.js.dupPageSuffix'); cfg.pages.splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
+      h('button', { class: 'btn sm', title: t('s.js.exportPageHint'), onclick: () => exportPages([p], 'phonebox-page-' + (p.id || 'page')) }, t('s.js.exportPage')),
+      h('button', { class: 'btn sm', onclick: () => { p.widgets = []; dropUpright(p); selWidget = -1; renderPageEditor(); changed(); } }, t('s.js.clear')),
+      h('span', { class: 'spacer' }),
+      h('button', { class: 'btn sm danger', disabled: cfg.pages.length === 1, onclick: () => {
+        if (!confirm(t('s.js.deletePageConfirm', { title: p.title }))) return;
+        cfg.pages.splice(selPage, 1); selWidget = -1; renderPages(); changed();
+      } }, t('s.js.deletePage'))),
+    h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
+      h('label', { class: 'hint', title: t('s.js.backHomeAfterHint') }, t('s.js.backHomeAfter'),
+        h('select', { onchange: (e) => { p.idleSec = e.target.value === '' ? null : +e.target.value; changed(); } },
+          ...[['', `${tc('default')} (${fmtIdle(cfg.display.idleReturnSec ?? 90)})`], ['0', tc('never')], ['30', tcv('{n} s', { n: 30 })], ['60', tcv('{n} min', { n: 1 })], ['120', tcv('{n} min', { n: 2 })], ['300', tcv('{n} min', { n: 5 })], ['900', tcv('{n} min', { n: 15 })], ['3600', tc('1 hour')]]
+            .map(([v, l]) => h('option', { value: v, selected: String(p.idleSec ?? '') === v }, l))))),
+    h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
+      h('label', { class: 'check', title: t('s.js.photoBgHint') }, h('label', { class: 'switch' },
+        h('input', { type: 'checkbox', checked: pbEnabled, 'aria-label': t('s.js.photoBg'), onchange: (e) => {
+          p.photoBg = { ...pb, enabled: e.target.checked, dim: pb?.dim ?? 45, blur: pb?.blur ?? 0, source: pb?.source === 'image' ? 'image' : 'photos' };
+          // the agent keeps a page picture's options while it is off, so they come back when it is turned on
+          changed(); renderPageEditor();
+        } }), h('span')), t('s.js.photoBg')),
+      ...(pbEnabled ? [h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgDim')), pbRange, pbOutput] : [])),
+    ...(pbEnabled ? [
+      h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
+        h('label', {}, t('s.js.photoBgSource')),
+        h('select', { 'aria-label': t('s.js.photoBgSource'), onchange: (e) => { p.photoBg.source = e.target.value; changed(); renderPageEditor(); } },
+          h('option', { value: 'photos', selected: pb.source !== 'image' }, t('s.js.photoBgPhotos')),
+          h('option', { value: 'image', selected: pb.source === 'image' }, t('s.js.photoBgImage'))),
+        h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgBlur')), pbBlurRange, pbBlurOutput),
+      ...(pb.source === 'image' ? [pagePictureRow(p)] : [])] : []),
+    appearanceEditor(p, () => [cfg.display?.appearance], t('s.js.pageAppearance')));
   $('peHead').replaceChildren(
-    h('div', { class: 'card' },
-      h('div', { class: 'row', style: { gap: '10px' } },
+    h('div', { class: 'card pe-card' },
+      h('div', { class: 'row pe-bar', style: { gap: '10px' } },
         h('input', { type: 'text', class: 'icon-input', value: p.icon || '', maxlength: 8, title: 'Icon', 'aria-label': 'Icon', oninput: (e) => { p.icon = e.target.value; changed(); renderTabsOnly(); } }),
         h('input', { type: 'text', value: p.title || '', placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; changed(); renderTabsOnly(); } }),
         h('label', { class: 'check', title: t('s.js.showOnPhone') }, h('label', { class: 'switch' },
@@ -2479,47 +2545,18 @@ function renderPageEditor() {
             if (!e.target.checked && cfg.pages.filter((x) => x.enabled !== false).length === 1) { e.target.checked = true; toast(t('s.js.keepOnePage'), true); return; }
             p.enabled = e.target.checked; changed(); renderTabsOnly();
           } }), h('span')), t('s.js.shown')),
-        h('button', { class: 'icon-btn', title: t('s.js.moveEarlier'), disabled: selPage === 0, onclick: () => move(-1) }, icon('chevron-up')),
-        h('button', { class: 'icon-btn', title: t('s.js.moveLater'), disabled: selPage === cfg.pages.length - 1, onclick: () => move(1) }, icon('chevron-down'))),
-      h('div', { class: 'row', style: { gap: '6px', marginTop: '10px' } },
-        h('button', { class: 'btn sm', onclick: () => openTemplates(selPage) }, t('s.js.replaceTpl')),
-        h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; c.title += t('s.js.dupPageSuffix'); cfg.pages.splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
-        h('button', { class: 'btn sm', title: t('s.js.exportPageHint'), onclick: () => exportPages([p], 'phonebox-page-' + (p.id || 'page')) }, t('s.js.exportPage')),
-        h('button', { class: 'btn sm', onclick: () => { p.widgets = []; dropUpright(p); selWidget = -1; renderPageEditor(); changed(); } }, t('s.js.clear')),
-        h('span', { class: 'spacer' }),
         h('button', { class: 'btn sm' + (isHome(p) ? ' on' : ''), title: t('s.js.homePageHint'),
           onclick: () => { if (!p.id) { toast(t('s.js.saveFirstForId'), true); return; } cfg.display.homePage = p.id; renderPageEditor(); changed(); } },
           icon('home', 'm'), isHome(p) ? t('s.js.homePage') : t('s.js.makeHome')),
-        h('label', { class: 'hint', title: t('s.js.backHomeAfterHint') }, t('s.js.backHomeAfter'),
-          h('select', { onchange: (e) => { p.idleSec = e.target.value === '' ? null : +e.target.value; changed(); } },
-            ...[['', `${tc('default')} (${fmtIdle(cfg.display.idleReturnSec ?? 90)})`], ['0', tc('never')], ['30', tcv('{n} s', { n: 30 })], ['60', tcv('{n} min', { n: 1 })], ['120', tcv('{n} min', { n: 2 })], ['300', tcv('{n} min', { n: 5 })], ['900', tcv('{n} min', { n: 15 })], ['3600', tc('1 hour')]]
-              .map(([v, l]) => h('option', { value: v, selected: String(p.idleSec ?? '') === v }, l)))),
-        h('button', { class: 'btn sm danger', disabled: cfg.pages.length === 1, onclick: () => {
-          if (!confirm(t('s.js.deletePageConfirm', { title: p.title }))) return;
-          cfg.pages.splice(selPage, 1); selWidget = -1; renderPages(); changed();
-        } }, t('s.js.deletePage'))),
-      h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
-        h('label', { class: 'check', title: t('s.js.photoBgHint') }, h('label', { class: 'switch' },
-          h('input', { type: 'checkbox', checked: pbEnabled, 'aria-label': t('s.js.photoBg'), onchange: (e) => {
-            p.photoBg = { ...pb, enabled: e.target.checked, dim: pb?.dim ?? 45, blur: pb?.blur ?? 0, source: pb?.source === 'image' ? 'image' : 'photos' };
-            // the agent keeps a page picture's options while it is off, so they come back when it is turned on
-            changed(); renderPageEditor();
-          } }), h('span')), t('s.js.photoBg')),
-        ...(pbEnabled ? [h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgDim')), pbRange, pbOutput] : [])),
-      ...(pbEnabled ? [
-        h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
-          h('label', {}, t('s.js.photoBgSource')),
-          h('select', { 'aria-label': t('s.js.photoBgSource'), onchange: (e) => { p.photoBg.source = e.target.value; changed(); renderPageEditor(); } },
-            h('option', { value: 'photos', selected: pb.source !== 'image' }, t('s.js.photoBgPhotos')),
-            h('option', { value: 'image', selected: pb.source === 'image' }, t('s.js.photoBgImage'))),
-          h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgBlur')), pbBlurRange, pbBlurOutput),
-        ...(pb.source === 'image' ? [pagePictureRow(p)] : [])] : [])));
-  $('peHead').append(appearanceEditor(p, () => [cfg.display?.appearance], t('s.js.pageAppearance')));
+        h('button', { type: 'button', class: 'btn sm pe-toggle', id: 'pageSettingsBtn', 'aria-expanded': String(pageSettingsOpen), 'aria-controls': 'pageSettings', title: t('s.js.pageSettingsHint'),
+          onclick: (e) => { pageSettingsOpen = !pageSettingsOpen; settingsPanel.hidden = !pageSettingsOpen; e.currentTarget.setAttribute('aria-expanded', String(pageSettingsOpen)); } },
+          t('s.js.pageSettings'), icon('chevron-down', 'm'))),
+      settingsPanel));
   $('peRest').replaceChildren(
     h('p', { class: 'hint layout-hint', style: { margin: '6px 0 14px' } }, t('s.js.layoutHint')),
     h('div', { class: 'ed-cols' },
       h('div', { class: 'card', id: 'inspector' }),
-      h('div', { class: 'card' }, h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } }, h('h3', { style: { margin: 0 } }, t('s.js.addWidget')),
+      h('div', { class: 'card pal-card', id: 'palCard' }, h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } }, h('h3', { style: { margin: 0 } }, t('s.js.addWidget')),
         h('input', { type: 'search', id: 'palSearch', placeholder: t('s.js.searchWidgets', { n: catalog.widgets.length }), 'aria-label': t('s.js.searchWidgets', { n: catalog.widgets.length }),
           value: palQuery, style: { width: '210px' },
           oninput: (e) => { palQuery = e.target.value; renderPalette(); },

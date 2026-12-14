@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Settings: the layout editor puts the canvas first**: on **Settings › Pages** the page head is now one row (icon, name,
+  **Shown**, **Home page**) with a **Page settings** button that opens the rest: move the page, **Replace with template**,
+  duplicate, export, **Clear**, delete, **Back home after**, the photo background and the page appearance. The canvas starts
+  about 170 px higher, so on a 1366 × 768 screen the canvas and the widget search are both visible without scrolling. Below
+  the canvas the inspector and the widget list sit side by side, and the list stays in view next to a long inspector and
+  scrolls inside its own box. The page tabs scroll in their own box when there are many pages, so **New page**, **Export**
+  and **Import** stay close, and the LibreHardwareMonitor and nvidia-smi settings that Windows shows under the canvas moved
+  below the widget list. A narrow window still shows one column. Page-only change; translated into all 25 languages.
 - **Settings: a setup guide for a new install**: on a computer that no phone has connected to yet and whose pages are
   still the ones PhoneBox ships, **Settings › Pages** opens with a **Set up PhoneBox** card above the page tabs, in three
   steps. **Connect your phone** shows the USB state as it changes (plug in, tap Allow on the phone, install the app) or,

@@ -31,6 +31,7 @@ async function open(page, hash, pictures) {
     forgetPagePics(); renderPageEditor();
     await refreshWallpaper();
   }, pictures);
+  if (hash === '#pages') await page.locator('#pageSettingsBtn').click(); // a page's photo background lives under Page settings
 }
 const file = (text) => ({ name: text + '.png', mimeType: 'image/png', buffer: Buffer.from(text) });
 const stored = (page, id) => page.evaluate((id) => window.pictures[id] ?? null, id);

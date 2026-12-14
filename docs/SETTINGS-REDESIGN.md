@@ -1,6 +1,6 @@
 # Settings redesign: analysis and a staged plan
 
-Status: stage 1 (the widget list, PR 1, #1681) and stage 2 (the first-run guide, PR 2) are built; stages 3 to 6 are plan.
+Status: stage 1 (the widget list, PR 1, #1681), stage 2 (the first-run guide, PR 2, #1699) and stage 3 (the editor's layout, PR 3) are built; stages 4 to 6 are plan.
 This file says what the Settings page does today (measured), what is wrong
 with it, and a sequence of six small pull requests that fix it without a rewrite. Open questions for the owner are in
 [section 8](#8-open-questions). Line numbers are from `main` at `82954ba5` and will drift, so every pointer also names the
@@ -172,7 +172,7 @@ look" adds pages, so it must never delete or duplicate one. Tests: seed `pb-demo
 `/api/phones` as `phone-choice.spec.js` does. Stays untouched: the pairing implementation, `templates.json` and
 `widgets.json`, the agent, and the meaning of the page list (nothing is deleted, ids and the home page are kept).
 
-### PR 3. The editor's layout (M, 2-3 days)
+### PR 3. The editor's layout (M, 2-3 days) [done]
 
 Scope: reorder, not rebuild. Keep the page tabs and the stage bar; put the canvas first, then the inspector and the
 widget list side by side (the list sticky with its own scroll, so it is visible while the canvas is); fold the page head
@@ -186,6 +186,24 @@ least `arabic-settings`, `controls`, `icon-alignment`, `layout-widget-swap`, `pa
 pass. Narrow screens
 (`max-width: 800px`) fall back to one column as now. Strings: about 3. Stays untouched: option editing, the grid logic,
 Upright rules, the page tab behaviours.
+
+**As built (PR 3).** In `settings.html`, `renderPageEditor` draws the head as one row (`.pe-bar`: icon, name, **Shown**, the
+home page button, **Page settings**) and a panel `#pageSettings` that the last button opens (`#pageSettingsBtn`, `aria-expanded`).
+The panel holds the page actions (move earlier and later, replace with template, duplicate, export, clear, delete), back-home
+timing, the photo background with its picture rows, and the appearance editor. Its open state is the variable
+`pageSettingsOpen`, because the head is rebuilt on a home, photo or clear click. Deviations from the plan above:
+- the move earlier and later buttons went into the panel too, with the other page actions (the plan lists only the icon, the
+  name, **Shown** and home for the row);
+- `#lhmHelp` (the LibreHardwareMonitor port and the nvidia-smi switch, shown on every Windows install) moved from between the
+  canvas and the inspector to after the list, because it pushed the inspector and the search 265 px down the page;
+- the page tabs sit in `.ptab-list` (own scroll, `max-height` from the window, a name and a tab stop); New page, Export and
+  Import stay under it, and it keeps its scroll position when the list is drawn again;
+- the widget list (`#palCard`) is sticky with its own scroll above 1100 px; below that the editor is one column as before
+  (the existing 1100 px breakpoint, not 800 px).
+Measured at 1366 x 768 on the demo: the head went from 250 to 71 px, the canvas starts at 328 instead of 494 (all of it on
+the first screen) and the search field is at 733-767 instead of 1123. 2 strings (`locale-zz-editor-layout.js`, 25 languages).
+`editor-layout.spec.js` pins the order, the first-screen budget, the panel, the tab box and the narrow window; `appearance`,
+`i18n`, `page-picture`, `photo-bg` and `upright` open **Page settings** first.
 
 ### PR 4. Catalog metadata and "what does it need" (M, 3 days, half of it curating 163 entries)
 

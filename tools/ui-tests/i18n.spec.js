@@ -655,6 +655,7 @@ test('the Arabic template dialog inserts the saved page title literally', async 
   }, title);
   await page.goto('/settings/#pages');
   await expect(page.locator('#peHead input[type="text"]').nth(1)).toHaveValue(title);
+  await page.locator('#pageSettingsBtn').click();
   await page.locator('#peHead').getByRole('button', { name: 'استبدال بقالب…' }).click();
   await expect(page.locator('#modalBody h3')).toHaveText(`استبدال عناصر صفحة «${title}»`);
 });

@@ -293,6 +293,7 @@ test('a widget that runs past row 12 when the page\'s own layout starts is short
 test('Replace widgets from a template and Clear drop the page\'s own upright layout', async ({ page }) => {
   await openUpright(page, [OWN]);
   await expect(page.locator('#uprightReset')).toBeVisible();
+  await page.locator('#pageSettingsBtn').click(); // Replace and Clear are under Page settings, which stays open
   await page.locator('#peHead button', { hasText: 'Replace' }).click();
   await page.locator('#modalBody .tpl').nth(1).click();
   const replaced = await saved(page);

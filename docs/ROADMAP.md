@@ -68,7 +68,7 @@ people who proposed or prototyped something are credited in the [changelog](../C
   request: (1) the widget list (done: word search, category chips, recent, size chips, drop onto the canvas); (2) the
   first-run guide (done, in the next release: connect the phone, pick a look from the existing templates, see it on the
   phone); (3) the editor
-  layout: canvas and widget list in the first screen, page options folded; (4) `needs` / `setup` / `keywords` / `group`
+  layout (done: a one-row page head with the rest under **Page settings**, the canvas and the widget search on the first screen, the page tabs in their own scroll box); (4) `needs` / `setup` / `keywords` / `group`
   in `widgets.json` with badges ("needs a key", "needs the internet", "Windows only"); (5) keyboard operation of the
   canvas; (6) undo and redo for the layout. Five open questions for the owner are at the end of the document.
 

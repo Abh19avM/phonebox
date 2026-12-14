@@ -233,6 +233,7 @@ test('all catalog widgets and Smart Stack children accept the common flat style'
 test('page and widget appearance editors preserve their own saved overrides',async({page})=>{
   await show(page,{display:{appearance:{style:'cards',radius:24}}});
   await page.setViewportSize({width:1280,height:1000});await page.goto('/settings/#pages');
+  await page.locator('#pageSettingsBtn').click(); // the page appearance lives under Page settings
   const pageEditor=page.locator('details[aria-label="Page appearance"]');
   await pageEditor.locator('summary').click();
   await pageEditor.getByRole('combobox',{name:'Surface style',exact:true}).selectOption('seamless');
