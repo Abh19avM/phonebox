@@ -124,6 +124,31 @@ public sealed class MacMediaTests
     }
 
     [Fact]
+    public void SpotifysZeroElapsedTimeUnderAStaleTimestampIsNotCountedFrom()
+    {
+        // read on macOS 26: Spotify at 0:34 of a 4:13 track published elapsedTime 0 with a timestamp 287 s old, older than
+        // the track; counting from it put the bar at 3:48. The player is asked instead.
+        var asked = 0;
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance) { AppPosition = _ => { asked++; return 34_000; } };
+        var t0 = DateTimeOffset.UtcNow;
+        var stamp = (t0.AddSeconds(-287).ToUnixTimeMilliseconds() / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var json = """{"title":"505","bundleIdentifier":"com.spotify.client","contentItemIdentifier":"F6B1","duration":253.587,"elapsedTime":0,"playbackRate":1,"playing":true,"timestamp":""" + stamp + "}";
+        Assert.Equal(34_000, monitor.ReadMacSystemMedia(json, t0).Item1!.PosMs);
+        Assert.Equal(36_000, monitor.ReadMacSystemMedia(json, t0.AddSeconds(2)).Item1!.PosMs); // counted, not asked again
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public void WhenSpotifyRefusesTheTimestampIsStillUsed()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance) { AppPosition = _ => null };
+        var t0 = DateTimeOffset.UtcNow;
+        var stamp = (t0.AddSeconds(-10).ToUnixTimeMilliseconds() / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var json = """{"title":"Track","bundleIdentifier":"com.spotify.client","duration":200,"elapsedTime":0,"playbackRate":1,"playing":true,"timestamp":""" + stamp + "}";
+        Assert.InRange(monitor.ReadMacSystemMedia(json, t0).Item1!.PosMs, 9_900, 10_100);
+    }
+
+    [Fact]
     public void AfterASeekThePlayerIsAskedAgainAtOnceNotAtTheNextCheck()
     {
         long answer = 20_000;
