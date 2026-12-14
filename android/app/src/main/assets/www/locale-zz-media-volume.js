@@ -1,0 +1,28 @@
+// Now playing widget editor labels: showing the volume row, and whose volume it sets.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": {"Show volume": "Show volume", "Volume row sets the playing app's own volume": "Volume row sets the playing app's own volume"} },
+  "tr": { "catalog": {"Show volume": "Ses seviyesini göster", "Volume row sets the playing app's own volume": "Ses satırı çalan uygulamanın kendi ses seviyesini ayarlar"} },
+  "de": { "catalog": {"Show volume": "Lautstärke anzeigen", "Volume row sets the playing app's own volume": "Lautstärkezeile steuert die Lautstärke der spielenden App"} },
+  "fr": { "catalog": {"Show volume": "Afficher le volume", "Volume row sets the playing app's own volume": "La barre de volume règle le volume de l’app en lecture"} },
+  "es": { "catalog": {"Show volume": "Mostrar volumen", "Volume row sets the playing app's own volume": "La fila de volumen ajusta el volumen de la app que suena"} },
+  "it": { "catalog": {"Show volume": "Mostra volume", "Volume row sets the playing app's own volume": "La riga del volume regola il volume dell'app in riproduzione"} },
+  "pt": { "catalog": {"Show volume": "Mostrar volume", "Volume row sets the playing app's own volume": "A linha de volume ajusta o volume da app em reprodução"} },
+  "pt-BR": { "catalog": {"Show volume": "Mostrar volume", "Volume row sets the playing app's own volume": "A linha de volume ajusta o volume do app que está tocando"} },
+  "ro": { "catalog": {"Show volume": "Afișează volumul", "Volume row sets the playing app's own volume": "Rândul de volum reglează volumul aplicației care redă"} },
+  "nl": { "catalog": {"Show volume": "Volume tonen", "Volume row sets the playing app's own volume": "Volumebalk regelt het volume van de spelende app"} },
+  "pl": { "catalog": {"Show volume": "Pokaż głośność", "Volume row sets the playing app's own volume": "Pasek głośności ustawia głośność odtwarzającej aplikacji"} },
+  "ru": { "catalog": {"Show volume": "Показывать громкость", "Volume row sets the playing app's own volume": "Ползунок громкости меняет громкость играющего приложения"} },
+  "el": { "catalog": {"Show volume": "Εμφάνιση έντασης", "Volume row sets the playing app's own volume": "Η γραμμή έντασης ρυθμίζει την ένταση της εφαρμογής που παίζει"} },
+  "vi": { "catalog": {"Show volume": "Hiện âm lượng", "Volume row sets the playing app's own volume": "Thanh âm lượng chỉnh âm lượng của ứng dụng đang phát"} },
+  "zh": { "catalog": {"Show volume": "显示音量", "Volume row sets the playing app's own volume": "音量条调节正在播放的应用自身的音量"} },
+  "ja": { "catalog": {"Show volume": "音量を表示", "Volume row sets the playing app's own volume": "音量バーで再生中のアプリ自体の音量を調整"} },
+  "ko": { "catalog": {"Show volume": "볼륨 표시", "Volume row sets the playing app's own volume": "볼륨 막대로 재생 중인 앱의 볼륨을 조절"} },
+  "id": { "catalog": {"Show volume": "Tampilkan volume", "Volume row sets the playing app's own volume": "Baris volume mengatur volume aplikasi yang sedang diputar"} },
+  "th": { "catalog": {"Show volume": "แสดงระดับเสียง", "Volume row sets the playing app's own volume": "แถบระดับเสียงปรับเสียงของแอปที่กำลังเล่น"} },
+  "uk": { "catalog": {"Show volume": "Показувати гучність", "Volume row sets the playing app's own volume": "Повзунок гучності змінює гучність програми, що грає"} },
+  "hi": { "catalog": {"Show volume": "वॉल्यूम दिखाएँ", "Volume row sets the playing app's own volume": "वॉल्यूम पंक्ति चल रहे ऐप का अपना वॉल्यूम बदलती है"} },
+  "cs": { "catalog": {"Show volume": "Zobrazit hlasitost", "Volume row sets the playing app's own volume": "Řádek hlasitosti nastavuje hlasitost přehrávající aplikace"} },
+  "ar": { "catalog": {"Show volume": "إظهار مستوى الصوت", "Volume row sets the playing app's own volume": "يضبط شريط الصوت مستوى صوت التطبيق الذي يعمل"} },
+  "zh-Hant": { "catalog": {"Show volume": "顯示音量", "Volume row sets the playing app's own volume": "音量列調整正在播放的應用程式本身的音量"} },
+  "fa": { "catalog": {"Show volume": "نمایش صدا", "Volume row sets the playing app's own volume": "نوار صدا، صدای برنامه در حال پخش را تنظیم می‌کند"} }
+}));

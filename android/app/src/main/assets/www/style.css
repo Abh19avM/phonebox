@@ -574,6 +574,8 @@ body.night #navCard, body.night #navChip { display: none; }
 .w-media.media-centered :is(.m-top, .m-controls) { justify-content: center; }
 .w-media.media-centered .m-progress { align-self: center; width: 70%; min-width: min(100%, 240px); }
 .w-media.media-centered .vol { flex: 0 1 40%; }
+.w-media.media-no-volume .vol { display: none; }
+.w-media.media-no-volume .m-controls { justify-content: center; } /* the buttons alone sit in the middle, not at one end */
 .vol-val { font-size: 11px; color: var(--muted); width: 22px; text-align: right; }
 /* the slider is reached through a cover that waits for a held press (#881), so a swipe across it turns the page */
 .vol-slide { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
