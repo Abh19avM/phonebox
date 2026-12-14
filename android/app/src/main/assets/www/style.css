@@ -2099,6 +2099,10 @@ button.tb-row { cursor: pointer; }
 .ml-err > .ml-count { color: var(--err); font-size: 11px; font-weight: 600; }
 .ml-folder { padding-inline-start: 12px; font-size: 12px; }
 .w-mail.ml-has-new .w-sub { color: var(--accent); font-weight: 600; }
+body[data-theme="white"] :is(.ml-new > .ml-count, .w-mail.ml-has-new .w-sub) { color: #0f766e; }
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  body[data-theme="white"] :is(.ml-new > .ml-count, .w-mail.ml-has-new .w-sub) { color: color-mix(in srgb, var(--accent) 55%, #000); }
+}
 @container (max-height: 90px) { .w-mail .ml-folder { display: none; } .w-mail .ml-list { gap: 2px; } }
 /* Website status: one row per site, a coloured dot, the name and the code or the response time */
 .w-websites { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
