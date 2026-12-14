@@ -189,7 +189,8 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
                 log.LogInformation("discord: {Msg}", ex.Message);
                 continue;
             }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
+            catch (Exception) when (ct.IsCancellationRequested) { return; } // stopping: whatever a closing connection throws is not a failure of the agent
+            catch (Exception ex)
             {
                 var msg = ex is IOException or TimeoutException or SocketException ? "Discord is not running" : ex.Message;
                 _snap = Empty(msg);
@@ -745,7 +746,12 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
         // The deadline covers waiting for the send lock, the write and the answer, so a stalled pipe cannot block forever.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(wait ?? TimeSpan.FromSeconds(5));
-        await using var registration = timeout.Token.Register(() => { if (_pending.TryRemove(id, out var t)) t.TrySetException(new TimeoutException("Discord did not answer")); });
+        // A stop (the caller's own token) is a cancellation, not a silent Discord: a TimeoutException there made a shutdown look like a failure.
+        await using var registration = timeout.Token.Register(() =>
+        {
+            if (!_pending.TryRemove(id, out var t)) return;
+            if (ct.IsCancellationRequested) t.TrySetCanceled(ct); else t.TrySetException(new TimeoutException("Discord did not answer"));
+        });
         try
         {
             await _send.WaitAsync(timeout.Token);

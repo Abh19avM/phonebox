@@ -247,6 +247,22 @@ public sealed class DiscordChatTests : IDisposable
         return Json(await chat);
     }
 
+    // #1719: stopping the agent while Discord is silent threw "Discord did not answer" out of the monitor, which the host reported
+    // as a crashed background service. A stop is a cancellation; only Discord's own silence is a timeout.
+    [Fact]
+    public Task Stopping_while_Discord_is_silent_is_a_cancellation_not_a_timeout()
+    {
+        var monitor = Monitor(chat: false);
+        return WithDiscord(monitor, async discord =>
+        {
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(discord.Ct);
+            var login = monitor.Authenticate(new ConfigStore(ConfigPath).Get().Discord, stop.Token);
+            await discord.Request("AUTHORIZE"); // the approval prompt: read, and never answered
+            stop.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => login);
+        });
+    }
+
     [Theory]
     [InlineData(Base)]
     [InlineData(null)] // saved by a version that didn't keep the scopes
