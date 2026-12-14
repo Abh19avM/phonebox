@@ -578,7 +578,12 @@ section.
 
 - **Pages**: add pages from templates, reorder, show/hide, export and import them as files, choose how long each page
   may stay before the panel goes home; arrange widgets on a phone-sized canvas (drag to move, drag
-  the corner to resize) and set their options. The widget palette is grouped by category and searchable.
+  the corner to resize) and set their options. The widget list is grouped by category and searched by words in any
+  order ("weather forecast"; every word must match the name, description, type or category, in the panel language or in
+  English, accents ignored), with category chips and the widgets the page already has under **On this page**; the ones
+  you added last come first under **Recently used** (kept in this browser). Click a widget to add it in the first free
+  spot, or drag it onto the canvas to place it on the cell you drop it on (it moves in at an edge, shrinks toward its
+  minimum size when it has to, and is refused on a taken cell). `/` jumps to the search; the arrow keys move over the list.
   Drop a widget onto another of the same size to swap their positions.
   **Landscape** and **Upright** switch the canvas between the two ways the phone can be held. Upright, a page is
   packed automatically from its landscape layout, as the panel does it; move or resize a widget there and the page

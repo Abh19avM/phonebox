@@ -162,6 +162,17 @@ input[type=search] { background: var(--panel-2); border: 1px solid var(--line); 
 [dir="rtl"] .pal-cat { margin-inline: 8px 0; }
 [dir="rtl"] .pal-ico { flex: 0 0 28px; }
 [dir="rtl"] .pal > span:last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pal-hint { margin: 0 0 8px; }
+.pal-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.pal-chip { display: inline-flex; gap: 6px; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; touch-action: manipulation; }
+.pal-chip:hover:not(:disabled) { background: var(--panel-2); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.pal-chip:disabled { opacity: .45; cursor: default; }
+.pal-chip[aria-pressed="true"] { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 600; }
+.pal-chip-n { font-variant-numeric: tabular-nums; opacity: .75; }
+.pal-count { min-height: 16px; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.pal-meta { display: block; margin-top: 1px; font-size: 11px; font-style: normal; color: var(--muted); }
+.canvas .cell.drop-ok { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+.canvas .cell.drop-no { background: color-mix(in srgb, var(--danger) 30%, transparent); }
 .opts { display: flex; flex-wrap: wrap; gap: 6px 4px; align-items: center; }
 textarea { width: 100%; resize: vertical; }
 [hidden] { display: none !important; }
@@ -1703,6 +1714,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-browser-panel.js"></script>
 <script src="../panel/locale-zz-plugins.js"></script>
 <script src="../panel/locale-zz-safe-graphics.js"></script>
+<script src="../panel/locale-zz-widget-list.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -2464,8 +2476,14 @@ function renderPageEditor() {
     h('div', { class: 'ed-cols' },
       h('div', { class: 'card', id: 'inspector' }),
       h('div', { class: 'card' }, h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } }, h('h3', { style: { margin: 0 } }, t('s.js.addWidget')),
-        h('input', { type: 'search', id: 'palSearch', placeholder: t('s.js.searchWidgets', { n: catalog.widgets.length }), value: palQuery, style: { width: '210px' },
-          oninput: (e) => { palQuery = e.target.value; renderPalette(); } })), h('div', { class: 'palette', id: 'palette' }))))
+        h('input', { type: 'search', id: 'palSearch', placeholder: t('s.js.searchWidgets', { n: catalog.widgets.length }), 'aria-label': t('s.js.searchWidgets', { n: catalog.widgets.length }),
+          value: palQuery, style: { width: '210px' },
+          oninput: (e) => { palQuery = e.target.value; renderPalette(); },
+          onkeydown: (e) => { if (e.key === 'ArrowDown') { const first = $('palette').querySelector('.pal'); if (first) { e.preventDefault(); first.focus(); } } } })),
+      h('p', { class: 'hint pal-hint' }, t('s.js.palDropHint')),
+      h('div', { class: 'pal-chips', id: 'palChips', role: 'group', 'aria-label': t('s.js.palChips') }),
+      h('div', { class: 'pal-count', id: 'palCount', role: 'status' }),
+      h('div', { class: 'palette', id: 'palette' }))))
   renderCanvas();
   renderPalette();
   renderInspector();
@@ -2617,6 +2635,7 @@ function fitPreview() {
 function renderCanvas(plan = null) {
   const canvas = $('canvas'), p = curPage();
   if (!canvas || !p) return;
+  wireCanvasDrop(canvas);
   applyEditorScreen();
   const upright = uprightOn(), own = upright && ownUpright(p);
   const auto = upright && !own && !plan ? autoUpright(p) : null;
@@ -2803,35 +2822,242 @@ function startDrag(e, w, i, mode) {
   canvas.addEventListener('lostpointercapture', finish);
 }
 
+// ---------------------------------------------------------------- the widget list
 let palQuery = '';
+// The category chip that is on: '' is every widget, PAL_HERE the widgets this page already has, anything else a category name.
+const PAL_HERE = '\u0000here';
+let palCat = '';
+// A widget being dragged out of the list (a drag hides its payload from dragover handlers, so the canvas keeps its own copy).
+let palDrag = null;
+const RECENT_WIDGETS_KEY = 'pb-recent-widgets', RECENT_WIDGETS_MAX = 8;
+/** The types added most recently, newest first. Kept in this browser only, like the other layout preferences. */
+function recentWidgetTypes() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(RECENT_WIDGETS_KEY) || '[]');
+    return Array.isArray(stored) ? stored.filter((x) => typeof x === 'string').slice(0, RECENT_WIDGETS_MAX) : [];
+  } catch (_) { return []; }
+}
+function rememberWidget(type) {
+  const list = [type, ...recentWidgetTypes().filter((x) => x !== type)].slice(0, RECENT_WIDGETS_MAX);
+  try { localStorage.setItem(RECENT_WIDGETS_KEY, JSON.stringify(list)); } catch (_) {}
+}
+/** Lower case without accents, so "ay" finds "Ay" and "yuzde" finds "Yüzde"; the Turkish dotless i counts as i. */
+const foldText = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+/**
+ * Word search: every word typed has to match somewhere, in any order. A word counts most in the start of a name (the
+ * panel language's or the English one), then inside a name, then the category, the type id, and last the description
+ * and the plugin's name. Returns the matches best first; the catalog's order breaks ties. When no widget has all the words,
+ * the ones that have some of them come instead (partial), the more words the better.
+ */
+function searchWidgets(list, query) {
+  const words = foldText(query).split(/\s+/).filter(Boolean);
+  const english = new Map((catalogRaw?.widgets || []).map((w) => [w.type, w]));
+  const whole = words.join(' ');
+  const scored = [];
+  list.forEach((d, order) => {
+    if (!words.length) { scored.push({ d, score: 0, order, hits: 0 }); return; }
+    const en = english.get(d.type);
+    const names = [d.name, en?.name].filter(Boolean).map(foldText);
+    const cats = [d.category, en?.category].filter(Boolean).map(foldText);
+    const type = foldText(d.type), rest = foldText(`${d.desc} ${d.plugin?.name || ''}`);
+    let score = names.includes(whole) ? -10 : 0, hits = 0;
+    for (const w of words) {
+      const at = names.some((n) => n.startsWith(w)) ? 0
+        : names.some((n) => n.split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w))) ? 1
+        : names.some((n) => n.includes(w)) ? 2
+        : cats.some((c) => c.includes(w)) ? 4
+        : type.includes(w) ? 5
+        : rest.includes(w) ? 6 : -1;
+      if (at < 0) continue;
+      score += at; hits++;
+    }
+    if (hits) scored.push({ d, score, order, hits });
+  });
+  const all = scored.filter((m) => m.hits === words.length || !words.length);
+  const partial = !all.length && scored.length > 0;
+  return { partial, list: (partial ? scored : all).sort((a, b) => b.hits - a.hits || a.score - b.score || a.order - b.order) };
+}
+
 function renderPalette() {
-  const q = palQuery.trim().toLowerCase();
-  const list = catalog.widgets.filter((d) => !q || `${d.name} ${d.desc} ${d.type} ${d.category} ${d.plugin?.name || ''}`.toLowerCase().includes(q));
-  const groups = [...new Set(list.map((d) => d.category || 'Other'))];
-  $('palette').replaceChildren(...(list.length ? groups.flatMap((g) => [h('div', { class: 'pal-cat' }, g),
-    ...list.filter((d) => (d.category || 'Other') === g).map((d) => h('button', {
+  const box = $('palette');
+  if (!box) return;
+  const p = curPage();
+  const here = new Set((p?.widgets || []).map((w) => w.type));
+  const pagesWith = new Map();
+  for (const pg of cfg?.pages || []) for (const type of new Set((pg.widgets || []).map((w) => w.type))) pagesWith.set(type, (pagesWith.get(type) || 0) + 1);
+  const categoryOf = (d) => d.category || 'Other';
+  const categories = [...new Set(catalog.widgets.map(categoryOf))];
+  if (palCat && palCat !== PAL_HERE && !categories.includes(palCat)) palCat = ''; // a plugin that was switched off took its category along
+  const { list: found, partial } = searchWidgets(catalog.widgets, palQuery);
+  const shown = found.filter(({ d }) => palCat === PAL_HERE ? here.has(d.type) : !palCat || categoryOf(d) === palCat);
+  const filtered = !!(palQuery.trim() || palCat);
+
+  // what had the focus, to give it back to the same entry after the list is drawn again
+  const active = document.activeElement;
+  const kept = active && (box.contains(active) || $('palChips')?.contains(active)) ? {
+    chip: active.classList.contains('pal-chip') ? active.dataset.cat : null,
+    type: active.dataset.type, recent: active.dataset.sect === 'recent', top: active.getBoundingClientRect().top,
+  } : null;
+
+  const row = (d, sect) => {
+    const size = d.minW === d.w && d.minH === d.h ? `${d.w} × ${d.h}` : t('s.js.palSize', { w: d.w, h: d.h, minW: d.minW, minH: d.minH });
+    const onPages = pagesWith.get(d.type) || 0;
+    return h('button', {
       class: 'pal',
+      type: 'button',
       title: d.desc,
       draggable: 'true',
+      'data-type': d.type,
+      ...(sect ? { 'data-sect': sect } : {}),
       ondragstart: (e) => {
+        palDrag = d;
         e.dataTransfer.setData('application/phonebox-widget-type', d.type);
         e.dataTransfer.setData('text/plain', d.type);
         e.dataTransfer.effectAllowed = 'copy';
       },
+      ondragend: () => { palDrag = null; $('canvas')?.querySelectorAll('.cell.drop-ok, .cell.drop-no').forEach((c) => c.classList.remove('drop-ok', 'drop-no')); },
       onclick: () => addWidget(d)
     },
       h('span', { class: 'pal-ico' }, rich(d.icon)), h('span', {}, h('b', {}, d.name), h('small', {}, d.desc),
-        d.plugin ? h('small', { class: 'pal-plugin' }, t('s.plugins.mark', { name: d.plugin.name })) : null)))]) : [h('p', { class: 'hint' }, t('s.js.noWidgetMatch'))]));
+        d.plugin ? h('small', { class: 'pal-plugin' }, t('s.plugins.mark', { name: d.plugin.name })) : null,
+        h('em', { class: 'pal-meta' }, size + (onPages ? ' · ' + t('s.js.palOnPages', { n: onPages }) : ''))));
+  };
+
+  const recent = filtered ? [] : recentWidgetTypes().map((type) => catalog.widgets.find((d) => d.type === type)).filter(Boolean);
+  const groups = [];
+  for (const { d } of shown) {
+    const name = categoryOf(d);
+    (groups.find((g) => g.name === name) || (groups[groups.length] = { name, list: [] })).list.push(d);
+  }
+  box.replaceChildren(...(shown.length ? [
+    ...(recent.length ? [h('div', { class: 'pal-cat' }, t('s.js.palRecent')), ...recent.map((d) => row(d, 'recent'))] : []),
+    ...groups.flatMap((g) => [h('div', { class: 'pal-cat' }, g.name), ...g.list.map((d) => row(d))]),
+  ] : [h('p', { class: 'hint' }, t('s.js.noWidgetMatch'))]));
+  box.onkeydown = (e) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const rows = [...box.querySelectorAll('.pal')], at = rows.indexOf(document.activeElement);
+    if (at < 0) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && at === 0) { $('palSearch')?.focus(); return; }
+    rows[e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
+  };
+
+  // The chips count what the words typed found, so the numbers add up whichever chip is on.
+  const chip = (key, label, n) => h('button', {
+    type: 'button', class: 'pal-chip', 'aria-pressed': String(palCat === key), 'data-cat': key, disabled: n === 0 && palCat !== key,
+    onclick: () => { palCat = palCat === key ? '' : key; renderPalette(); },
+  }, label, h('span', { class: 'pal-chip-n' }, String(n)));
+  const chips = $('palChips');
+  if (chips) chips.replaceChildren(
+    chip('', t('s.js.palChipAll'), found.length),
+    chip(PAL_HERE, t('s.js.palChipHere'), found.filter(({ d }) => here.has(d.type)).length),
+    ...categories.map((c) => chip(c, c, found.filter(({ d }) => categoryOf(d) === c).length)));
+  const count = $('palCount');
+  if (count) count.textContent = !filtered ? '' : partial ? t('s.js.palPartial', { shown: shown.length }) : t('s.js.palCount', { shown: shown.length, total: catalog.widgets.length });
+
+  if (kept) {
+    const next = kept.chip !== null ? [...(chips?.children || [])].find((c) => c.dataset.cat === kept.chip)
+      : [...box.querySelectorAll('.pal')].find((r) => r.dataset.type === kept.type && (r.dataset.sect === 'recent') === kept.recent);
+    if (next) {
+      next.focus({ preventScroll: true });
+      if (kept.chip === null) box.scrollTop += next.getBoundingClientRect().top - kept.top; // the entry stays where it was under the pointer
+    }
+  }
 }
 
-function addWidget(d) {
+/** The cell of the canvas under the pointer, or null off the grid. The cells are laid out with a gap, so go by the first one. */
+function canvasCellAt(canvas, ev) {
+  const cols = +canvas.dataset.cols, rows = +canvas.dataset.rows, first = canvas.firstElementChild;
+  if (!cols || !rows || !first) return null;
+  const r = canvas.getBoundingClientRect(), f = first.getBoundingClientRect();
+  if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return null;
+  const gapX = cols > 1 ? (r.width - f.width * cols) / (cols - 1) : 0, gapY = rows > 1 ? (r.height - f.height * rows) / (rows - 1) : 0;
+  return {
+    x: Math.max(0, Math.min(cols - 1, Math.floor((ev.clientX - f.left) / (f.width + gapX)))),
+    y: Math.max(0, Math.min(rows - 1, Math.floor((ev.clientY - f.top) / (f.height + gapY)))),
+  };
+}
+/** A ww × hh widget (smaller, down to its minimum, when it has to be) that covers cell (cx, cy) and overlaps nothing; null if none does. */
+function spotAt(page, cx, cy, ww, hh, minW, minH, cols, rows, at) {
+  ww = Math.min(ww, cols); hh = Math.min(hh, rows);
+  for (let h2 = hh; h2 >= Math.min(minH, hh); h2--)
+    for (let w2 = ww; w2 >= Math.min(minW, ww); w2--) {
+      const x = Math.min(cx, cols - w2), y = Math.min(cy, rows - h2); // near an edge it moves in, still covering the cell
+      if (!overlaps(page, null, x, y, w2, h2, at)) return { x, y, w: w2, h: h2 };
+    }
+  return null;
+}
+/**
+ * Where a widget dropped on a cell goes, by the rules of adding one: view is the rectangle on the screen being edited
+ * (null when it does not fit there), spot what is saved with the widget. The automatic upright layout has no cells of
+ * its own to drop on, so there the widget goes where a click would put it.
+ */
+function dropPlan(p, d, cx, cy) {
+  if (uprightOn() && !ownUpright(p)) return { auto: true, view: null, spot: newWidgetSpot(p, d.w, d.h, d.minW, d.minH) };
+  let view, spot;
+  if (!uprightOn()) {
+    view = spotAt(p, cx, cy, d.w, d.h, d.minW, d.minH, gridCols(), gridRows(), place);
+    spot = view && { ...view };
+    if (spot && ownUpright(p)) {
+      const upright = uprightSpot(p, d.w, d.h, d.minW, d.minH);
+      if (upright) spot.upright = upright;
+    }
+  } else {
+    const { cols, rows } = EDITOR_SCREENS.upright, size = gridLib.portraitSize({ w: d.w, h: d.h }, cols);
+    view = spotAt(p, cx, cy, size.w, size.h, d.minW, d.minH, cols, rows, place);
+    spot = view && newWidgetSpot(p, d.w, d.h, d.minW, d.minH); // the landscape place comes from the usual rules
+    if (spot) spot.upright = view;
+    else if (view) return { view, spot: null, noRoom: true };
+  }
+  return { view, spot };
+}
+/** Dragging a list entry over the canvas shows where it would land, and dropping adds it there. Set again with each drawing of the canvas. */
+function wireCanvasDrop(canvas) {
+  const accepts = (e) => !e.defaultPrevented && e.dataTransfer?.types.includes('application/phonebox-widget-type');
+  const clear = () => { canvas.querySelectorAll('.cell.drop-ok, .cell.drop-no').forEach((c) => c.classList.remove('drop-ok', 'drop-no')); delete canvas.dataset.dropAt; };
+  canvas.ondragover = (e) => {
+    if (!accepts(e)) return;
+    e.preventDefault(); // a stack tile's own handler has already claimed a drop on it
+    e.dataTransfer.dropEffect = 'copy';
+    const cell = canvasCellAt(canvas, e), key = cell ? `${cell.x},${cell.y}` : '';
+    if (canvas.dataset.dropAt === key) return;
+    clear();
+    if (!cell || !palDrag || !curPage()) return;
+    canvas.dataset.dropAt = key;
+    const plan = dropPlan(curPage(), palDrag, cell.x, cell.y);
+    if (plan.auto) return;
+    const cols = +canvas.dataset.cols, rect = plan.view || { x: cell.x, y: cell.y, w: 1, h: 1 };
+    for (let y = rect.y; y < rect.y + rect.h; y++)
+      for (let x = rect.x; x < rect.x + rect.w; x++) canvas.children[y * cols + x]?.classList.add(plan.view ? 'drop-ok' : 'drop-no');
+  };
+  canvas.ondragleave = (e) => { if (!canvas.contains(e.relatedTarget)) clear(); };
+  canvas.ondrop = (e) => {
+    if (!accepts(e)) return;
+    e.preventDefault();
+    clear();
+    const type = e.dataTransfer.getData('application/phonebox-widget-type'), cell = canvasCellAt(canvas, e);
+    palDrag = null;
+    const d = catalog.widgets.find((cw) => cw.type === type);
+    if (d && cell) addWidget(d, cell);
+  };
+}
+
+/** Adds a widget to the page: in the first free spot, or, with a cell (a drop on the canvas), where it covers that cell. */
+function addWidget(d, cell = null) {
   const p = curPage();
-  const spot = newWidgetSpot(p, d.w, d.h, d.minW, d.minH);
+  if (!p) return;
+  let spot;
+  if (cell) {
+    const plan = dropPlan(p, d, cell.x, cell.y);
+    if (!plan.spot) { toast(t(plan.view || plan.auto ? 's.js.noFreeSpace' : 's.js.doesNotFit'), true); return; }
+    spot = plan.spot;
+  } else spot = newWidgetSpot(p, d.w, d.h, d.minW, d.minH);
   if (!spot) { toast(t('s.js.noFreeSpace'), true); return; }
   p.widgets.push({ id: '', type: d.type, ...spot, options: defaultOptions(d.type) });
   tidyUpright(p);
   selWidget = p.widgets.length - 1;
-  changed(); renderCanvas(); renderInspector(); renderTabsOnly();
+  rememberWidget(d.type);
+  changed(); renderCanvas(); renderInspector(); renderTabsOnly(); renderPalette();
   $('pageTabs').querySelectorAll('.pt-n')[selPage].textContent = p.widgets.length;
 }
 
@@ -2879,10 +3105,10 @@ function renderInspector() {
           const copy = { ...JSON.parse(JSON.stringify(w)), id: '', ...spot };
           if (!spot.upright) delete copy.upright;
           delete copy.landscapeHidden;
-          p.widgets.push(copy); tidyUpright(p); selWidget = p.widgets.length - 1; changed(); renderCanvas(); renderInspector();
+          p.widgets.push(copy); tidyUpright(p); selWidget = p.widgets.length - 1; changed(); renderCanvas(); renderInspector(); renderPalette();
         } }, t('s.js.dup')),
         h('button', { class: 'btn sm danger', onclick: () => {
-          p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; changed(); renderCanvas(); renderInspector();
+          p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; changed(); renderCanvas(); renderInspector(); renderPalette();
         } }, t('s.js.remove')))),
     h('p', { class: 'hint', style: { margin: '0 0 12px' } }, d.desc),
     h('div', { class: 'row', role: 'tablist', 'aria-label': t('s.js.widget'), style: { gap: '6px', marginBottom: '12px' } },
@@ -8309,6 +8535,12 @@ $('applyJson').onclick = () => {
 };
 $('save').title = (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+') + 'S';
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
+// / jumps to the widget search of the layout editor, as in many lists, unless a field already has the keys
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || !$('modal').hidden || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  const search = $('palSearch');
+  if (search?.offsetParent) { e.preventDefault(); search.focus(); search.select(); }
+});
 document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (!$('save').disabled) save(); } });
 window.addEventListener('beforeunload', (e) => { if (!$('save').disabled) { e.preventDefault(); e.returnValue = ''; } });
 
