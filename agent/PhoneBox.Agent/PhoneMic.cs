@@ -375,6 +375,7 @@ public sealed class PhoneMic : BackgroundService
 
     private Process StartServer(string adb, string serial, int scid, string source)
     {
+        ToolProcess.RefuseAdbWhileSessionEnds(adb); // started here without ToolProcess, which would have checked
         var psi = new ProcessStartInfo(adb)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,

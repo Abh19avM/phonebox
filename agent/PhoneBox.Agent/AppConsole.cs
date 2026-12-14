@@ -6,6 +6,11 @@ namespace PhoneBox.Agent;
 public sealed class ConsoleConfig
 {
     public List<ConsoleProfile> Profiles { get; set; } = [];
+    /// <summary>
+    /// Game mode (off by default): keys go out as hardware scan codes instead of virtual keys, for games that read raw
+    /// scan codes and ignore the other kind (#1647). Apps that read ordinary key events want the default.
+    /// </summary>
+    public bool GameMode { get; set; }
 }
 
 public sealed class ConsoleProfile
@@ -62,6 +67,13 @@ public sealed class AppConsole(ConfigStore config, ILogger<AppConsole> log)
     internal Func<FocusedApp?> Focused { get; set; } = FocusedNow;
     internal Func<nint> ForegroundWindow { get; set; } = ForegroundNow;
     internal Func<List<string>, bool> SendCombo { get; set; } = KeySender.SendCombo;
+    /// <summary>What sends a combo while game mode is on: scan codes on Windows (the only place the console runs).</summary>
+    internal Func<List<string>, bool> SendScanCombo { get; set; } =
+#if WINDOWS
+        combo => KeySender.SendCombo(combo, scanCodes: true);
+#else
+        KeySender.SendCombo;
+#endif
     internal bool AgentElevated { get; set; } = Environment.IsPrivilegedProcess;
 
     private readonly SemaphoreSlim _sending = new(1, 1);
@@ -134,7 +146,7 @@ public sealed class AppConsole(ConfigStore config, ILogger<AppConsole> log)
                     // the checks above take a moment: the same window must still be in front as the keys go out
                     if (app.Window != 0 && ForegroundWindow() != app.Window) return (409, "the focused app changed");
                     ct.ThrowIfCancellationRequested();
-                    if (!SendCombo(combo)) return (500, "Windows refused the key press");
+                    if (!(current.Console.GameMode ? SendScanCombo : SendCombo)(combo)) return (500, "Windows refused the key press");
                     if (combos.Count > 1 || times > 1) await Task.Delay(40, ct);
                 }
             return (200, null);
@@ -147,7 +159,7 @@ public sealed class AppConsole(ConfigStore config, ILogger<AppConsole> log)
         finally { _sending.Release(); }
     }
 
-    // MaxCombos: 20 presses x 5 dial clicks x 40 ms plus the 2 s queue wait stay well inside the phone's 20 s deadline
+    // MaxCombos: 20 presses x 5 dial clicks x 80 ms (a 40 ms hold, a 40 ms gap) plus the 2 s queue wait stay well inside the phone's 20 s deadline
     internal const int MaxApps = 300, MaxSpec = 200, MaxProfiles = 30, MaxCombos = 20;
 
     /// <summary>Checks a profile's key specs; null when they are all valid.</summary>

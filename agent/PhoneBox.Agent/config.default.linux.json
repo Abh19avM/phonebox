@@ -87,8 +87,9 @@
   // the busiest models, read from the usage transcripts (aggregates only). Off by default: spending is yours
   // alone, and while it (or "sessions") is off that file is not read at all
   "workBuddy": { "sessions": false, "showProgress": false, "shareSessionTitles": false, "showUsage": false, "phoneApprovals": false, "answerElicitations": false, "onlyWhenAway": false, "timeoutSec": 90, "alwaysAllow": false, "alwaysCountdownSec": 10, "progressDetail": "off" },
-  // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name
-  "console": { "profiles": [] },
+  // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name.
+  // "gameMode" (off) sends the keys as hardware scan codes, for games that ignore ordinary key events (#1647)
+  "console": { "profiles": [], "gameMode": false },
   // Phone mic (Windows, off by default): the phone's microphone played into a virtual cable ("endpoint", e.g. VB-CABLE's CABLE Input),
   // so apps pick the cable's other end as their microphone. Settings › General › Phone mic › Set up turns it on and fetches
   // scrcpy-server 5.0.1 from GitHub if it is missing ("serverPath": null = the copy next to this file)

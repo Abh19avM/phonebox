@@ -175,12 +175,25 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     /// True for a minute after Windows starts ending the session (shutdown, restart, sign-out). A process started then
     /// can't initialize, and Windows shows "adb.exe - Application Error (0xc0000142)" for it (#179), so no adb is
     /// started. Windows sends no event when a shutdown is cancelled (an app refused to close); if the agent is still
-    /// running after the minute, the session went on, and adb runs again.
+    /// running after the minute, the session went on, and adb runs again. Also true for as long as Windows itself says
+    /// the session is shutting down (SM_SHUTTINGDOWN, <see cref="ShuttingDown"/>): the SessionEnding event can reach this
+    /// process after the first adb has already been started or has lost its server (#1658).
     /// </summary>
     internal static bool SessionEnding
     {
-        get { var since = Interlocked.Read(ref _endingSince); return since != 0 && Clock() - since < EndingWindowMs; }
+        get
+        {
+            var since = Interlocked.Read(ref _endingSince);
+            return (since != 0 && Clock() - since < EndingWindowMs) || ShuttingDown();
+        }
     }
+
+    /// <summary>Whether Windows reports the session as shutting down; a seam for the tests. Always false elsewhere.</summary>
+    internal static Func<bool> ShuttingDown { get; set; } = SystemShuttingDown;
+
+    private static bool SystemShuttingDown() => OperatingSystem.IsWindows() && GetSystemMetrics(0x2000 /* SM_SHUTTINGDOWN */) != 0;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
 
     internal static void MarkSessionEnding() => Interlocked.Exchange(ref _endingSince, Math.Max(1, Clock()));
     internal static Func<long> Clock { get; set; } = () => Environment.TickCount64;
@@ -197,6 +210,12 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
     /// </summary>
     internal TimeSpan RuleCheckInterval { get; init; } = TimeSpan.FromSeconds(60);
     internal TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(4);
+    /// <summary>
+    /// How long to wait after the adb server's tracker connection is lost before asking adb anything: when the loss is
+    /// Windows ending the session (it kills the adb server first), the SessionEnding event or SM_SHUTTINGDOWN may not be
+    /// set yet, and "adb devices" would start a new server that cannot initialize (#1658). Only after a lost tracker.
+    /// </summary>
+    internal TimeSpan TrackerLossGrace { get; init; } = TimeSpan.FromSeconds(1);
     internal TimeSpan TrackHandshakeTimeout { get; init; } = TimeSpan.FromSeconds(8);
     internal TimeSpan TrackHealthInterval { get; init; } = TimeSpan.FromMinutes(1);
     internal Func<IPEndPoint?> ResolveTrackEndpoint { get; init; } = AdbServerEndpoint;
@@ -224,9 +243,11 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
         Task<(string Serial, string State)[]?>? pendingTrackRead = null;
         (string Serial, string State)[]? trackedDevices = null;
         long validateTrackerAt = 0;
+        var trackerLost = false; // a tracker was open and has been closed since: the next fallback round waits a moment first
 
         async Task CloseTrackerAsync()
         {
+            if (trackStream is not null) trackerLost = true;
             try { trackCts?.Cancel(); }
             catch (ObjectDisposedException) { }
             trackStream?.Dispose();
@@ -271,6 +292,19 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
 
         async Task DelayNextRoundAsync() => await Task.Delay(PollInterval, rounds.Token);
 
+        // The round without a tracker ("adb devices" starts a server when none runs). Right after a tracker was lost it waits
+        // a moment and looks at the session again, because the loss may be Windows ending the session (#1658).
+        async Task<bool> FallbackRoundAsync()
+        {
+            if (trackerLost)
+            {
+                trackerLost = false;
+                await Task.Delay(TrackerLossGrace, rounds.Token);
+            }
+            if (SessionEnding) return false;
+            return await RunRoundAsync(prelisted: null);
+        }
+
         bool TryFindAdb(out string? adbExe)
         {
             try
@@ -302,7 +336,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
                 if (endpoint is null)
                 {
                     await CloseTrackerAsync();
-                    await RunRoundAsync(prelisted: null);
+                    await FallbackRoundAsync();
                     await DelayNextRoundAsync();
                     continue;
                 }
@@ -317,7 +351,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
                 if (preflightAdb is null)
                 {
                     await CloseTrackerAsync();
-                    await RunRoundAsync(prelisted: null);
+                    await FallbackRoundAsync();
                     await DelayNextRoundAsync();
                     continue;
                 }
@@ -327,6 +361,7 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
                     try
                     {
                         (trackStream, trackCts, trackedDevices) = await OpenTrackerAsync(endpoint, rounds.Token);
+                        trackerLost = false;
                         Recheck();
                         Watchdog.Answered();
                         validateTrackerAt = Environment.TickCount64 + (long)TrackHealthInterval.TotalMilliseconds;
@@ -349,9 +384,11 @@ public sealed partial class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log,
                     }
                     catch (Exception ex) when (ex is IOException or SocketException)
                     {
+                        // the connect failed: the server may be gone because the session is ending, so the grace applies here too
+                        trackerLost = true;
                         await CloseTrackerAsync();
                         if (ex is SocketException && !_stopping) await StartDetachedServer(preflightAdb, rounds.Token);
-                        await RunRoundAsync(prelisted: null);
+                        await FallbackRoundAsync();
                         await DelayNextRoundAsync();
                         continue;
                     }

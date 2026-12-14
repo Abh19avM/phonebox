@@ -140,6 +140,75 @@ public static class KeySender
         _ => (byte)char.ToUpperInvariant(k[0]),
     };
 
+    // SendInput's KEYBDINPUT.dwFlags
+    internal const uint KeyEventExtended = 0x1, KeyEventUp = 0x2, KeyEventScanCode = 0x8;
+
+    /// <summary>
+    /// How long a combo's keys stay down. A game that polls the keyboard once per frame never sees a key that went down
+    /// and up in the same SendInput batch (#1647); 40 ms spans a few frames at 60 Hz and is still unnoticeable in an app.
+    /// It is per combo, not per key, so a long combo stays short.
+    /// </summary>
+    internal const int KeyHoldMs = 40;
+
+    /// <summary>One keyboard event for SendInput: virtual key (0 for a scan-code event), scan code and the flags above.</summary>
+    internal readonly record struct WinKeyEvent(ushort Vk, ushort Scan, uint Flags);
+
+    // arrows, Home/End, Insert/Delete, PageUp/PageDown and the left Windows key need the "extended" flag
+    private static bool Extended(byte vk) => vk is >= 0x21 and <= 0x2E or 0x5B;
+
+    /// <summary>
+    /// The event for one key. The scan code is always filled in: raw-input apps tell keys apart (and left from right) by
+    /// it, and 0 is no key at all. <paramref name="scanOf"/> is MapVirtualKeyW(vk, MAPVK_VK_TO_VSC_EX), which marks the
+    /// media keys and the right-hand Ctrl / Alt with E0; the arrows and the Home/End block share their codes with the
+    /// keypad, so they still come from the list above. With <paramref name="scanCodes"/> the virtual key is left out and
+    /// the event is flagged as a hardware scan code (the extended ones as the E0 prefix), which is what a game that reads
+    /// raw scan codes expects; a key with no scan code on this layout stays a virtual-key event.
+    /// </summary>
+    internal static WinKeyEvent MakeKeyEvent(byte vk, bool up, bool forceExtended, bool scanCodes, Func<byte, uint> scanOf)
+    {
+        var sc = scanOf(vk);
+        if (scanCodes && vk == 0x2C) sc = 0xE037; // Print Screen: Windows maps it to the 0x54 of Alt+PrintScreen (SysRq); the key itself is E0 37
+        // a key the keyboard layout has no physical key for maps to scan code 0, which as a scan-code event is no key at all:
+        // that one stays a virtual-key event
+        if ((sc & 0xFF) == 0) scanCodes = false;
+        var extended = forceExtended || Extended(vk) || (sc >> 8) is 0xE0 or 0xE1;
+        var flags = (up ? KeyEventUp : 0u) | (extended ? KeyEventExtended : 0u) | (scanCodes ? KeyEventScanCode : 0u);
+        return new WinKeyEvent(scanCodes ? (ushort)0 : vk, (ushort)(sc & 0xFF), flags);
+    }
+
+    /// <summary>The events that press a combo (keys in the order given) or release it (in reverse, as a hand would).</summary>
+    internal static List<WinKeyEvent> WinKeyEvents(List<string> combo, bool up, bool scanCodes, Func<byte, uint> scanOf)
+    {
+        var events = combo.Select(k => MakeKeyEvent(WinVk(k), up, WinExtended(k), scanCodes, scanOf)).ToList();
+        if (up) events.Reverse();
+        return events;
+    }
+
+    /// <summary>
+    /// Presses a combo: all the downs in one batch, a pause, all the ups. The ups are sent however the downs went (an
+    /// exception included), so a key never stays down. True when Windows took every event.
+    /// </summary>
+    internal static bool PressCombo(IReadOnlyList<WinKeyEvent> downs, IReadOnlyList<WinKeyEvent> ups, Func<IReadOnlyList<WinKeyEvent>, int> send, Action<int> sleep)
+    {
+        var sentDown = 0;
+        var released = false;
+        var unknown = true; // true while the downs may have gone out without us knowing (the send threw)
+        try
+        {
+            sentDown = send(downs);
+            unknown = false;
+            if (sentDown <= 0) return false; // refused outright (a window of a higher integrity level, say): nothing is down
+            sleep(KeyHoldMs);
+        }
+        finally
+        {
+            // also after a partial batch or an exception: the keys that did go down must come up, and a key-up for one
+            // that did not is harmless
+            if (sentDown > 0 || unknown) released = send(ups) == ups.Count;
+        }
+        return sentDown == downs.Count && released;
+    }
+
 #if WINDOWS
     private static void Send(List<string> combo) => SendCombo(combo);
 
@@ -150,14 +219,26 @@ public static class KeySender
     internal static bool NudgeInput() =>
         SendInput(1, [new INPUT { type = 0 /* MOUSE */, u = new InputUnion { mi = new MOUSEINPUT { dwFlags = 1 /* MOVE, by 0 */ } } }], Marshal.SizeOf<INPUT>()) == 1;
 
-    /// <summary>Presses one parsed combo; false when Windows took none or only part of the input.</summary>
-    public static bool SendCombo(List<string> combo)
+    /// <summary>
+    /// Presses one parsed combo: every key down, held for <see cref="KeyHoldMs"/>, then every key up. False when Windows
+    /// took none or only part of the input.
+    /// </summary>
+    public static bool SendCombo(List<string> combo) => SendCombo(combo, scanCodes: false);
+
+    /// <summary>
+    /// <paramref name="scanCodes"/> sends hardware scan codes instead of virtual keys (the App console's game mode, #1647):
+    /// a game that reads the keyboard through raw scan codes ignores events that carry only a virtual key.
+    /// </summary>
+    public static bool SendCombo(List<string> combo, bool scanCodes) =>
+        PressCombo(WinKeyEvents(combo, up: false, scanCodes, ScanOf), WinKeyEvents(combo, up: true, scanCodes, ScanOf), SendEvents, Thread.Sleep);
+
+    private static uint ScanOf(byte vk) => MapVirtualKeyW(vk, 4);
+
+    /// <summary>One SendInput call; how many events Windows took.</summary>
+    private static int SendEvents(IReadOnlyList<WinKeyEvent> events)
     {
-        var keys = combo.Select(k => (Vk: WinVk(k), Extended: WinExtended(k))).ToList();
-        var inputs = new List<INPUT>();
-        foreach (var (vk, ext) in keys) inputs.Add(Key(vk, false, ext));
-        foreach (var (vk, ext) in Enumerable.Reverse(keys)) inputs.Add(Key(vk, true, ext));
-        return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>()) == inputs.Count;
+        var inputs = events.Select(e => new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wVk = e.Vk, wScan = e.Scan, dwFlags = e.Flags } } }).ToArray();
+        return (int)SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
     public static void TypeText(string text) => TryTypeText(text, CancellationToken.None);
@@ -175,21 +256,11 @@ public static class KeySender
         return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>()) == inputs.Count;
     }
 
-    // arrows, Home/End, Insert/Delete, PageUp/PageDown and the right-hand keys need the "extended" flag
-    private static bool Extended(byte vk) => vk is >= 0x21 and <= 0x2E or 0x5B;
-
-    private static INPUT Key(byte vk, bool up, bool forceExtended = false)
+    /// <summary>A virtual-key event as SendInput takes it (the Enter of typed text).</summary>
+    private static INPUT Key(byte vk, bool up)
     {
-        // the scan code too: raw-input apps tell keys apart (and left from right) by it, and 0 is no key at all.
-        // MAPVK_VK_TO_VSC_EX marks the media keys with E0; the arrows and the Home/End block share their codes with
-        // the keypad, so they still come from the list above.
-        var sc = MapVirtualKeyW(vk, 4);
-        var extended = forceExtended || Extended(vk) || (sc >> 8) is 0xE0 or 0xE1;
-        return new()
-        {
-            type = 1,
-            u = new InputUnion { ki = new KEYBDINPUT { wVk = vk, wScan = (ushort)(sc & 0xFF), dwFlags = (up ? 2u : 0u) | (extended ? 1u : 0u) } },
-        };
+        var e = MakeKeyEvent(vk, up, forceExtended: false, scanCodes: false, ScanOf);
+        return new() { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wVk = e.Vk, wScan = e.Scan, dwFlags = e.Flags } } };
     }
 
     private static INPUT Unicode(char ch, bool up) => new()

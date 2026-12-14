@@ -888,6 +888,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
       <div class="card" data-area="connections">
         <h3 data-i18n="s.console.title">App console</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.console.hint">Keys and a dial for the App console widget, per app: the widget shows the keys of the app in front on this computer and sends them only to that app. Apps are process names, as in Task Manager's Details tab (photoshop, gimp-2.10). One key per line, a label then the keys: Undo = ctrl+z. Windows only; the keys stay on this computer.</p>
+        <div class="row" style="margin:0 0 4px"><label class="switch"><input type="checkbox" data-bind="console.gameMode" aria-labelledby="consoleGameModeLabel"><span></span></label> <span id="consoleGameModeLabel" data-i18n="s.console.gameMode">Game mode: send hardware scan codes</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.console.gameModeHint">Turn this on when a game ignores the keys: some games read the keyboard by scan code and miss ordinary key events. Every key is held for a moment either way. A game running as administrator blocks input from a normal program (Windows UIPI), so PhoneBox has to run as administrator too.</p>
         <div id="consoleList"></div>
         <button class="btn sm" id="consoleAdd" data-i18n="s.console.add">＋ Add an app</button>
       </div>
@@ -1747,6 +1749,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-plugins.js"></script>
 <script src="../panel/locale-zz-safe-graphics.js"></script>
 <script src="../panel/locale-zz-widget-list.js"></script>
+<script src="../panel/locale-zz-game-keys.js"></script>
 <script src="../panel/locale-zz-setup-guide.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>

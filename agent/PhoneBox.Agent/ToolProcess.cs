@@ -15,12 +15,25 @@ internal static class ToolProcess
 
     internal sealed record Result(int ExitCode, string Output, string Error);
 
+    /// <summary>
+    /// No adb is started while Windows ends the session: a process started then cannot initialize and Windows shows
+    /// "adb.exe - Application Error (0xc0000142)" (#179, #1658). Every adb the agent starts goes through here or through
+    /// <see cref="AdbReverse.Adb(string, IEnumerable{string}, CancellationToken, bool)"/>, so one check covers them all (the
+    /// updater, Wi-Fi ADB, the phone mic's push, the server restart); callers already handle an IOException from a tool.
+    /// </summary>
+    internal static void RefuseAdbWhileSessionEnds(string? file)
+    {
+        if (file is not null && Path.GetFileNameWithoutExtension(file).Equals("adb", StringComparison.OrdinalIgnoreCase) && AdbReverse.SessionEnding)
+            throw new IOException("the session is ending: adb is not started");
+    }
+
     public static Task<Result> RunAsync(ProcessStartInfo start, TimeSpan timeout, CancellationToken ct) => RunAsync(start, timeout, ct, null);
 
     /// <param name="stdin">Text written to the program's standard input before it is closed; null leaves the input alone.</param>
     public static async Task<Result> RunAsync(ProcessStartInfo start, TimeSpan timeout, CancellationToken ct, string? stdin)
     {
         ct.ThrowIfCancellationRequested();
+        RefuseAdbWhileSessionEnds(start.FileName);
         start.UseShellExecute = false;
         start.CreateNoWindow = true;
         start.RedirectStandardOutput = start.RedirectStandardError = true;

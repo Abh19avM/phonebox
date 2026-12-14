@@ -62,4 +62,41 @@ public class SessionEndingTests
         }
         finally { AdbReverse.Clock = clock; AdbReverse.ResetSessionEnding(); }
     }
+
+    // #1658: Windows says the session is shutting down (SM_SHUTTINGDOWN) before, or without, the SessionEnding event
+    [Fact]
+    public void WindowsSayingItIsShuttingDownCountsWithoutTheEvent()
+    {
+        var seam = AdbReverse.ShuttingDown;
+        try
+        {
+            Assert.False(AdbReverse.SessionEnding);
+            AdbReverse.ShuttingDown = () => true;
+            Assert.True(AdbReverse.SessionEnding);
+            AdbReverse.ShuttingDown = () => false; // a cancelled shutdown: adb is allowed again at once, not after the minute
+            Assert.False(AdbReverse.SessionEnding);
+        }
+        finally { AdbReverse.ShuttingDown = seam; AdbReverse.ResetSessionEnding(); }
+    }
+
+    [Fact]
+    public async Task NoAdbIsStartedWhileTheSessionEndsWhicheverWayItIsStarted()
+    {
+        var seam = AdbReverse.ShuttingDown;
+        try
+        {
+            AdbReverse.ShuttingDown = () => true;
+            // a file that does not exist: had a process been started, the error would be a Win32Exception instead
+            var adb = Path.Combine(Path.GetTempPath(), "phonebox-no-such-dir", "adb.exe");
+            var ex = await Assert.ThrowsAsync<IOException>(() => ToolProcess.RunAsync(new System.Diagnostics.ProcessStartInfo(adb), TimeSpan.FromSeconds(1), default));
+            Assert.Contains("session is ending", ex.Message);
+            Assert.Throws<IOException>(() => ToolProcess.RefuseAdbWhileSessionEnds(adb));
+            Assert.Throws<IOException>(() => ToolProcess.RefuseAdbWhileSessionEnds("/usr/bin/ADB"));
+            ToolProcess.RefuseAdbWhileSessionEnds("ffmpeg.exe"); // only adb is held back
+            ToolProcess.RefuseAdbWhileSessionEnds(null);
+            AdbReverse.ShuttingDown = () => false;
+            ToolProcess.RefuseAdbWhileSessionEnds(adb);
+        }
+        finally { AdbReverse.ShuttingDown = seam; AdbReverse.ResetSessionEnding(); }
+    }
 }

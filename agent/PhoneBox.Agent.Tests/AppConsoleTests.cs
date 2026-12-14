@@ -18,7 +18,7 @@ public sealed class AppConsoleTests : IDisposable
 
     public void Dispose() { try { File.Delete(_path); File.Delete(_path + ".bak"); } catch { } }
 
-    private AppConsole Make(bool control = true, bool pageEnabled = true)
+    private AppConsole Make(bool control = true, bool pageEnabled = true, bool gameMode = false)
     {
         File.WriteAllText(_path, $$"""
             { "pages": [ { "id": "p", "title": "P", "enabled": {{(pageEnabled ? "true" : "false")}},
@@ -28,7 +28,7 @@ public sealed class AppConsoleTests : IDisposable
                   { "id": "s", "type": "stack", "x": 6, "y": 0, "w": 6, "h": 4, "options": { "widgets": [
                     { "id": "on", "type": "app-console", "options": { "control": true } },
                     { "id": "off", "type": "app-console", "enabled": false, "options": { "control": true } } ] } } ] } ],
-              "console": { "profiles": {{Profiles}} } }
+              "console": { "profiles": {{Profiles}}, "gameMode": {{(gameMode ? "true" : "false")}} } }
             """);
         return new AppConsole(new ConfigStore(_path), NullLogger<AppConsole>.Instance)
         {
@@ -36,6 +36,7 @@ public sealed class AppConsoleTests : IDisposable
             AgentElevated = false,
             Focused = () => _focused,
             SendCombo = combo => { _sent.Add(string.Join("+", combo)); return true; },
+            SendScanCombo = combo => { _sent.Add("scan:" + string.Join("+", combo)); return true; },
         };
     }
 
@@ -64,6 +65,18 @@ public sealed class AppConsoleTests : IDisposable
         Assert.Equal(["ctrl+s", "ctrl+shift+s"], _sent);
         _focused = new("GIMP", false); // names match without case and without .exe
         Assert.Equal(200, (await console.Act(null, "p/c", "ps", "k0", 1, default)).Status);
+    }
+
+    // #1647: game mode sends the same keys as hardware scan codes; off by default
+    [Fact]
+    public async Task GameModeSendsScanCodesAndIsOffByDefault()
+    {
+        Assert.False(new ConsoleConfig().GameMode);
+        await Make().Act(null, "p/c", "ps", "k0", 1, default);
+        Assert.Equal(["ctrl+z"], _sent);
+        _sent.Clear();
+        await Make(gameMode: true).Act(null, "p/c", "ps", "k1", 1, default);
+        Assert.Equal(["scan:ctrl+s", "scan:ctrl+shift+s"], _sent);
     }
 
     [Fact]
