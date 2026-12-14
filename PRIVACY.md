@@ -564,6 +564,15 @@ prompt details (session ID, workspace, working directory, tool, action details a
 agent. The paired phone receives the prompt and replies over USB or pinned TLS over Wi-Fi. Turn off **Ask on
 the phone** in WorkBuddy's settings section, disable the widget's approval option or remove the hook to stop it.
 
+WorkBuddy's own SQLite store at `~/.workbuddy/workbuddy.db` is not read yet. This PR adds only the read-only
+infrastructure for it: when a reader is wired up, the agent will open the store (and its `workbuddy.db-wal`
+write-ahead log, where committed writes may live) with `query_only` set — never writing, migrating or
+checkpointing it — and use only the `sessions` table's own fields: status, timestamps, identifiers, and the
+chat's title only while chat-title sharing is on. No prompt text or chat content would be read from the
+database, and nothing from it is written to disk by PhoneBox. No such reader is active in this PR: the WorkBuddy
+session-history and live-status readers still use only the session JSON and transcript JSONL described above,
+so no WorkBuddy data is read from this database yet.
+
 WorkBuddy's **Always allow** is off by default (Settings › General › WorkBuddy › *Offer Always allow on the phone for
 requests that only read files on this computer*). With it on, the card of a request that only reads files here
 (reading, listing or searching them; never fetching or searching the web) gets a third button, and a tap on it is remembered on this computer in `~/.workbuddy/phonebox-always.json`: the workspace path, the
