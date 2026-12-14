@@ -54,6 +54,22 @@ test('the Synced lyrics widget follows the song, shows plain lyrics and says whe
   expect(errors).toEqual([]);
 });
 
+test('highlighted lyrics fit the list in both reading directions (#1650)', async ({ page }) => {
+  await showPage(page, [{ id: 'l', type: 'lyrics', x: 0, y: 0, w: 5, h: 6, options: { lookup: true } }]);
+  const now = page.locator('.w-lyrics.timed .ly-line.now');
+  await expect(now).toHaveCount(1);
+  await page.addStyleTag({ content: '.ly-line { transition: none !important; }' });
+  for (const dir of ['ltr', 'rtl']) {
+    const overflow = await now.evaluate((line, dir) => {
+      const list = line.parentElement;
+      list.dir = dir;
+      line.textContent = 'La'.repeat(80);
+      return list.scrollWidth - list.clientWidth;
+    }, dir);
+    expect(overflow, dir).toBe(0);
+  }
+});
+
 test('lyrics are looked up only with the lookup option turned on', async ({ page }) => {
   await showPage(page, [{ id: 'c', type: 'clock', x: 0, y: 0, w: 6, h: 4 }]);
   expect((await page.evaluate(() => fetch('/agent/api/lyrics?widget=test%2Fc').then((r) => r.json()))).status).toBe('off');
