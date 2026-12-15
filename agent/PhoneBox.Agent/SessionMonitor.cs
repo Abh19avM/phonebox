@@ -38,7 +38,8 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
 ///  - Grok: recent session metadata under ~/.grok/sessions (or GROK_HOME)
 ///  - Cursor (opt-in): recent agent transcripts under ~/.cursor/projects/*/agent-transcripts
 ///  - Antigravity (opt-in): recent user transcripts under ~/.gemini/antigravity/brain and ~/.gemini/antigravity-cli/brain
-///  - OpenCode: recent sessions from the local HTTP API of its background service (native and in WSL)
+///  - OpenCode (opt-in): recent sessions from the local HTTP API of its background service (native and in WSL), and
+///    from its own database (~/.local/share/opencode/opencode.db, read-only) when it runs in a terminal
 ///  - Pi (opt-in): recent sessions from the JSONL files under ~/.pi/agent/sessions
 ///  - Gentle Shell (opt-in): recent sessions from the JSONL files under ~/.gentle-shell/agent/sessions (Gentle Shell
 ///    is Pi with its own agent folder, so it is read by the same reader and shown as its own tool)
@@ -155,12 +156,26 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             // the service is not read at all — not even the every-2-seconds GET.
             if (config?.Get().OpenCode.Sessions == true)
             {
+                var opencode = config!.Get().OpenCode;
+                var fromService = new List<AgentSession>();
+                try { fromService = await OpenCodeSessions.ReadAsync(log, ct, wslEnabled: opencode.WatchWsl, titles: opencode.ShareSessionTitles); }
+                catch (Exception ex) { log.LogDebug("opencode sessions: {Msg}", ex.Message); }
+                list.AddRange(fromService);
+                // OpenCode run in a terminal has no service to ask: its sessions come from its own database instead.
+                // A session the service already reported keeps the service's row.
                 try
                 {
-                    var opencode = config!.Get().OpenCode;
-                    list.AddRange(await OpenCodeSessions.ReadAsync(log, ct, wslEnabled: opencode.WatchWsl, titles: opencode.ShareSessionTitles));
+                    var seen = fromService.Select(s => s.Id).ToHashSet();
+                    list.AddRange(OpenCodeDb.Read(titles: opencode.ShareSessionTitles).Where(s => !seen.Contains(s.Id)));
                 }
-                catch (Exception ex) { log.LogDebug("opencode sessions: {Msg}", ex.Message); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+                {
+                    log.LogDebug("opencode database: {Msg}", ex.Message);
+                }
+            }
+            else
+            {
+                OpenCodeDb.ClearCache();
             }
             // Cursor sessions are off until Settings › General › Cursor sessions is enabled.
             if (config?.Get().Cursor.Sessions == true)

@@ -355,7 +355,13 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   `~/.local/state/opencode/service.json`; that password never leaves the computer. Only session metadata is requested
   (the folder, title, model, token counters, start and update times and the outcome); prompts, replies and tool
   arguments are never fetched, and sessions older than three hours are ignored. A stopped WSL distro is never started
-  for this. Titles reach the phone only while Settings › General › "Show OpenCode session titles" is also on;
+  for this. OpenCode run in a terminal has no background service, so the agent also opens OpenCode's own database
+  (`~/.local/share/opencode/opencode.db`, or under `$XDG_DATA_HOME`) read-only, never writing or checkpointing it,
+  and reads the same metadata from its session table, plus the role, finish reason, error name and completion
+  time of each recent session's newest message, and the update times of that message's parts, to tell a working
+  session from an idle one; message text, prompts, tool output and the accounts and credentials stored in that file
+  are never selected, and the title column is read only while titles are shared. Titles reach the phone only while
+  Settings › General › "Show OpenCode session titles" is also on;
   otherwise the widget shows the project folder. The data goes only to your phone over the same local USB / paired
   Wi-Fi link as other panel data.
 - **OpenCode permission prompts and questions (off by default):** when OpenCode's background service asks for
