@@ -51,6 +51,67 @@ async function stubListen(page) {
   });
 }
 
+test('in the settings preview iframe the Listen button stays disabled and starts nothing', async ({ page }) => {
+  // the agent would allow listening here (state stubbed on): only the preview guard may keep it off
+  await page.addInitScript(() => {
+    window.__previewListen = 0;
+    const inner = window.fetch;
+    window.fetch = (input, init) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      if (url.pathname.endsWith('/api/controls/listen')) {
+        window.__previewListen++;
+        return Promise.resolve(new Response('', { status: 403 }));
+      }
+      if (url.pathname.endsWith('/api/controls/state')) return inner(input, init).then((r) => r.json()).then((d) =>
+        new Response(JSON.stringify({ ...d, allowListening: true }), { headers: { 'Content-Type': 'application/json' } }));
+      return inner(input, init);
+    };
+  });
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
+      pages: [{ id: 'deck', title: 'Deck', widgets: [{ id: 'ears', type: 'pc-listen', x: 0, y: 0, w: 6, h: 4, options: {} }] }] }));
+  });
+  await page.goto('/panel/');
+  await page.evaluate(() => {
+    const iframe = document.createElement('iframe');
+    iframe.id = 'listen-preview';
+    iframe.style.cssText = 'width:780px;height:360px;border:0';
+    iframe.src = '/panel/?preview=1';
+    document.body.appendChild(iframe);
+    iframe.addEventListener('load', () => {
+      const config = JSON.parse(localStorage.getItem('pb-demo-config'));
+      iframe.contentWindow.postMessage({ type: 'phonebox-preview', config, page: 0 }, location.origin);
+    });
+  });
+  const preview = page.frameLocator('#listen-preview');
+  const button = preview.getByRole('button', { name: 'Listen', exact: true });
+  await expect(button).toBeVisible();
+  // the demo's own state says listening is off, which would disable the button anyway: put the desktop-style
+  // "allowed" answer in place inside the preview and refresh, so only the PREVIEW guard can keep it off
+  const frame = page.frames().find((f) => f.url().includes('preview=1'));
+  await frame.evaluate(async () => {
+    const inner = window.fetch;
+    window.fetch = (input, init) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      if (url.pathname.endsWith('/controls/listen')) { window.__previewListen++; return Promise.resolve(new Response('', { status: 403 })); }
+      if (url.pathname.endsWith('/controls/state')) return inner(input, init).then((r) => r.json()).then((d) =>
+        new Response(JSON.stringify({ ...d, allowListening: true }), { headers: { 'Content-Type': 'application/json' } }));
+      return inner(input, init);
+    };
+    const controls = await import('/panel/widgets/controls.js');
+    controls.invalidateDeckState();
+    const main = await import('/panel/main.js');
+    main.emit('tick');
+  });
+  await page.waitForTimeout(600);
+  await expect(button).toBeDisabled();
+  await button.evaluate((b) => b.click());   // a forced click on the disabled button must not start a stream either
+  await page.waitForTimeout(400);
+  expect(await frame.evaluate(() => window.__previewListen)).toBe(0);
+});
+
 async function showListenPages(page, deckOptions) {
   const listenPage = (id, options = {}) => ({ id, title: id, widgets: [{ id: 'ears', type: 'pc-listen', x: 0, y: 0, w: 6, h: 4, options }] });
   await page.goto('/panel/style.css');

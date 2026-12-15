@@ -1,4 +1,4 @@
-import { API, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
+import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -792,7 +792,7 @@ const stopListenPlayer = () => {
   markListening(listenPlayer, false); paintListenViews();
 };
 async function startListenPlayer(key, box, keep) {
-  if (listenPlayer.ctl) return;
+  if (PREVIEW || listenPlayer.ctl) return;   // the settings preview is another document: starting there would play a second, out-of-sync stream on the same device
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio || !window.ReadableStream) { fail(new Error(tp('This WebView does not support live audio'))); return; }
   const mine = new Audio();
@@ -875,7 +875,7 @@ export function listenToggleButton(key, o, guardBox, compact = false) {
     toggle,
     render(data) {
       allowed = !!data.allowListening;
-      toggle.disabled = !allowed;
+      toggle.disabled = PREVIEW || !allowed;   // inert in the layout/appearance preview, like stepPage
       paint();
     },
     destroy() { listenPlayer.views.delete(paint); },
