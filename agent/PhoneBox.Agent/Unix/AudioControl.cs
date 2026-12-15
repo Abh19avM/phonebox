@@ -19,17 +19,8 @@ public sealed partial class AudioControl : IDisposable
     // pactl reports nothing until it has connected and subscribed, and nothing once it has: until WatchSettleMs after a
     // start the volume is still read every 900 ms, and once more then, so a change just before it subscribed is read too
     internal const long WatchSettleMs = 2_000;
-    // lines to the first callback, the second when it ends (never from inside the call: _watch is only set once it
-    // returns, so that end would be dropped)
-    private readonly Func<Action<string>, Action, IDisposable?>? _listen;
+    private readonly ChangeWatch? _watch;
     private readonly Func<long> _now;
-    private readonly Lock _watchLock = new();
-    private IDisposable? _watch;       // guarded by _watchLock
-    private long _watchGen;            // guarded by _watchLock: an end reported by a stopped or replaced watcher is stale
-    private Timer? _watchSweep;        // guarded by _watchLock
-    private long _watchRetryAt = long.MinValue / 2, _lastAsked, _watchStartedAt; // guarded by _watchLock
-    private bool _watchSettled;        // guarded by _watchLock
-    private bool _disposed;            // guarded by _watchLock: nothing is started again while the agent stops
     private bool _changed;             // a change was reported since the last read started; guarded by _lock
     // An output macOS cannot control in-process (a display's or soundbar's own volume over HDMI) is read by starting
     // osascript, and every start registers a new app with WindowServer. At one reading a second, WindowServer's Mach port
@@ -67,7 +58,10 @@ public sealed partial class AudioControl : IDisposable
         Func<uint?>? outputId = null, Func<Action<string>, Action, IDisposable?>? listen = null, Func<long>? now = null)
     {
         _read = read; _set = set; _toggleMute = toggleMute; _slowReadsForUncontrollable = slowReadsForUncontrollable; _outputId = outputId;
-        _listen = listen; _now = now ?? (() => Environment.TickCount64);
+        _now = now ?? (() => Environment.TickCount64);
+        if (listen is not null)
+            _watch = new ChangeWatch(listen, line => { if (IsPactlChange(line)) lock (_lock) _changed = true; }, WatchIdleMs, WatchRetryMs,
+                WatchSettleMs, started: Missed, settled: Missed, now: _now);
     }
 
     /// <summary>How long an empty reading is kept after this many empty readings in a row: 10 s, 20 s, 40 s ... up to 5 minutes.</summary>
@@ -247,64 +241,20 @@ public sealed partial class AudioControl : IDisposable
     private void Invalidate() { lock (_lock) { _at = 0; _gen++; } }
 
     /// <summary>
-    /// Whether a watcher reports changes now (it started <see cref="WatchSettleMs"/> ago), starting one when none runs. Every caller is a panel asking, so this also
-    /// keeps it running until <see cref="SweepWatch"/> finds nobody asked for <see cref="WatchIdleMs"/>.
+    /// Whether pactl subscribe reports changes now, starting it when none runs. Every caller is a panel asking, so this
+    /// also keeps it running until nobody asked for <see cref="WatchIdleMs"/>.
     /// </summary>
-    private bool Watching()
-    {
-        if (_listen is null) return false;
-        var now = _now();
-        lock (_watchLock)
-        {
-            if (_disposed) return false;
-            _lastAsked = now;
-            if (_watch is not null)
-            {
-                if (now - _watchStartedAt < WatchSettleMs) return false;
-                if (!_watchSettled) { _watchSettled = true; lock (_lock) _changed = true; }
-                return true;
-            }
-            if (now < _watchRetryAt) return false; // reading every 900 ms until then
-            var gen = ++_watchGen;
-            // an end reported while this is still starting waits for _watchLock, so it finds _watch set
-            _watch = _listen(line => { if (IsPactlChange(line)) lock (_lock) _changed = true; }, () => WatchEnded(gen));
-            if (_watch is null) { _watchRetryAt = now + WatchRetryMs; return false; }
-            _watchSweep ??= new Timer(_ => SweepWatch(), null, WatchIdleMs, WatchIdleMs);
-            _watchStartedAt = now; _watchSettled = false;
-            lock (_lock) _changed = true; // what happened while nobody watched is unknown
-            return false;
-        }
-    }
+    private bool Watching() => _watch?.Ask() ?? false;
 
-    /// <summary>The watcher of <paramref name="gen"/> ended by itself (the sound server restarted, pactl failed).</summary>
-    private void WatchEnded(long gen)
-    {
-        lock (_watchLock)
-        {
-            if (gen != _watchGen || _watch is null) return;
-            _watch.Dispose(); _watch = null;
-            _watchRetryAt = _now() + WatchRetryMs;
-        }
-    }
+    // before a start, what happened unwatched is unknown; once it has settled, so is what happened before pactl subscribed
+    private void Missed() { lock (_lock) _changed = true; }
 
-    /// <summary>Stops the watcher once no panel has asked for <see cref="WatchIdleMs"/>; the timer stops with it.</summary>
-    internal void SweepWatch()
-    {
-        lock (_watchLock)
-            if (_now() - _lastAsked >= WatchIdleMs) StopWatch();
-    }
-
-    private void StopWatch()
-    {
-        _watchGen++; // the stopped watcher's end is stale from here on
-        _watch?.Dispose(); _watch = null;
-        _watchSweep?.Dispose(); _watchSweep = null;
-    }
+    internal void SweepWatch() => _watch?.Sweep(); // tests
 
     /// <summary>Whether a watcher runs now (tests).</summary>
-    internal bool WatchRunning { get { lock (_watchLock) return _watch is not null; } }
+    internal bool WatchRunning => _watch?.Running ?? false;
 
-    public void Dispose() { lock (_watchLock) { _disposed = true; StopWatch(); } }
+    public void Dispose() => _watch?.Dispose();
 
     /// <summary><c>pactl subscribe</c> when this is Linux with pactl, or null: then the volume is read every 900 ms.</summary>
     private static Func<Action<string>, Action, IDisposable?>? LinuxListen() =>

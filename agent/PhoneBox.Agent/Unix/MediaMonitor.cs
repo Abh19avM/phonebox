@@ -86,6 +86,21 @@ public sealed class MediaMonitor : BackgroundService
     private long _lastReading = long.MinValue / 2;
     internal const long FreshForMs = 2_000;
     private readonly SemaphoreSlim _wake = new(0, 1);
+    // Linux: while something asks (Snapshot), one `playerctl --follow` reports changes and wakes the reader, which then
+    // reads every IdlePoll instead of every second. It stops once nothing asked for WantedForMs; one that could not start,
+    // or ended, is tried again after FollowRetryMs.
+    internal const long FollowRetryMs = 30_000;
+    /// <summary>
+    /// Starts the follower: lines to the first callback, the second once it ended; disposing the result stops it. Null
+    /// when it cannot start. Replaced in tests; by default <c>playerctl --follow</c> when the real tools read (Linux).
+    /// </summary>
+    internal Func<Action<string>, Action, IDisposable?>? Follow { get; set; }
+    private readonly Func<Action<string>, Action, IDisposable?>? _linuxFollow = LinuxFollow();
+    private ChangeWatch? _follow; // made on the first request once the loop runs (tests set Follow after construction)
+    private volatile bool _looping;
+    private string? _followWoke; // the line that last woke the reader, and when (only the follower's reader thread)
+    private long _followWokeAt;
+    private volatile bool _disposed;
 
     public MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config = null) : this(log, null, config) { }
 
@@ -100,17 +115,39 @@ public sealed class MediaMonitor : BackgroundService
     public AlbumArt? Art { get; private set; }
 
     /// <summary>
-    /// The last reading, without asking for the next one: the state frame every panel gets each second uses this,
+    /// The last reading (carried forward to now while a follower runs, see <see cref="AsOfNow"/>), without asking for
+    /// the next one: the state frame every panel gets each second uses this,
     /// so a panel on screen does not keep the reader at ActivePoll by itself. A widget that shows the media asks
     /// through Snapshot (GET /api/media) while it is on screen (#523).
     /// </summary>
-    public MediaSnapshot? Peek() => _snap;
+    public MediaSnapshot? Peek() => Reading();
 
     public MediaSnapshot? Snapshot()
     {
         var now = Environment.TickCount64;
-        if (IsIdle(Interlocked.Exchange(ref _lastRequest, now), now)) Wake();
-        return _snap;
+        var wasIdle = IsIdle(Interlocked.Exchange(ref _lastRequest, now), now);
+        FollowWatch()?.Ask(); // first: the reading it wakes then knows a follower reports changes
+        if (wasIdle) Wake();
+        return Reading();
+    }
+
+    // while a follower runs, the reading can be up to IdlePoll old; carried forward also once it stopped or ended, until
+    // the next reading replaces it, so the bar does not jump back meanwhile
+    private MediaSnapshot? Reading() =>
+        Volatile.Read(ref _follow) is not null ? AsOfNow(_snap, System.Diagnostics.Stopwatch.GetTimestamp()) : _snap;
+
+    /// <summary>
+    /// A playing reading carried forward to <paramref name="now"/> (Stopwatch ticks) once it is over a second old. The panel
+    /// adds the age it is sent only up to 5 s (a bogus age must not jump its bar), so a reading kept for 10 s while
+    /// <c>playerctl --follow</c> reports no change would move the bar back; the follower wakes the reader for a seek or a stall.
+    /// </summary>
+    internal static MediaSnapshot? AsOfNow(MediaSnapshot? s, long now)
+    {
+        if (s is not { Playing: true, SampledAt: not 0, DurMs: > 0 }) return s;
+        var ageMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(s.SampledAt, now).TotalMilliseconds;
+        if (ageMs < 1000) return s;
+        var pos = s.PosMs + (long)(ageMs * MediaTimeline.NormalizePlaybackRate(s.PlaybackRate));
+        return s with { PosMs = Math.Min(pos, s.DurMs), SampledAt = now };
     }
 
     internal static bool IsIdle(long lastRequest, long now) => now - lastRequest >= WantedForMs;
@@ -135,21 +172,51 @@ public sealed class MediaMonitor : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
+        _looping = true; // a monitor that never runs (a unit test) starts no follower
         while (!ct.IsCancellationRequested)
         {
+            var failed = false;
             try { await Poll(ct: ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
-            catch (Exception ex) { log.LogDebug("media: {Msg}", ex.Message); _shown = null; }
-            await _wake.WaitAsync(Idle ? IdlePollInterval : ActivePollInterval, ct);
+            catch (Exception ex) { log.LogDebug("media: {Msg}", ex.Message); _shown = null; failed = true; }
+            // while a follower reports changes, a reading every IdlePoll only covers what it did not report; without one
+            // (no playerctl, it failed or ended) the reader reads every second, as before, and so it does after a reading
+            // that failed (playerctl timed out): the follower already reported that change
+            var following = !failed && !_readFailed && Volatile.Read(ref _follow) is { Reporting: true };
+            await _wake.WaitAsync(Idle || following ? IdlePollInterval : ActivePollInterval, ct);
         }
     }
+
+    private ChangeWatch? FollowWatch()
+    {
+        if (Volatile.Read(ref _follow) is { } made) return made;
+        var start = Follow ?? (ReadPlatform is null ? _linuxFollow : null);
+        if (start is null || !_looping || _disposed) return null;
+        // an end reads every second again at once
+        var watch = new ChangeWatch(start, FollowLine, WantedForMs, FollowRetryMs, started: () => _followWoke = null, ended: Wake);
+        if (Interlocked.CompareExchange(ref _follow, watch, null) is { } other) return other;
+        if (_disposed) { watch.Dispose(); return null; } // stopped meanwhile
+        return watch;
+    }
+
+    private void FollowLine(string line)
+    {
+        var now = Environment.TickCount64;
+        if (!FollowLineChanged(_followWoke, _followWokeAt, line, now)) return;
+        _followWoke = line;
+        _followWokeAt = now;
+        Wake();
+    }
+
+    /// <summary>Whether a follower runs; for tests.</summary>
+    internal bool FollowRunning => Volatile.Read(ref _follow) is { Running: true };
 
     private async Task Poll(bool onlyIfStale = false, CancellationToken ct = default)
     {
         await _pollGate.WaitAsync(ct);
         // a control that waited here for the loop's own reading uses that one instead of starting the tools again
         if (onlyIfStale && !IsStale(Interlocked.Read(ref _lastReading), Environment.TickCount64)) { _pollGate.Release(); return; }
-        var before = _snap;
+        var before = Reading(); // carried forward while following: a reading 10 s later is not a seek
         // fresh from when the players were asked, not from when the artwork finished loading
         var asked = Environment.TickCount64;
         try
@@ -212,8 +279,8 @@ public sealed class MediaMonitor : BackgroundService
         // browser tab hid the music playing in another player, and play/pause went to the tab
         // kept whatever the exit code: playerctl prints the players it could read, then exits 1 when another one fails (a
         // player dropping off the bus, a hung tab); only complete lines count (PickPlayer)
-        var lines = Sh.RunKeepingOutput("playerctl", "--all-players", "metadata", "--format",
-            "{{playerInstance}}\t{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}\t{{playerName}}\t{{kde:pid}}");
+        var lines = Sh.RunKeepingOutput("playerctl", "--all-players", "metadata", "--format", PlayerctlFormat);
+        _readFailed = lines is null; // timed out or could not run; no player at all is an empty output
         if (PickPlayer(lines, _shown?.Player) is not { } f) { _readPlayer = null; return (null, ""); }
         _readPlayer = f[0];
         long Us(string s) => long.TryParse(s, out var v) ? v / 1000 : 0;
@@ -222,6 +289,44 @@ public sealed class MediaMonitor : BackgroundService
         {
             SourceId = LinuxSourceId(f, lines, ProcessComm),
         }, f[7]);
+    }
+
+    private const string PlayerctlFormat =
+        "{{playerInstance}}\t{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}\t{{playerName}}\t{{kde:pid}}";
+
+    /// <summary>
+    /// <c>playerctl --follow</c> in the reading's format, through the line reader of <see cref="DesktopNotifications"/>. It
+    /// prints a line when a player changes, and once a second for the playing one (its position): only a line that says
+    /// something new wakes the reader (<see cref="FollowLineChanged"/>).
+    /// </summary>
+    private static Func<Action<string>, Action, IDisposable?>? LinuxFollow() =>
+        OperatingSystem.IsLinux()
+            ? (line, ended) => Sh.Which("playerctl") is { } path // as ReadLinux: one installed later is found
+                ? DesktopNotifications.WatchLines(path, ["--all-players", "--follow", "metadata", "--format", PlayerctlFormat],
+                    line, ended, "PhoneBox media follow")
+                : null
+            : null;
+
+    /// <summary>
+    /// Whether a line of <c>playerctl --follow</c> says something <paramref name="before"/> (the line that last woke the
+    /// reader, at <paramref name="beforeAt"/>) did not: another player (it prints the last one that changed), another
+    /// status, track or artwork, an empty line (no player left), or a seek or stall: the position is off what playback
+    /// since then makes it by more than the 3 s margin of <see cref="StateSignal.MediaChanged"/>. Compared with the line
+    /// that last woke the reader, not the line before, so a player that stalls while it says it plays is still caught.
+    /// Without a length the panel shows no position, so it is not compared.
+    /// </summary>
+    internal static bool FollowLineChanged(string? before, long beforeAt, string line, long now)
+    {
+        if (before is null) return true;
+        var a = before.TrimEnd('\r').Split('\t');
+        var b = line.TrimEnd('\r').Split('\t');
+        if (a.Length != b.Length || b.Length < 9) return true;
+        for (var i = 0; i < b.Length; i++)
+            if (i != 5 && a[i] != b[i]) return true;
+        if (MprisLengthMs(b[6]) == 0) return false;
+        if (!long.TryParse(a[5], out var was) || !long.TryParse(b[5], out var isNow)) return a[5] != b[5];
+        var expectedMs = was / 1000 + (b[1] == "Playing" ? now - beforeAt : 0);
+        return Math.Abs(isNow / 1000 - expectedMs) > 3000;
     }
 
     // Browsers whose MPRIS player name is also the name their audio streams carry (application.name or the process)
@@ -255,6 +360,7 @@ public sealed class MediaMonitor : BackgroundService
     /// <summary>The MPRIS player just read (playerctl's instance name, such as "firefox.instance_1_119290"), published in
     /// <see cref="_shown"/> with its snapshot (only used under _pollGate).</summary>
     private string? _readPlayer;
+    private volatile bool _readFailed;
 
     /// <summary>
     /// The player to show from <c>playerctl --all-players metadata</c> (one tab-separated line per player, instance
@@ -1106,12 +1212,14 @@ public sealed class MediaMonitor : BackgroundService
     public override async Task StopAsync(CancellationToken ct)
     {
         try { await base.StopAsync(ct); }
-        finally { await _macMedia.DisposeAsync(); }
+        finally { _disposed = true; Volatile.Read(ref _follow)?.Dispose(); await _macMedia.DisposeAsync(); }
     }
 
     public override void Dispose()
     {
         _macMedia.Updated -= Wake;
+        _disposed = true;
+        Volatile.Read(ref _follow)?.Dispose();
         _macMedia.Dispose();
         base.Dispose();
     }
