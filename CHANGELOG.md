@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Pages in a ring (#1666)**: Settings › General › Display › Page navigation has a new option, off by default. With it on, the swipe past the last page brings in the first one under your finger, with the normal scroll and snap, and the other way round, instead of a fade-and-slide jump after you lift it. No page or widget is copied (the pages only get a CSS `order`), so Custom HTML frames are not reloaded. With reduced motion, the e-ink setting or fewer than three pages it does nothing and the wrap stays as it is. Translated into all 25 languages. Thanks @S-Zicari.
+
 ## 0.11.5 — 2026-12-15
 
 - **AI sessions: OpenCode in a terminal (#1759)**: with **Show OpenCode sessions** on, sessions of OpenCode run in a
