@@ -736,7 +736,7 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor,
 {
     version = AppPaths.Version,
     os = AppPaths.Os,
-    sensors = new { lhm = monitor.LhmStatus },
+    sensors = new { lhm = monitor.LhmStatus, source = monitor.SensorSource },
     configPath = cfg.Path,
     logPath = AppPaths.LogPath,
     adb = AdbReverse.FindAdb(cfg.Get().AdbPath),

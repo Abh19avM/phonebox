@@ -7715,9 +7715,13 @@ async function loadInfo() {
     $('mediaArtworkCard').hidden = osName !== 'linux';
     const lhm = i.sensors?.lhm;
     const lhmStatus = $('lhmStatus');
-    const lhmKey = lhm === 'connected' ? 's.lhm.connected' : lhm === 'unavailable' ? 's.lhm.unavailable' : 's.lhm.checking';
-    const lhmText = t(lhmKey);
-    lhmStatus.dataset.i18n = lhmKey;
+    // without LibreHardwareMonitor, MSI Afterburner may supply the CPU readings: connected, with its name
+    const afterburner = i.sensors?.source === 'afterburner';
+    const lhmKey = lhm === 'connected' || afterburner ? 's.lhm.connected' : lhm === 'unavailable' ? 's.lhm.unavailable' : 's.lhm.checking';
+    const lhmText = t(lhmKey) + (afterburner ? ' · MSI Afterburner' : '');
+    // a language change retranslates data-i18n elements, which would drop the name until the next answer
+    if (afterburner) delete lhmStatus.dataset.i18n;
+    else lhmStatus.dataset.i18n = lhmKey;
     if (lhmStatus.textContent !== lhmText) lhmStatus.textContent = lhmText;
     $('cameraScreen').hidden = false;
     $('cameraAddScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab: Windows only; a browser tab works everywhere

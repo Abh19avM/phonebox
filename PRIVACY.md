@@ -558,7 +558,9 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   presses a key (moving between desktops or pages). While you gesture, the agent reads the Mac's Trackpad, `com.apple.dock`
   and `com.apple.symbolichotkeys` preferences (at most once every 2 seconds) to do what your own trackpad would do. Only
   the gesture settings are kept, in memory, and nothing is stored or sent.
-- **Local services**: LibreHardwareMonitor's web server (`127.0.0.1`, port 8085 by default), a running Antigravity language server
+- **Local services**: LibreHardwareMonitor's web server (`127.0.0.1`, port 8085 by default), MSI Afterburner's monitoring
+  shared memory (read only, for the CPU temperature and power while LibreHardwareMonitor isn't running; PhoneBox has no
+  switch of its own for it: it stops while Afterburner isn't running or LibreHardwareMonitor answers), a running Antigravity language server
   (loopback, over HTTP or HTTPS), the Docker / Podman socket, OBS WebSocket and the Discord desktop app's local connection (a named pipe
   or socket on this computer) are local connections.
 

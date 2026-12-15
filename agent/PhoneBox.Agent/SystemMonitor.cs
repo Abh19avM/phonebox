@@ -54,8 +54,12 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 #if WINDOWS
     private volatile string _lhmStatus = "checking";
     public string? LhmStatus => _lhmStatus;
+    private volatile string? _sensorSource;
+    /// <summary>Where the CPU temperature comes from on Windows: "lhm", "afterburner", or null while neither supplies it.</summary>
+    public string? SensorSource => _sensorSource;
 #else
     public string? LhmStatus => null;
+    public string? SensorSource => null;
 #endif
 
     public PcSnapshot? Snapshot() => _snap;
@@ -545,7 +549,8 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     private static string AcceleratorClass(string block) =>
         Regex.Match(block, "\"IOClass\"\\s*=\\s*\"([^\"]+)\"") is { Success: true } m ? m.Groups[1].Value : "";
 
-    // CPU temperature: Windows from LibreHardwareMonitor's web server, when it is running; Linux from hwmon;
+    // CPU temperature: Windows from LibreHardwareMonitor's web server, when it is running, else from MSI Afterburner
+    // (see CpuSensorSchedule); Linux from hwmon;
     // macOS on Apple silicon from the SMC (CPU and GPU). The same LibreHardwareMonitor answer carries the GPU sensors
     // too (hot spot, board power, fan, clocks).
     private async Task CpuTempLoop(CancellationToken ct)
@@ -563,47 +568,61 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         return;
 #else
 #pragma warning disable CS0162
-        var failures = 0;
+        var schedule = new CpuSensorSchedule();
         int? previousPort = null;
         while (!ct.IsCancellationRequested)
         {
             var port = config?.Get().LibreHardwareMonitorPort ?? AgentConfig.DefaultLibreHardwareMonitorPort;
             if (previousPort is { } oldPort && oldPort != port)
             {
-                failures = 0;
+                schedule = default;
+                _sensorSource = null;
                 ClearLhmReadings("checking");
             }
             previousPort = port;
-            var delay = TimeSpan.FromSeconds(2);
-            try
+            var wentDown = false;
+            if (schedule.AskLhm(DateTime.UtcNow))
             {
-                using var doc = JsonDocument.Parse(await _http.GetStringAsync(LhmDataUrl(port), ct));
-                if (doc.RootElement.ValueKind != JsonValueKind.Object
-                    || !doc.RootElement.TryGetProperty("Children", out var children) || children.ValueKind != JsonValueKind.Array)
-                    throw new JsonException("LibreHardwareMonitor sensor tree is missing.");
-                _cpuTemp = FindCpuTemp(doc.RootElement);
-                _cpuPower = FindCpuPower(doc.RootElement);
-                var details = FindCpuDetails(doc.RootElement);
-                _cpuCores = details.Cores;
-                _cpuCoreMaxLoad = details.MaxLoad;
-                _cpuCoreVoltage = details.CoreVoltage;
-                _cpuCoresPower = details.CoresPower;
-                failures = 0;
-                _lhmStatus = "connected";
-                try { _lhmGpus = Gpus.ParseLhm(doc.RootElement); }
-                catch (Exception ex)
+                try
                 {
-                    log.LogDebug("lhm gpu: {Msg}", ex.Message);
-                    _lhmGpus = null;
+                    using var doc = JsonDocument.Parse(await _http.GetStringAsync(LhmDataUrl(port), ct));
+                    if (doc.RootElement.ValueKind != JsonValueKind.Object
+                        || !doc.RootElement.TryGetProperty("Children", out var children) || children.ValueKind != JsonValueKind.Array)
+                        throw new JsonException("LibreHardwareMonitor sensor tree is missing.");
+                    _cpuTemp = FindCpuTemp(doc.RootElement);
+                    _cpuPower = FindCpuPower(doc.RootElement);
+                    var details = FindCpuDetails(doc.RootElement);
+                    _cpuCores = details.Cores;
+                    _cpuCoreMaxLoad = details.MaxLoad;
+                    _cpuCoreVoltage = details.CoreVoltage;
+                    _cpuCoresPower = details.CoresPower;
+                    schedule.LhmAnswered();
+                    _lhmStatus = "connected";
+                    _sensorSource = "lhm";
+                    try { _lhmGpus = Gpus.ParseLhm(doc.RootElement); }
+                    catch (Exception ex)
+                    {
+                        log.LogDebug("lhm gpu: {Msg}", ex.Message);
+                        _lhmGpus = null;
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+                catch
+                {
+                    wentDown = schedule.LhmFailed(DateTime.UtcNow);
                 }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch
+            var afterburnerRead = false;
+            if (schedule.LhmDown)
             {
-                (var clear, delay) = LhmFailed(ref failures);
-                if (clear) ClearLhmReadings("unavailable");
+                // read before LibreHardwareMonitor's readings go, so the values pass straight from one to the other
+                var (temp, power) = AfterburnerSensors.Read();
+                afterburnerRead = temp is not null || power is not null;
+                if (wentDown) ClearLhmReadings("unavailable", temp, power);
+                else (_cpuTemp, _cpuPower) = (temp, power);
+                _sensorSource = afterburnerRead ? "afterburner" : null;
             }
-            await Task.Delay(delay, ct);
+            await Task.Delay(schedule.Delay(DateTime.UtcNow, afterburnerRead), ct);
         }
 #endif
     }
@@ -611,10 +630,11 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     internal static string LhmDataUrl(int port) => $"http://127.0.0.1:{port}/data.json";
 
 #if WINDOWS
-    private void ClearLhmReadings(string status)
+    /// <summary>Drops LibreHardwareMonitor's readings; the CPU temperature and power become the given ones.</summary>
+    private void ClearLhmReadings(string status, double? cpuTemp = null, double? cpuPower = null)
     {
-        _cpuTemp = null;
-        _cpuPower = null;
+        _cpuTemp = cpuTemp;
+        _cpuPower = cpuPower;
         _cpuCores = null;
         _cpuCoreMaxLoad = null;
         _cpuCoreVoltage = null;

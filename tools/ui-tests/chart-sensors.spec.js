@@ -23,14 +23,14 @@ test('every chart area is painted before the first metric line', async ({ page }
 
 test('Pages shows Windows sensor setup and the state reported by the agent', async ({ page }) => {
   await page.goto('/settings/');
-  const report = (os, lhm) => page.evaluate(async ({ os, lhm }) => {
+  const report = (os, lhm, source = null) => page.evaluate(async ({ os, lhm, source }) => {
     const read = window.fetch;
     window.fetch = (input, ...rest) => input === '/api/info'
-      ? Promise.resolve(Response.json({ os, sensors: { lhm }, devices: [], version: 'test' }))
+      ? Promise.resolve(Response.json({ os, sensors: { lhm, source }, devices: [], version: 'test' }))
       : read(input, ...rest);
     try { await loadInfo(); }
     finally { window.fetch = read; }
-  }, { os, lhm });
+  }, { os, lhm, source });
   await report('windows', 'unavailable');
   const help = page.locator('#lhmHelp');
   await expect(help).toBeVisible();
@@ -39,8 +39,13 @@ test('Pages shows Windows sensor setup and the state reported by the agent', asy
     'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases');
   const status = help.getByRole('status');
   await expect(status).toHaveText('Sensor source unavailable');
-  await report('windows', 'connected');
+  await report('windows', 'connected', 'lhm');
   await expect(status).toHaveText('Sensor source connected');
+  // LibreHardwareMonitor down, MSI Afterburner supplying the CPU readings
+  await report('windows', 'unavailable', 'afterburner');
+  await expect(status).toHaveText('Sensor source connected · MSI Afterburner');
+  await report('windows', 'unavailable', null);
+  await expect(status).toHaveText('Sensor source unavailable');
   await report('linux', null);
   await expect(help).toBeHidden();
 });
