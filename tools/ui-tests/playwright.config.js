@@ -10,7 +10,12 @@ module.exports = defineConfig({
   testDir: __dirname,
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never', outputFolder: path.join(root, 'ui-test-report') }]] : 'list',
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [
+    ['list'],
+    ['html', { open: 'never', outputFolder: path.join(root, 'ui-test-report') }],
+    ...(process.env.UI_TEST_MANIFEST ? [['./shard-manifest.js']] : []),
+  ] : 'list',
   use: {
     baseURL: 'http://127.0.0.1:8781/',
     viewport: { width: 780, height: 360 },
