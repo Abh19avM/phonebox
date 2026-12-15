@@ -168,9 +168,11 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                     var seen = fromService.Select(s => s.Id).ToHashSet();
                     list.AddRange(OpenCodeDb.Read(titles: opencode.ShareSessionTitles).Where(s => !seen.Contains(s.Id)));
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+                catch (Exception ex)
                 {
-                    log.LogDebug("opencode database: {Msg}", ex.Message);
+                    // Any failure, not only I/O: nothing around this loop catches, so one odd exception type from a future
+                    // OpenCode schema would stop the monitor for every tool. Only the type is logged (the message can carry a path).
+                    log.LogDebug("opencode database: {Kind}", ex.GetType().Name);
                 }
             }
             else
