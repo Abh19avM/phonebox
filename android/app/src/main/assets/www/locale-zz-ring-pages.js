@@ -1,0 +1,28 @@
+// Settings switch for pages in a ring: the swipe past the last page brings in the first (#1666).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "s.display.ringPages": "Pages in a ring: past the last page, the first one comes in as you swipe" } },
+  "tr": { "strings": { "s.display.ringPages": "Sayfalar halka şeklinde: son sayfadan sonra kaydırınca ilk sayfa gelir" } },
+  "de": { "strings": { "s.display.ringPages": "Seiten im Kreis: nach der letzten Seite kommt beim Wischen die erste" } },
+  "fr": { "strings": { "s.display.ringPages": "Pages en boucle : après la dernière page, la première arrive en balayant" } },
+  "es": { "strings": { "s.display.ringPages": "Páginas en bucle: tras la última página, al deslizar llega la primera" } },
+  "it": { "strings": { "s.display.ringPages": "Pagine ad anello: dopo l'ultima pagina, scorrendo arriva la prima" } },
+  "pt": { "strings": { "s.display.ringPages": "Páginas em anel: depois da última página, ao deslizar chega a primeira" } },
+  "pt-BR": { "strings": { "s.display.ringPages": "Páginas em anel: depois da última página, ao deslizar vem a primeira" } },
+  "ro": { "strings": { "s.display.ringPages": "Pagini în cerc: după ultima pagină, la glisare vine prima" } },
+  "nl": { "strings": { "s.display.ringPages": "Pagina's in een kring: na de laatste pagina komt bij het vegen de eerste" } },
+  "pl": { "strings": { "s.display.ringPages": "Strony w pętli: za ostatnią stroną przesunięcie przenosi na pierwszą" } },
+  "ru": { "strings": { "s.display.ringPages": "Страницы по кругу: после последней страницы свайп ведёт к первой" } },
+  "el": { "strings": { "s.display.ringPages": "Σελίδες σε κύκλο: μετά την τελευταία σελίδα, με σάρωση έρχεται η πρώτη" } },
+  "vi": { "strings": { "s.display.ringPages": "Trang theo vòng: sau trang cuối, vuốt tiếp sẽ đến trang đầu" } },
+  "zh": { "strings": { "s.display.ringPages": "页面循环：在最后一页继续滑动，会来到第一页" } },
+  "ja": { "strings": { "s.display.ringPages": "ページをループ：最後のページから続けてスワイプすると最初のページへ" } },
+  "ko": { "strings": { "s.display.ringPages": "페이지 순환: 마지막 페이지에서 계속 스와이프하면 첫 페이지가 나옴" } },
+  "id": { "strings": { "s.display.ringPages": "Halaman berputar: setelah halaman terakhir, usapan membawa ke halaman pertama" } },
+  "th": { "strings": { "s.display.ringPages": "หน้าวนเป็นวง: ปัดต่อจากหน้าสุดท้ายจะไปหน้าแรก" } },
+  "uk": { "strings": { "s.display.ringPages": "Сторінки по колу: після останньої сторінки свайп веде до першої" } },
+  "hi": { "strings": { "s.display.ringPages": "पेज एक घेरे में: आखिरी पेज के बाद स्वाइप करने पर पहला पेज आता है" } },
+  "cs": { "strings": { "s.display.ringPages": "Stránky v kruhu: za poslední stránkou přejetím přijde první" } },
+  "ar": { "strings": { "s.display.ringPages": "الصفحات في حلقة: بعد الصفحة الأخيرة، يأتي التمرير بالصفحة الأولى" } },
+  "fa": { "strings": { "s.display.ringPages": "صفحه‌ها در یک حلقه: بعد از آخرین صفحه، با کشیدن صفحهٔ اول می‌آید" } },
+  "zh-Hant": { "strings": { "s.display.ringPages": "頁面循環：在最後一頁繼續滑動，會來到第一頁" } }
+}));

@@ -584,6 +584,24 @@ public class ConfigTests
         Assert.True(display.GetProperty("confirmHighRiskSecondTap").GetBoolean());
     }
 
+    // #1666: pages in a ring stay off by default and reach the phone through ToPublic
+    [Fact]
+    public void RingPagesDefaultsOffAndIsPublic()
+    {
+        Assert.False(Load("{}").Display.RingPages);
+        // a malformed value reads as off and the rest of the file still loads (a failed load would give the defaults)
+        foreach (var bad in new[] { "null", "\"yes\"" })
+        {
+            var c = Load($$"""{ "display": { "ringPages": {{bad}}, "idleReturnSec": 41 } }""");
+            Assert.False(c.Display.RingPages);
+            Assert.Equal(41, c.Display.IdleReturnSec);
+        }
+        var on = Load("""{ "display": { "ringPages": true } }""");
+        Assert.True(on.Display.RingPages);
+        var display = JsonSerializer.SerializeToElement(on.ToPublic(), ConfigStore.WriteOpts).GetProperty("display");
+        Assert.True(display.GetProperty("ringPages").GetBoolean());
+    }
+
     [Fact]
     public void TemplatesExpandIntoWidgets()
     {

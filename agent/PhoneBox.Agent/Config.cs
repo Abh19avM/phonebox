@@ -592,6 +592,11 @@ public sealed class DisplayConfig
     public string PageBar { get; set; } = "dots";
     /// <summary>Where the page bar goes: bottom (the top with <see cref="ControlsTop"/>, the edge of <see cref="ControlsSide"/>), left or right.</summary>
     public string PageBarSide { get; set; } = "bottom";
+    /// <summary>Pages in a ring: past the last page the first one comes in under the finger like any other page turn, and
+    /// the other way round (#1666). Off by default; with reduced motion, e-ink or fewer than three pages the ends keep
+    /// today's jump. A malformed value (null, a string) reads as off.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool RingPages { get; set; }
     /// <summary>OLED burn-in protection: dim the panel after this many minutes without a touch; 0 = never.</summary>
     public int IdleDimMin { get; set; }
     /// <summary>Screen pinning: Home and Recents stay on the panel.</summary>
