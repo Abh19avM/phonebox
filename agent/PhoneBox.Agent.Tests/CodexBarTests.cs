@@ -5,6 +5,36 @@ using Xunit;
 public sealed class CodexBarTests
 {
     [Fact]
+    public void ParsesWindowsOpenCodeGoQuotaWindows()
+    {
+        var provider = Assert.Single(CodexBar.Parse("""
+            [{"provider":"opencodego","usage":{"login_method":"Go","updated_at":"2026-12-14T10:00:00Z",
+            "primary":{"used_percent":0,"window_minutes":300,"resets_at":"2026-12-14T15:00:00Z"},
+            "secondary":{"used_percent":20,"window_minutes":10080},"tertiary":{"used_percent":35,"window_minutes":43200}}}]
+            """));
+        Assert.Equal("opencodego", provider.Id);
+        Assert.Equal("Go", provider.Plan);
+        Assert.Null(provider.Error);
+        Assert.Collection(provider.Limits,
+            limit =>
+            {
+                Assert.Equal("5-hour session", limit.Label);
+                Assert.Equal(0, limit.Percent);
+                Assert.Equal(DateTimeOffset.Parse("2026-12-14T15:00:00Z").ToUnixTimeMilliseconds(), limit.ResetsAt);
+            },
+            limit =>
+            {
+                Assert.Equal("Weekly", limit.Label);
+                Assert.Equal(20, limit.Percent);
+            },
+            limit =>
+            {
+                Assert.Equal("Monthly", limit.Label);
+                Assert.Equal(35, limit.Percent);
+            });
+    }
+
+    [Fact]
     public void ParsesPrimarySecondaryAndSupplementalWindowsWithoutPlanMetadata()
     {
         var p = Assert.Single(CodexBar.Parse("""
@@ -457,5 +487,428 @@ public sealed class CodexBarTests
         {
             try { Directory.Delete(dir, true); } catch { }
         }
+    }
+
+    [Fact]
+    public void FindCliPrefersWindowsExeAndGuardsEmptyLocalAppData()
+    {
+        var localAppData = Path.Combine("users", "alice", "AppData", "Local");
+        var installed = Path.Combine(localAppData, "Programs", "CodexBar", "codexbar-cli.exe");
+        var pathCli = Path.Combine("tools", "codexbar-cli.exe");
+        var trayApp = Path.Combine("tools", "codexbar.exe");
+
+        // Windows prefers codexbar-cli.exe on PATH over the installed path and never falls back to codexbar.exe.
+        Assert.Equal(pathCli, CodexBar.FindCli(
+            isWindows: true,
+            localAppData,
+            name => name == "codexbar-cli.exe" ? pathCli : trayApp,
+            p => p == installed));
+
+        // Falls through to the installed .exe when PATH has no codexbar-cli.exe.
+        Assert.Equal(installed, CodexBar.FindCli(
+            isWindows: true,
+            localAppData,
+            name => name == "codexbar.exe" ? trayApp : null,
+            p => p == installed));
+
+        // Empty or null LocalApplicationData never checks a relative installed path and returns null (never codexbar.exe).
+        var existsCalls = new List<string>();
+        Assert.Null(CodexBar.FindCli(
+            isWindows: true,
+            "",
+            name => name == "codexbar.exe" ? trayApp : null,
+            p => { existsCalls.Add(p); return true; }));
+        Assert.Empty(existsCalls);
+
+        Assert.Null(CodexBar.FindCli(
+            isWindows: true,
+            null,
+            name => name == "codexbar.exe" ? trayApp : null,
+            p => { existsCalls.Add(p); return true; }));
+        Assert.Empty(existsCalls);
+
+        // Missing codexbar-cli.exe on PATH and missing installed exe returns null and never queries codexbar.exe.
+        var windowsQueries = new List<string>();
+        Assert.Null(CodexBar.FindCli(
+            isWindows: true,
+            localAppData,
+            name => { windowsQueries.Add(name); return name == "codexbar.exe" ? trayApp : null; },
+            _ => false));
+        Assert.Equal(["codexbar-cli.exe"], windowsQueries);
+
+        // Non-Windows looks up "codexbar" directly and does not check Windows paths.
+        var queriedNames = new List<string>();
+        Assert.Equal("/usr/local/bin/codexbar", CodexBar.FindCli(
+            isWindows: false,
+            localAppData,
+            name => { queriedNames.Add(name); return "/usr/local/bin/codexbar"; },
+            p => { existsCalls.Add(p); return true; }));
+        Assert.Equal(["codexbar"], queriedNames);
+        Assert.Empty(existsCalls);
+    }
+
+    [Fact]
+    public void ToolProcessFindWithExeSuffixIgnoresExtensionlessFileOnWindows()
+    {
+        var dir1 = Path.Combine("bin1");
+        var dir2 = Path.Combine("bin2");
+        var extensionless = Path.Combine(dir1, "codexbar-cli");
+        var exe = Path.Combine(dir2, "codexbar-cli.exe");
+        var pathEnv = string.Join(Path.PathSeparator, dir1, dir2);
+
+        var checkedPaths = new List<string>();
+        var found = ToolProcess.Find(
+            "codexbar-cli.exe",
+            pathEnv,
+            isWindows: true,
+            p =>
+            {
+                checkedPaths.Add(p);
+                return p == extensionless || p == exe;
+            });
+
+        Assert.Equal(Path.GetFullPath(exe), found);
+        Assert.DoesNotContain(extensionless, checkedPaths);
+        Assert.DoesNotContain(Path.Combine(dir1, "codexbar-cli.exe.exe"), checkedPaths);
+    }
+
+    [Fact]
+    public void BuildCostArgumentsSelectsBothProvidersOnlyForWinCodexBarCli()
+    {
+        Assert.Equal(
+            ["cost", "--provider", "both", "--days", "30", "--format", "json"],
+            CodexBar.BuildCostArguments(Path.Combine("C:", "Programs", "CodexBar", "codexbar-cli.exe")));
+
+        Assert.Equal(
+            ["cost", "--days", "30", "--format", "json"],
+            CodexBar.BuildCostArguments("/usr/local/bin/codexbar"));
+
+        Assert.Equal(
+            ["cost", "--days", "30", "--format", "json"],
+            CodexBar.BuildCostArguments(Path.Combine("tools", "codexbar.exe")));
+    }
+
+    [Fact]
+    public void ParsesCostOverviewFromSnakeCaseAndWinCodexBarOutput()
+    {
+        var snakeCaseDaily = CodexBar.ParseCost("""
+            [
+              {
+                "provider": "claude",
+                "history_days": 30,
+                "currency_code": "EUR",
+                "updated_at": "2026-12-14T12:00:00Z",
+                "session_cost_usd": 1.25,
+                "session_tokens": 5000,
+                "totals": { "total_cost": 42.5, "total_tokens": 1200000 },
+                "daily": [
+                  {
+                    "date": "2026-12-14",
+                    "total_cost": 42.5,
+                    "total_tokens": 1200000,
+                    "model_breakdowns": [
+                      { "model_name": "claude-opus-4-6", "cost": 30.0, "total_tokens": 800000 },
+                      { "model_name": "claude-sonnet-4-5", "cost": 12.5, "total_tokens": 400000 }
+                    ]
+                  }
+                ]
+              }
+            ]
+            """, referenceDate: new DateOnly(2026, 12, 14));
+
+        Assert.NotNull(snakeCaseDaily);
+        Assert.Equal("EUR", snakeCaseDaily.CurrencyCode);
+        Assert.Equal(42.5, snakeCaseDaily.TotalCost, 3);
+        Assert.Equal(1_200_000, snakeCaseDaily.TotalTokens);
+        var claudeSub = Assert.Single(snakeCaseDaily.Subscriptions);
+        Assert.Equal(1.25, claudeSub.SessionCost, 3);
+        Assert.Equal(5_000, claudeSub.SessionTokens);
+        Assert.Collection(snakeCaseDaily.TopModels,
+            m =>
+            {
+                Assert.Equal("claude-opus-4-6", m.ModelName);
+                Assert.Equal(30.0, m.Cost, 3);
+                Assert.Equal(800_000, m.Tokens);
+            },
+            m =>
+            {
+                Assert.Equal("claude-sonnet-4-5", m.ModelName);
+                Assert.Equal(12.5, m.Cost, 3);
+                Assert.Equal(400_000, m.Tokens);
+            });
+
+        var byModelOnly = CodexBar.ParseCost("""
+            [
+              {
+                "provider": "codex",
+                "days_scanned": 30,
+                "cost": { "currency": "USD", "total_usd": 208.15 },
+                "totals": { "totalCost": 208.15, "totalTokens": 962286693 },
+                "by_model": {
+                  "gpt-5-codex": 150.10,
+                  "gpt-5-mini": 58.05
+                }
+              }
+            ]
+            """);
+
+        Assert.NotNull(byModelOnly);
+        Assert.Equal("USD", byModelOnly.CurrencyCode);
+        Assert.Equal(208.15, byModelOnly.TotalCost, 2);
+        Assert.Equal(962_286_693, byModelOnly.TotalTokens);
+        Assert.Collection(byModelOnly.TopModels,
+            m =>
+            {
+                Assert.Equal("gpt-5-codex", m.ModelName);
+                Assert.Equal(150.10, m.Cost, 2);
+            },
+            m =>
+            {
+                Assert.Equal("gpt-5-mini", m.ModelName);
+                Assert.Equal(58.05, m.Cost, 2);
+            });
+
+        var spendContractModels = CodexBar.ParseCost("""
+            [
+              {
+                "provider": "claude",
+                "days_scanned": 30,
+                "cost": { "currency": "USD", "total_usd": 126.92 },
+                "totals": { "totalCost": 126.92, "totalTokens": 304305594 },
+                "by_model": {
+                  "claude-opus-5-5": 119.91,
+                  "claude-sonnet-5-5": 7.01
+                },
+                "spendContract": {
+                  "models": [
+                    { "model": "claude-opus-5-5", "costUsd": 119.91, "totalTokens": 280322705 },
+                    { "model": "claude-sonnet-5-5", "costUsd": 7.01, "totalTokens": 23982889 }
+                  ]
+                }
+              }
+            ]
+            """);
+
+        Assert.NotNull(spendContractModels);
+        Assert.Equal(126.92, spendContractModels.TotalCost, 2);
+        Assert.Equal(304_305_594, spendContractModels.TotalTokens);
+        Assert.Collection(spendContractModels.TopModels,
+            m =>
+            {
+                Assert.Equal("claude-opus-5-5", m.ModelName);
+                Assert.Equal(119.91, m.Cost, 2);
+                Assert.Equal(280_322_705, m.Tokens);
+            },
+            m =>
+            {
+                Assert.Equal("claude-sonnet-5-5", m.ModelName);
+                Assert.Equal(7.01, m.Cost, 2);
+                Assert.Equal(23_982_889, m.Tokens);
+            });
+    }
+
+    [Fact]
+    public async Task ReadAsyncWinCodexBarQueriesOnlyEnabledNonClaudeProviders()
+    {
+        var calls = new List<IReadOnlyList<string>>();
+        var cli = Path.Combine("C:", "Programs", "CodexBar", "codexbar-cli.exe");
+
+        var providers = await CodexBar.ReadAsync(cli, (_, args, _, _) =>
+        {
+            lock (calls) calls.Add(args);
+            if (args is ["config", "providers", "--json"])
+            {
+                return Task.FromResult(new ToolProcess.Result(0, """
+                    [
+                      {"provider":"claude","displayName":"Claude","enabled":true},
+                      {"provider":"codex","displayName":"Codex","enabled":true},
+                      {"provider":"opencodego","displayName":"OpenCode Go","enabled":true},
+                      {"provider":"cursor","displayName":"Cursor","enabled":false},
+                      {"provider":"both","displayName":"Both","enabled":true},
+                      {"provider":"all","displayName":"All","enabled":true}
+                    ]
+                    """, ""));
+            }
+            if (args is ["usage", "-p", "codex", "--json"])
+            {
+                return Task.FromResult(new ToolProcess.Result(0, """
+                    [{"provider":"codex","usage":{"primary":{"used_percent":12,"window_minutes":300}}}]
+                    """, ""));
+            }
+            if (args is ["usage", "-p", "opencodego", "--json"])
+            {
+                return Task.FromResult(new ToolProcess.Result(0, """
+                    [{"provider":"opencodego","usage":{"login_method":"Go","primary":{"used_percent":35,"window_minutes":300}}}]
+                    """, ""));
+            }
+            throw new Xunit.Sdk.XunitException("Unexpected CLI invocation: " + string.Join(' ', args));
+        }, CancellationToken.None);
+
+        var usageCalls = calls.Where(a => a.Count > 0 && a[0] == "usage").ToList();
+        Assert.Equal(2, usageCalls.Count);
+        Assert.Contains(usageCalls, a => a.SequenceEqual(["usage", "-p", "codex", "--json"]));
+        Assert.Contains(usageCalls, a => a.SequenceEqual(["usage", "-p", "opencodego", "--json"]));
+        Assert.All(calls, args =>
+        {
+            Assert.DoesNotContain(args, a => string.Equals(a, "claude", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(args, a => string.Equals(a, "both", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(args, a => string.Equals(a, "all", StringComparison.OrdinalIgnoreCase));
+        });
+
+        Assert.Collection(providers,
+            p => { Assert.Equal("codex", p.Id); Assert.Equal(12, Assert.Single(p.Limits).Percent); },
+            p => { Assert.Equal("opencodego", p.Id); Assert.Equal(35, Assert.Single(p.Limits).Percent); });
+    }
+
+    [Fact]
+    public async Task ReadAsyncWinCodexBarNeverCallsUsageWhenConfigProvidersFailsOrOnlyClaudeIsEnabled()
+    {
+        var cli = Path.Combine("C:", "Programs", "CodexBar", "codexbar-cli.exe");
+
+        var failCalls = new List<IReadOnlyList<string>>();
+        await Assert.ThrowsAsync<IOException>(() => CodexBar.ReadAsync(cli, (_, args, _, _) =>
+        {
+            failCalls.Add(args);
+            return Task.FromResult(new ToolProcess.Result(1, "", "boom"));
+        }, CancellationToken.None));
+        Assert.Single(failCalls);
+        Assert.Equal(["config", "providers", "--json"], failCalls[0]);
+
+        var badJsonCalls = new List<IReadOnlyList<string>>();
+        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() => CodexBar.ReadAsync(cli, (_, args, _, _) =>
+        {
+            badJsonCalls.Add(args);
+            return Task.FromResult(new ToolProcess.Result(0, "not json", ""));
+        }, CancellationToken.None));
+        Assert.Single(badJsonCalls);
+        Assert.Equal(["config", "providers", "--json"], badJsonCalls[0]);
+
+        var claudeOnlyCalls = new List<IReadOnlyList<string>>();
+        var empty = await CodexBar.ReadAsync(cli, (_, args, _, _) =>
+        {
+            claudeOnlyCalls.Add(args);
+            return Task.FromResult(new ToolProcess.Result(0, """
+                [{"provider":"Claude","enabled":true},{"provider":"codex","enabled":false}]
+                """, ""));
+        }, CancellationToken.None);
+        Assert.Empty(empty);
+        Assert.Single(claudeOnlyCalls);
+        Assert.Equal(["config", "providers", "--json"], claudeOnlyCalls[0]);
+    }
+
+    [Fact]
+    public async Task ReadAsyncWinCodexBarKeepsHealthyProvidersWhenOneProviderFails()
+    {
+        var cli = Path.Combine("C:", "Programs", "CodexBar", "codexbar-cli.exe");
+        var providers = await CodexBar.ReadAsync(cli, (_, args, _, _) =>
+        {
+            if (args is ["config", "providers", "--json"])
+            {
+                return Task.FromResult(new ToolProcess.Result(0, """
+                    [{"provider":"codex","enabled":true},{"provider":"opencodego","enabled":true}]
+                    """, ""));
+            }
+            if (args is ["usage", "-p", "codex", "--json"])
+                throw new TimeoutException("codexbar-cli.exe timed out");
+            if (args is ["usage", "-p", "opencodego", "--json"])
+            {
+                return Task.FromResult(new ToolProcess.Result(0, """
+                    [{"provider":"opencodego","usage":{"primary":{"used_percent":18,"window_minutes":300}}}]
+                    """, ""));
+            }
+            throw new Xunit.Sdk.XunitException("Unexpected args");
+        }, CancellationToken.None);
+
+        Assert.Collection(providers,
+            p =>
+            {
+                Assert.Equal("codex", p.Id);
+                Assert.Empty(p.Limits);
+                Assert.NotNull(p.Error);
+            },
+            p =>
+            {
+                Assert.Equal("opencodego", p.Id);
+                Assert.Null(p.Error);
+                Assert.Equal(18, Assert.Single(p.Limits).Percent);
+            });
+    }
+
+    [Fact]
+    public async Task ReadAsyncUpstreamCodexBarKeepsSingleUsageCall()
+    {
+        var calls = new List<(string Path, IReadOnlyList<string> Args)>();
+        var providers = await CodexBar.ReadAsync("/usr/local/bin/codexbar", (path, args, _, _) =>
+        {
+            calls.Add((path, args));
+            return Task.FromResult(new ToolProcess.Result(0, """
+                [{"provider":"cursor","usage":{"primary":{"usedPercent":25,"windowMinutes":10080}}}]
+                """, ""));
+        }, CancellationToken.None);
+
+        var call = Assert.Single(calls);
+        Assert.Equal("/usr/local/bin/codexbar", call.Path);
+        Assert.Equal(["usage", "--json"], call.Args);
+        var provider = Assert.Single(providers);
+        Assert.Equal("cursor", provider.Id);
+        Assert.Equal(25, Assert.Single(provider.Limits).Percent);
+    }
+
+    [Fact]
+    public async Task ReadAsyncWinCodexBarReturnsProviderErrorWhenJsonOmitsProvider()
+    {
+        var cli = Path.Combine("C:", "Programs", "CodexBar", "codexbar-cli.exe");
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var priorHealthy = new QuotaProvider(
+            "opencodego",
+            "OpenCode Go",
+            "Go",
+            [new QuotaLimit("5-hour session", 40, now + 3_600_000, 18_000, "normal")],
+            null,
+            now - 180_000,
+            null,
+            Source: "codexbar");
+
+        var latest = await CodexBar.ReadAsync(cli, (_, args, _, _) =>
+        {
+            if (args is ["config", "providers", "--json"])
+            {
+                return Task.FromResult(new ToolProcess.Result(0, """[{"provider":"opencodego","enabled":true}]""", ""));
+            }
+            if (args is ["usage", "-p", "opencodego", "--json"])
+            {
+                return Task.FromResult(new ToolProcess.Result(1, """{"error":"session expired"}""", ""));
+            }
+            throw new Xunit.Sdk.XunitException("Unexpected args");
+        }, CancellationToken.None);
+
+        var errored = Assert.Single(latest);
+        Assert.Equal("opencodego", errored.Id);
+        Assert.Empty(errored.Limits);
+        Assert.False(string.IsNullOrEmpty(errored.Error));
+
+        var merged = Assert.Single(CodexBar.Merge([priorHealthy], latest, now));
+        Assert.Null(merged.Error);
+        Assert.Equal(40, Assert.Single(merged.Limits).Percent);
+
+        var singleObject = await CodexBar.ReadAsync(cli, (_, args, _, _) =>
+        {
+            if (args is ["config", "providers", "--json"])
+            {
+                return Task.FromResult(new ToolProcess.Result(0, """[{"provider":"opencodego","enabled":true}]""", ""));
+            }
+            if (args is ["usage", "-p", "opencodego", "--json"])
+            {
+                return Task.FromResult(new ToolProcess.Result(0, """
+                    {"provider":"opencodego","usage":{"primary":{"used_percent":22,"window_minutes":300}}}
+                    """, ""));
+            }
+            throw new Xunit.Sdk.XunitException("Unexpected args");
+        }, CancellationToken.None);
+
+        var parsed = Assert.Single(singleObject);
+        Assert.Equal("opencodego", parsed.Id);
+        Assert.Null(parsed.Error);
+        Assert.Equal(22, Assert.Single(parsed.Limits).Percent);
     }
 }

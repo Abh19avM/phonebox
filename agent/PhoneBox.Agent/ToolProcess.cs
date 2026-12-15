@@ -5,14 +5,18 @@ namespace PhoneBox.Agent;
 /// <summary>Bounded execution for optional tools. Cancellation also reaps the process tree.</summary>
 internal static class ToolProcess
 {
-    public static string? Find(string tool)
+    public static string? Find(string tool) => Find(tool, Environment.GetEnvironmentVariable("PATH"), OperatingSystem.IsWindows(), CanStart);
+
+    internal static string? Find(string tool, string? pathEnv, bool isWindows, Func<string, bool> canStart)
     {
-        var names = OperatingSystem.IsWindows() ? new[] { tool + ".exe", tool } : [tool];
-        var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Concat(OperatingSystem.IsWindows() ? [] : new[] { "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin" });
+        var names = isWindows
+            ? (tool.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? new[] { tool } : new[] { tool + ".exe", tool })
+            : [tool];
+        var dirs = (pathEnv ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Concat(isWindows ? [] : new[] { "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin" });
         // A file that cannot be started (no execute bit) is skipped, as when the system walks PATH, and a relative PATH entry
         // gives an absolute path, so the result does not depend on the working directory when it is started later.
-        var found = dirs.SelectMany(d => names.Select(n => Path.Combine(d.Trim('"', ' '), n))).FirstOrDefault(CanStart);
+        var found = dirs.SelectMany(d => names.Select(n => Path.Combine(d.Trim('"', ' '), n))).FirstOrDefault(canStart);
         return found is null ? null : Path.GetFullPath(found);
     }
 

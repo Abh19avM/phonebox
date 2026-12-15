@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -57,24 +58,70 @@ internal static class CodexBar
     /// <summary>Maps a CodexBar provider identifier to its display name.</summary>
     internal static string DisplayName(string rawId) => Names.TryGetValue(rawId, out var known) ? known : FormatName(rawId);
 
+    internal static string? FindCli() => FindCli(
+        OperatingSystem.IsWindows(),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        ToolProcess.Find,
+        File.Exists);
+
+    internal static string? FindCli(bool isWindows, string? localAppData, Func<string, string?> findOnPath, Func<string, bool> fileExists)
+    {
+        if (isWindows)
+        {
+            var cli = findOnPath("codexbar-cli.exe");
+            if (cli is not null) return cli;
+            if (!string.IsNullOrEmpty(localAppData))
+            {
+                var installed = Path.Combine(localAppData, "Programs", "CodexBar", "codexbar-cli.exe");
+                if (fileExists(installed)) return installed;
+            }
+            // Do not fall back to codexbar.exe: that is the Win-CodexBar desktop tray app, not the CLI.
+            return null;
+        }
+
+        return findOnPath("codexbar");
+    }
+
     internal const long OverviewStaleMs = 3_600_000;
 
     /// <summary>Returns the cached cost overview only while enabled and within the 1-hour freshness window.</summary>
     internal static QuotaOverview? SelectOverview(QuotaOverview? overview, bool enabled, long now) =>
         enabled && overview is { UpdatedAt: var updated } && now - updated <= OverviewStaleMs ? overview : null;
 
+    private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(25);
+
+    private static bool IsWinCodexBarCli(string path) =>
+        string.Equals(Path.GetFileNameWithoutExtension(path), "codexbar-cli", StringComparison.OrdinalIgnoreCase);
+
+    internal static IReadOnlyList<string> BuildCostArguments(string path)
+    {
+        var args = new List<string> { "cost" };
+        // Win-CodexBar defaults `cost` to Claude only; request both local log providers without changing upstream `codexbar`.
+        if (IsWinCodexBarCli(path))
+        {
+            args.Add("--provider");
+            args.Add("both");
+        }
+        args.Add("--days");
+        args.Add("30");
+        args.Add("--format");
+        args.Add("json");
+        return args;
+    }
+
+    internal static Task<ToolProcess.Result> RunCliAsync(string path, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct)
+    {
+        var start = new ProcessStartInfo(path);
+        foreach (var arg in args) start.ArgumentList.Add(arg);
+        return ToolProcess.RunAsync(start, timeout, ct);
+    }
+
     /// <summary>
-    /// Runs `codexbar cost --days 30 --format json` and parses the cost overview.
+    /// Runs `codexbar cost --days 30 --format json` (with `--provider both` on `codexbar-cli`) and parses the cost overview.
     /// </summary>
     public static async Task<QuotaOverview?> ReadCostAsync(string path, CancellationToken ct)
     {
-        var start = new ProcessStartInfo(path);
-        start.ArgumentList.Add("cost");
-        start.ArgumentList.Add("--days");
-        start.ArgumentList.Add("30");
-        start.ArgumentList.Add("--format");
-        start.ArgumentList.Add("json");
-        var result = await ToolProcess.RunAsync(start, TimeSpan.FromSeconds(25), ct);
+        var result = await RunCliAsync(path, BuildCostArguments(path), CommandTimeout, ct);
         return ParseCost(result.Output, result.ExitCode);
     }
 
@@ -96,12 +143,13 @@ internal static class CodexBar
             items.Add((item, rawId, id));
 
             var totals = Prop(item, "totals");
+            var costObj = Prop(item, "cost");
             var daily = Prop(item, "daily");
-            var hasData = (Num(item, "last30DaysCostUSD") ?? Num(totals, "totalCost") ?? 0) > 0
+            var hasData = (Num(item, "last30DaysCostUSD") ?? Num(totals, "totalCost") ?? Num(costObj, "totalUsd") ?? 0) > 0
                 || (Num(item, "last30DaysTokens") ?? Num(totals, "totalTokens") ?? 0) > 0
                 || (daily.ValueKind == JsonValueKind.Array && daily.GetArrayLength() > 0);
             if (!hasData) continue;
-            var itemWin = Num(item, "historyDays") is { } hd && hd >= 1 ? Math.Min((int)hd, 30) : 30;
+            var itemWin = (Num(item, "historyDays") ?? Num(item, "daysScanned")) is { } hd && hd >= 1 ? Math.Min((int)hd, 30) : 30;
             minWindow = minWindow is { } cur ? Math.Min(cur, itemWin) : itemWin;
         }
 
@@ -112,7 +160,8 @@ internal static class CodexBar
         foreach (var (item, rawId, id) in items)
         {
             var name = DisplayName(rawId);
-            var currency = Str(item, "currencyCode")?.Trim().ToUpperInvariant();
+            var costObj = Prop(item, "cost");
+            var currency = (Str(item, "currencyCode") ?? Str(costObj, "currency"))?.Trim().ToUpperInvariant();
             if (string.IsNullOrEmpty(currency)) currency = "USD";
 
             var totals = Prop(item, "totals");
@@ -152,13 +201,15 @@ internal static class CodexBar
                 }
             }
 
-            int? histDays = Num(item, "historyDays") is { } h && h >= 1 ? (int)h : null;
+            int? histDays = (Num(item, "historyDays") ?? Num(item, "daysScanned")) is { } h && h >= 1 ? (int)h : null;
             double? rawCost;
             long? rawTok;
             if (histDays == windowDays || (histDays is null && windowDays == 30))
             {
-                rawCost = Num(item, "last30DaysCostUSD") ?? Num(totals, "totalCost") ?? (hasFilteredDaily ? dailyCost : null);
+                rawCost = Num(item, "last30DaysCostUSD") ?? Num(totals, "totalCost") ?? Num(costObj, "totalUsd") ?? (hasFilteredDaily ? dailyCost : null);
                 rawTok = (Num(item, "last30DaysTokens") ?? Num(totals, "totalTokens")) is { } t ? (long)t : (hasFilteredDaily ? dailyTokens : null);
+                if (itemModels.Count == 0)
+                    AddSummaryModels(item, itemModels);
             }
             else if (histDays > 30 && windowDays == 30)
             {
@@ -224,14 +275,99 @@ internal static class CodexBar
     }
 
     /// <summary>
-    /// Runs `codexbar usage --json` and parses its provider quota snapshot.
+    /// Runs `codexbar usage --json` (or per-provider non-Claude `usage -p` calls for Win-CodexBar) and parses the quota snapshot.
     /// </summary>
-    public static async Task<IReadOnlyList<QuotaProvider>> ReadAsync(string path, CancellationToken ct)
+    public static Task<IReadOnlyList<QuotaProvider>> ReadAsync(string path, CancellationToken ct) =>
+        ReadAsync(path, RunCliAsync, ct);
+
+    internal static async Task<IReadOnlyList<QuotaProvider>> ReadAsync(
+        string path,
+        Func<string, IReadOnlyList<string>, TimeSpan, CancellationToken, Task<ToolProcess.Result>> runProcess,
+        CancellationToken ct)
     {
-        var start = new ProcessStartInfo(path);
-        start.ArgumentList.Add("usage"); start.ArgumentList.Add("--json");
-        var result = await ToolProcess.RunAsync(start, TimeSpan.FromSeconds(25), ct);
-        return Parse(result.Output, result.ExitCode);
+        if (!IsWinCodexBarCli(path))
+        {
+            var result = await runProcess(path, ["usage", "--json"], CommandTimeout, ct);
+            return Parse(result.Output, result.ExitCode);
+        }
+
+        // The Claude OAuth token is read-only and must never be refreshed: Win-CodexBar's plain `usage --json`
+        // (and `-p claude` / `both` / `all`) can refresh Claude's token, so query enabled providers explicitly
+        // and exclude Claude instead of ever calling `usage` without `-p`.
+        var config = await runProcess(path, ["config", "providers", "--json"], CommandTimeout, ct);
+        var enabled = ParseEnabledProviders(config.Output, config.ExitCode);
+        if (enabled.Count == 0) return [];
+
+        using var gate = new SemaphoreSlim(3, 3);
+        var perProvider = new IReadOnlyList<QuotaProvider>[enabled.Count];
+        await Task.WhenAll(Enumerable.Range(0, enabled.Count).Select(async i =>
+        {
+            await gate.WaitAsync(ct);
+            try { perProvider[i] = await ReadWinProviderAsync(path, enabled[i], runProcess, ct); }
+            finally { gate.Release(); }
+        }));
+
+        return perProvider.SelectMany(items => items).GroupBy(p => p.Id).Select(g => g.First()).ToList();
+    }
+
+    internal static IReadOnlyList<string> ParseEnabledProviders(string json, int exitCode = 0)
+    {
+        if (exitCode != 0) throw new IOException("CodexBar config providers exited with code " + exitCode);
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            throw new JsonException("Expected a CodexBar providers array");
+
+        var enabled = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            if (Bool(item, "enabled") != true) continue;
+            var rawId = Str(item, "provider")?.Trim();
+            if (string.IsNullOrEmpty(rawId)) continue;
+            var id = rawId.ToLowerInvariant();
+            if (id is "claude" or "both" or "all" or "cli"
+                || id.StartsWith('-')
+                || id.Any(char.IsWhiteSpace))
+                continue;
+            if (seen.Add(id)) enabled.Add(id);
+        }
+        return enabled;
+    }
+
+    private static async Task<IReadOnlyList<QuotaProvider>> ReadWinProviderAsync(
+        string path,
+        string id,
+        Func<string, IReadOnlyList<string>, TimeSpan, CancellationToken, Task<ToolProcess.Result>> runProcess,
+        CancellationToken ct)
+    {
+        int? exitCode = null;
+        string errorMessage;
+        try
+        {
+            var result = await runProcess(path, ["usage", "-p", id, "--json"], CommandTimeout, ct);
+            exitCode = result.ExitCode;
+            using var doc = JsonDocument.Parse(result.Output);
+            var parsed = doc.RootElement.ValueKind switch
+            {
+                JsonValueKind.Array => Parse(result.Output),
+                JsonValueKind.Object => Parse("[" + result.Output + "]"),
+                _ => [],
+            };
+            var filtered = parsed.Where(p => !string.Equals(p.Id, "claude", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (filtered.Count > 0) return filtered;
+            errorMessage = exitCode != 0 ? $"CodexBar exited with code {exitCode}" : "CodexBar returned no measured limits";
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (TimeoutException) { errorMessage = "CodexBar timed out"; }
+        catch (Exception)
+        {
+            errorMessage = exitCode is { } code && code != 0
+                ? $"CodexBar exited with code {code}"
+                : "CodexBar refresh failed";
+        }
+
+        var name = DisplayName(id);
+        return [new QuotaProvider(id, name, name, [], null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), errorMessage, Source: "codexbar")];
     }
 
     /// <summary>
@@ -260,7 +396,7 @@ internal static class CodexBar
                 if (Prop(window, "isSyntheticPlaceholder").ValueKind == JsonValueKind.True || Num(window, "usedPercent") is not { } percent) return;
                 var minutes = Num(window, "windowMinutes");
                 var title = Str(labels, label) ?? (label is "primary" or "secondary" or "tertiary"
-                    ? minutes switch { 300 => "5-hour session", 10080 => "Weekly", > 0 => string.Create(CultureInfo.InvariantCulture, $"{minutes / 60:0.#}-hour"), _ => label switch { "primary" => "Primary limit", "secondary" => "Secondary limit", _ => "Additional limit" } } : label);
+                    ? minutes switch { 300 => "5-hour session", 10080 => "Weekly", 43200 => "Monthly", > 0 => string.Create(CultureInfo.InvariantCulture, $"{minutes / 60:0.#}-hour"), _ => label switch { "primary" => "Primary limit", "secondary" => "Secondary limit", _ => "Additional limit" } } : label);
                 percent = Math.Max(0, percent);
                 var resetDesc = Str(window, "resetDescription")?.Trim();
                 if (string.IsNullOrEmpty(resetDesc)) resetDesc = null;
@@ -354,10 +490,56 @@ internal static class CodexBar
         return local;
     }
 
+    private static readonly ConcurrentDictionary<string, string?> SnakeCaseKeys = new(StringComparer.Ordinal);
+
+    /// <summary>Populates model cost entries from Win-CodexBar's top-level summary fields when daily breakdowns are absent.</summary>
+    private static void AddSummaryModels(JsonElement item, List<(string ModelName, double Cost, long Tokens)> target)
+    {
+        var spendModels = Prop(Prop(item, "spendContract"), "models");
+        if (spendModels.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var m in spendModels.EnumerateArray())
+            {
+                var mName = (Str(m, "model") ?? Str(m, "modelName"))?.Trim();
+                if (string.IsNullOrEmpty(mName)) continue;
+                var mCost = Math.Max(0, Num(m, "costUsd") ?? Num(m, "cost") ?? 0);
+                var mTok = Math.Max(0, (long)(Num(m, "totalTokens") ?? 0));
+                if (mCost > 0 || mTok > 0) target.Add((mName, mCost, mTok));
+            }
+            if (target.Count > 0) return;
+        }
+
+        var byModel = Prop(item, "byModel");
+        if (byModel.ValueKind != JsonValueKind.Object) return;
+        var byModelTokens = Prop(item, "byModelTokens");
+        foreach (var entry in byModel.EnumerateObject())
+        {
+            var mName = entry.Name.Trim();
+            if (string.IsNullOrEmpty(mName)) continue;
+            var mCost = entry.Value.ValueKind == JsonValueKind.Number && entry.Value.TryGetDouble(out var c) && double.IsFinite(c)
+                ? Math.Max(0, c) : 0;
+            var mTok = byModelTokens.ValueKind == JsonValueKind.Object
+                && byModelTokens.TryGetProperty(entry.Name, out var tokEl)
+                && tokEl.ValueKind == JsonValueKind.Number
+                && tokEl.TryGetDouble(out var t)
+                && double.IsFinite(t)
+                ? Math.Max(0, (long)t) : 0;
+            if (mCost > 0 || mTok > 0) target.Add((mName, mCost, mTok));
+        }
+    }
+
     /// <summary>Formats an unknown provider identifier as a capitalized label.</summary>
     private static string FormatName(string id) => char.ToUpperInvariant(id[0]) + id[1..];
     /// <summary>Returns the object property <paramref name="key"/> or a default element.</summary>
-    private static JsonElement Prop(JsonElement e, string key) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(key, out var value) ? value : default;
+    private static JsonElement Prop(JsonElement e, string key)
+    {
+        if (e.ValueKind != JsonValueKind.Object) return default;
+        if (e.TryGetProperty(key, out var value)) return value;
+        // Win-CodexBar uses snake_case for usage windows and other metadata.
+        var snake = SnakeCaseKeys.GetOrAdd(key, static k =>
+            k.Any(char.IsUpper) ? JsonNamingPolicy.SnakeCaseLower.ConvertName(k) : null);
+        return snake is not null && e.TryGetProperty(snake, out value) ? value : default;
+    }
     /// <summary>Returns a string property value when present.</summary>
     private static string? Str(JsonElement e, string key) => Prop(e, key) is var value && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
     /// <summary>Returns a finite numeric property value when present.</summary>

@@ -450,7 +450,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             {
                 wakes = Wake.Count;
                 var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                var ok = await RefreshOverviewOnceAsync(() => ToolProcess.Find("codexbar"), CodexBar.ReadCostAsync, now, ct);
+                var ok = await RefreshOverviewOnceAsync(CodexBar.FindCli, CodexBar.ReadCostAsync, now, ct);
                 next = Environment.TickCount64 + (ok ? 1_200_000 : 300_000);
             }
             await Wake.Delay(TimeSpan.FromSeconds(5), ct);
@@ -533,7 +533,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             }
             if (Environment.TickCount64 >= _nextCodexBar)
             {
-                var path = ToolProcess.Find("codexbar");
+                var path = CodexBar.FindCli();
                 try
                 {
                     if (path is null)
