@@ -182,12 +182,12 @@ test('by default, rotating the Listen card away in a Smart Stack stops listening
   await expect(page.locator('.pb-listen-sign')).toBeHidden();
 });
 
-test('a media widget with Listen on carries the button and names itself to the agent', async ({ page }) => {
+test('a media widget names itself to the agent and keeps an opaque listening sign on white e-ink', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
-      display: { idleReturnSec: 0, minDwellSec: 0, switchCountdownSec: 0 },
+      display: { theme: 'white', eInk: true, idleReturnSec: 0, minDwellSec: 0, switchCountdownSec: 0 },
       pages: [
         { id: 'deck', title: 'Deck', widgets: [{ id: 'player', type: 'media', x: 0, y: 0, w: 12, h: 6, options: { listen: true, keepPlaying: true } }] },
         { id: 'music', title: 'Music', widgets: [{ id: 'n', type: 'note', x: 0, y: 0, w: 12, h: 6, options: { text: 'Music' } }] },
@@ -201,8 +201,12 @@ test('a media widget with Listen on carries the button and names itself to the a
   await page.locator('#dots .dot').nth(1).click();
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => window.__listen[0].signal?.aborted)).toBe(false);
-  await expect(page.locator('.pb-listen-sign')).toBeVisible();
-  await page.locator('.pb-listen-sign').click();
+  const sign = page.locator('.pb-listen-sign');
+  await expect(sign).toBeVisible();
+  await expect(sign).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(sign).toHaveCSS('color', 'rgb(0, 0, 0)');
+  await expect(sign).toHaveCSS('border-top-color', 'rgb(0, 0, 0)');
+  await sign.click();
   await expect.poll(() => page.evaluate(() => window.__listen[0].signal?.aborted)).toBe(true);
 });
 

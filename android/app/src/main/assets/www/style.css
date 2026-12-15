@@ -2905,6 +2905,13 @@ body[data-theme="white"] :is(.t-label, .s-label, .m-row span:last-child, .ct-n, 
 }
 .chart-swatch { display: inline-block; width: 28px; height: 8px; margin-inline-end: 4px; vertical-align: middle; }
 body[data-theme="white"] .scrub-tip { background: var(--bg); border-color: var(--line); }
+/* The listening indicator floats over card edges and artwork. Keep its surface opaque. */
+body[data-theme="white"] .pb-listen-sign,
+body.e-ink .pb-listen-sign {
+  background: var(--bg);
+  color: var(--text);
+  border-color: currentColor;
+}
 body[data-theme="white"] .mq-go { color: var(--bg); }
 body[data-theme="white"] :is(.chip, .deck-channel, .deck-button, .deck-hold, .radio-card) {
   background: var(--card-hi);
