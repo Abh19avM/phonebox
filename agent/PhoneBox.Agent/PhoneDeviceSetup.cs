@@ -61,7 +61,7 @@ public static class PhoneDeviceSetup
         var (initial, version) = cfg.GetLive();
         var c = initial.PhoneMic;
         var endpoint = string.IsNullOrWhiteSpace(c.Endpoint) ? new PhoneMicConfig().Endpoint : c.Endpoint;
-        if (!playbackDevices().Any(d => d.Contains(endpoint, StringComparison.OrdinalIgnoreCase)))
+        if (FindPlaybackDevice(playbackDevices(), d => d, endpoint) is null)
             return new(false, $"No playback device named like \"{endpoint}\". Install a virtual cable such as VB-CABLE ({CableUrl}), restart the computer, then press Set up again.");
 
         var have = new[] { c.ServerPath, ManagedServerPath(cfg), Path.Combine(AppContext.BaseDirectory, "scrcpy-server") }
@@ -85,6 +85,37 @@ public static class PhoneDeviceSetup
 
         return Save(cfg, version, x => { x.PhoneMic.Enabled = true; x.PhoneMic.ServerPath = serverPath; },
             "Phone mic is on. Connect the phone through adb (USB or Android's wireless debugging); apps pick the cable's other end (for VB-CABLE: CABLE Output) as their microphone.");
+    }
+
+    /// <summary>
+    /// Picks the best matching playback device for <paramref name="query"/>: exact match, then prefix at a non-alphanumeric
+    /// boundary (so "CABLE Input" prefers "CABLE Input (VB-Audio Virtual Cable)" over "Hi-Fi Cable Input"), then substring.
+    /// </summary>
+    internal static T? FindPlaybackDevice<T>(IEnumerable<T> devices, Func<T, string> nameOf, string query)
+    {
+        var q = query.Trim();
+        if (q.Length == 0) return default;
+        T? prefix = default;
+        T? substring = default;
+        var hasPrefix = false;
+        var hasSubstring = false;
+        foreach (var item in devices)
+        {
+            var name = nameOf(item);
+            if (name.Equals(q, StringComparison.OrdinalIgnoreCase)) return item;
+            if (!hasPrefix && name.StartsWith(q, StringComparison.OrdinalIgnoreCase) &&
+                (name.Length == q.Length || !char.IsLetterOrDigit(name[q.Length])))
+            {
+                prefix = item;
+                hasPrefix = true;
+            }
+            else if (!hasSubstring && name.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                substring = item;
+                hasSubstring = true;
+            }
+        }
+        return hasPrefix ? prefix : substring;
     }
 
     /// <summary>The names of the active playback devices.</summary>

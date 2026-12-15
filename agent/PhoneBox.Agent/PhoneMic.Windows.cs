@@ -6,8 +6,8 @@ using NAudio.Wave;
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// The phone mic's playback: WASAPI shared mode on the first active render endpoint whose name contains the configured
-/// text ("CABLE Input"), whatever the default device is. Windows converts 48 kHz stereo s16 to the device's mix format.
+/// The phone mic's playback: WASAPI shared mode on the best active render endpoint matching the configured text
+/// ("CABLE Input"), whatever the default device is. Windows converts 48 kHz stereo s16 to the device's mix format.
 /// </summary>
 internal sealed class WasapiPcmOutput : IPcmOutput, IWaveProvider
 {
@@ -25,7 +25,7 @@ internal sealed class WasapiPcmOutput : IPcmOutput, IWaveProvider
         _buffer = buffer;
         using var devices = new MMDeviceEnumerator();
         var all = devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).ToList();
-        var match = all.FirstOrDefault(d => d.FriendlyName.Contains(name, StringComparison.OrdinalIgnoreCase));
+        var match = PhoneDeviceSetup.FindPlaybackDevice(all, d => d.FriendlyName, name);
         // every handle but the one kept is released, also when none matched (this is retried every few seconds)
         foreach (var d in all.Where(d => d != match)) d.Dispose();
         _device = match ?? throw new IOException($"no active playback device named like \"{name}\"");

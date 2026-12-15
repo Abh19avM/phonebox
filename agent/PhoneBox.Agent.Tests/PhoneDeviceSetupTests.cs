@@ -130,4 +130,19 @@ public class PhoneDeviceSetupTests : IDisposable
         using var unbounded = new HttpClient(new Answer(new Endless(10L * 1024 * 1024)));
         await Assert.ThrowsAsync<InvalidDataException>(() => PhoneDeviceSetup.DownloadAsync(unbounded, PhoneDeviceSetup.ServerUrl, CancellationToken.None));
     }
+
+    [Fact]
+    public void CableInputPrefersVbCableOverHiFiCable()
+    {
+        var devices = new[]
+        {
+            "Speakers (Realtek(R) Audio)",
+            "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)",
+            "CABLE Input (VB-Audio Virtual Cable)",
+        };
+        Assert.Equal("CABLE Input (VB-Audio Virtual Cable)", PhoneDeviceSetup.FindPlaybackDevice(devices, d => d, "CABLE Input"));
+        Assert.Equal("Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)", PhoneDeviceSetup.FindPlaybackDevice(devices, d => d, "Hi-Fi Cable Input"));
+        Assert.Equal("Speakers (Realtek(R) Audio)", PhoneDeviceSetup.FindPlaybackDevice(devices, d => d, "Realtek"));
+        Assert.Null(PhoneDeviceSetup.FindPlaybackDevice(devices, d => d, "Missing"));
+    }
 }
