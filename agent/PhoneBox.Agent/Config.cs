@@ -290,11 +290,12 @@ public sealed class AgentConfig
     };
 
 
-    /// <summary>Ending processes is allowed when an enabled page has a processes widget that allows it.</summary>
-    public IEnumerable<WidgetConfig> Widgets(bool enabledPagesOnly = false) => Pages.Where(p => !enabledPagesOnly || p.Enabled)
-        .SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled)
+    /// <summary>Include disabled stack cards only when looking for saved content to keep.</summary>
+    public IEnumerable<WidgetConfig> Widgets(bool enabledPagesOnly = false, bool includeDisabledCards = false) => Pages.Where(p => !enabledPagesOnly || p.Enabled)
+        .SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => includeDisabledCards || c.Enabled)
             .Select(c => new WidgetConfig { Type = c.Type, Options = c.Options })));
 
+    /// <summary>Ending processes is allowed when an enabled page has a processes widget that allows it.</summary>
     public bool AllowKill() => Widgets(enabledPagesOnly: true)
         .Any(w => w.Type == "processes" && w.Bool("allowKill") != false);
 

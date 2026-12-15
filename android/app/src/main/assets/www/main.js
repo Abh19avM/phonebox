@@ -1213,7 +1213,7 @@ function holdToRun(b, tap, hold) {
 /** Shows another shortcut's face on a key: a cycle key shows the key that ran last, with its icon (emoji, program icon or
  *  upload) and name; the key's own picture is taken off. Shown with the key's own shortcut it restores the key's face. */
 export function setKeyFace(b, s, cover = false) {
-  b._shortcutIconAttempt = null;
+  b._panelPictureAttempt = null;
   b.dataset.face = s.id === b.dataset.id ? '' : s.id;
   b.querySelectorAll('.k-bg, .k-shade').forEach((n) => n.remove());
   b.classList.remove('k-cover', ...ICON_SIZE_CLASSES);
@@ -1231,14 +1231,33 @@ export function setKeyFace(b, s, cover = false) {
  *  with it. `upload`: the picture the agent serves is an upload, so the key's icon size applies to it (k-icon-up); a
  *  program's own icon is not resized. */
 function applyShortcutIcon(b, icon, id, rev, cover, upload) {
+  // The WebView keeps decoded pictures by URL (#1346). The revision changes when settings replace or remove the picture.
+  const url = `${API}/shortcuts/icon?id=${encodeURIComponent(id)}&v=${encodeURIComponent(String(rev))}`;
+  loadPanelPicture(b, url, (img, asCover) => {
+    if (asCover) {
+      img.className = 'k-bg';
+      img.alt = '';
+      b.prepend(img, h('span', 'k-shade'));
+      b.classList.add('k-cover');
+    } else {
+      icon.replaceChildren(img);
+      icon.classList.add('k-icon-img');
+      icon.classList.toggle('k-icon-up', !cover && upload === true);
+    }
+  }, cover);
+}
+
+// Both output buttons and shortcut keys may stay mounted across an outage. Retry only interrupted
+// requests after settings arrive, leaving the label or built-in icon in place until the image loads.
+export function loadPanelPicture(b, url, show, cover = false) {
   const request = appliedConfigRequest;
   const offlineAtStart = online === false;
   const offlineGenerationAtStart = offlineGeneration;
   const attempt = { retry: null };
-  b._shortcutIconAttempt = attempt;
-  const current = () => b._shortcutIconAttempt === attempt;
+  b._panelPictureAttempt = attempt;
+  const current = () => b._panelPictureAttempt === attempt;
   const canRetry = () => b.isConnected && appliedConfigRequest > request;
-  const retry = () => applyShortcutIcon(b, icon, id, rev, cover, upload);
+  const retry = () => loadPanelPicture(b, url, show, cover);
   const interrupted = () => offlineAtStart || offlineGeneration !== offlineGenerationAtStart;
   let failedBeforeState = false;
   const retryAfterInterruption = () => {
@@ -1256,24 +1275,13 @@ function applyShortcutIcon(b, icon, id, rev, cover, upload) {
     }
     return false;
   };
-  // The WebView keeps decoded pictures by URL (#1346). The revision changes when settings replace or remove the picture.
-  const url = `${API}/shortcuts/icon?id=${encodeURIComponent(id)}&v=${encodeURIComponent(String(rev))}`;
   const load = (asCover) => {
     const img = new Image();
     img.onload = () => {
       if (!current()) return;
       // The fallback may finish after reconnect made the uploaded cover available again.
       if (cover && !asCover && retryAfterInterruption()) return;
-      if (asCover) {
-        img.className = 'k-bg';
-        img.alt = '';
-        b.prepend(img, h('span', 'k-shade'));
-        b.classList.add('k-cover');
-      } else {
-        icon.replaceChildren(img);
-        icon.classList.add('k-icon-img');
-        icon.classList.toggle('k-icon-up', !cover && upload === true);
-      }
+      show(img, asCover);
     };
     img.onerror = () => {
       if (!current()) return;
@@ -4838,8 +4846,7 @@ export async function loadConfig() {
       }
       loadWeather();
     }
-    // A settings change can leave the existing keys mounted with failed image requests.
-    pager.querySelectorAll('.key').forEach((key) => key._shortcutIconAttempt?.retry?.());
+    pager.querySelectorAll('.key, .deck-chooser .deck-button').forEach(b => b._panelPictureAttempt?.retry?.());
   } catch (_) {}
 }
 

@@ -21,6 +21,7 @@ async function openSettings(page, holdPicture = false, pictureBody = PICTURE) {
       if (target.includes('/api/config')) return Promise.resolve(new Response(JSON.stringify(uploads), { headers: { 'Content-Type': 'application/json' } }));
       // the editor's own upload: this very picture replaces the card's, without rebuilding the grid
       if (target.includes('/api/settings/shortcut-icon')) {
+        if (options.method === 'POST') window.__uploadType = new Request(url, options).headers.get('Content-Type');
         uploads.config.shortcuts[0].iconUpload = options.method !== 'DELETE';
         return Promise.resolve(new Response(JSON.stringify({ version: 1 }), { headers: { 'Content-Type': 'application/json' } }));
       }
@@ -175,4 +176,15 @@ test('removing an upload clears the custom preview even when the program has its
   await cards.nth(1).click();
   await cards.first().click();
   await expect(preview).toBeHidden();
+});
+
+test('shortcut icon uploads recognize an SVG without a browser-provided file type', async ({ page }) => {
+  await openSettings(page);
+  await page.locator('#editor input[type=file]').evaluate((input, svg) => {
+    const data = new DataTransfer();
+    data.items.add(new File([svg], 'icon.SVG'));
+    input.files = data.files;
+    input.dispatchEvent(new Event('change'));
+  }, PICTURE);
+  expect(await page.evaluate(() => window.__uploadType)).toBe('image/svg+xml');
 });

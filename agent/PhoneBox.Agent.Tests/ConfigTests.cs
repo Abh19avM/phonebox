@@ -1120,6 +1120,7 @@ public class LanTests
     [InlineData("/api/shortcuts/test", false)]
     [InlineData("/api/shortcuts/icon", true)]
     [InlineData("/api/settings/shortcut-icon", false)]
+    [InlineData("/api/settings/output-icon", false)]
     [InlineData("/api/claude/hook", false)]
     [InlineData("/api/codex/hook", false)]
     [InlineData("/api/hooks/copilot/permission", true)]

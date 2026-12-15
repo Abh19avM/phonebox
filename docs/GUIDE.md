@@ -35,6 +35,10 @@ choose **Mute only** under **Layout**. It fits a 2×2 tile and shows the selecte
 **Device** blank to follow the computer's default microphone, or choose a specific input. You can also switch
 the Microphone widget on the **Audio deck** template to this layout.
 
+To give each output a picture, select **Output selection** in **Settings → Pages**. Under **Devices to show**,
+use the icon button beside an output to pick a built-in icon or upload a PNG, WEBP or SVG (up to 512 KB).
+Leave the boxes unticked to keep showing all devices. Save to see the icons alongside the labels.
+
 The audio device list, microphone controls, per-application volume, balance and switching the default device use
 Windows Core Audio on Windows and `pactl` on Linux (PulseAudio, or PipeWire through pipewire-pulse); on macOS, and on
 Linux without `pactl`, the deck controls the system output's volume and mute and the media player, and those widgets

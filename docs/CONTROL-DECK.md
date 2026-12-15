@@ -201,6 +201,11 @@ from music to headset mode). A ticked device that is not connected is skipped, a
 ticked and marked unavailable; when none of the ticked devices is connected the widget says so. Tick the device again
 after a driver update.
 
+**Output selection** also has an icon button beside each device. Pick a built-in icon or upload a PNG, WEBP or SVG
+(up to 512 KB), then save. The picture appears alongside the device label. **Remove** returns to text only.
+Icons belong to this widget and follow the same device ids as the checklist. Choosing an icon does not tick a device.
+The agent keeps uploads under `icons/outputs` in the settings folder and removes unused pictures on the next save.
+
 Listening is an explicit desktop opt-in and a user-started phone action. It streams default-output loopback PCM to the
 phone (on Linux the default output's monitor through `parec`, on PipeWire only, as 16-bit stereo; silence is not sent), stops when its widget leaves view, and allows at most two listeners. A Listen widget with **Keep playing on other pages** on (off by default) instead keeps playing while another page is shown — still stopping when the panel is hidden — and the panel shows a 🎧 sign while it plays: tap the sign or any Listen button to stop. The media (Now Playing) widget can carry the same button in its volume row with its **Listen to PC audio** option on (the agent then authorizes that widget by name only with the option on, and its own **Keep playing on other pages** option decides the same way). The agent streams only to a phone that shows a Listen to PC audio widget on an enabled page, and a slow phone gets the newest audio (old packets are dropped) rather than a growing delay. On Linux the opt-in is its own switch (`controls.linuxListening`, off by default), and KDE Plasma's tray shows the capture as microphone use. Enabling it does not reroute other apps.
 On Windows, **Settings › Control Deck › Output to listen to** can pick another playback device, for example a virtual

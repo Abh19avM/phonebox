@@ -1,0 +1,28 @@
+// Output selection, per-device icons (#1622).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "s.output.icon": "Output icon", "s.output.iconHint": "PNG, WEBP or SVG, up to 512 KB." } },
+  "tr": { "strings": { "s.output.icon": "Çıkış simgesi", "s.output.iconHint": "PNG, WEBP veya SVG, en fazla 512 KB." } },
+  "de": { "strings": { "s.output.icon": "Ausgabesymbol", "s.output.iconHint": "PNG, WEBP oder SVG, maximal 512 KB." } },
+  "fr": { "strings": { "s.output.icon": "Icône de sortie", "s.output.iconHint": "PNG, WEBP ou SVG, 512 Ko maximum." } },
+  "es": { "strings": { "s.output.icon": "Icono de salida", "s.output.iconHint": "PNG, WEBP o SVG, hasta 512 KB." } },
+  "it": { "strings": { "s.output.icon": "Icona di uscita", "s.output.iconHint": "PNG, WEBP o SVG, fino a 512 KB." } },
+  "pt": { "strings": { "s.output.icon": "Ícone de saída", "s.output.iconHint": "PNG, WEBP ou SVG, até 512 KB." } },
+  "pt-BR": { "strings": { "s.output.icon": "Ícone de saída", "s.output.iconHint": "PNG, WEBP ou SVG, até 512 KB." } },
+  "ro": { "strings": { "s.output.icon": "Pictogramă de ieșire", "s.output.iconHint": "PNG, WEBP sau SVG, maximum 512 KB." } },
+  "nl": { "strings": { "s.output.icon": "Uitvoerpictogram", "s.output.iconHint": "PNG, WEBP of SVG, maximaal 512 KB." } },
+  "pl": { "strings": { "s.output.icon": "Ikona wyjścia", "s.output.iconHint": "PNG, WEBP lub SVG, maksymalnie 512 KB." } },
+  "ru": { "strings": { "s.output.icon": "Значок устройства вывода", "s.output.iconHint": "PNG, WEBP или SVG, до 512 КБ." } },
+  "el": { "strings": { "s.output.icon": "Εικονίδιο εξόδου", "s.output.iconHint": "PNG, WEBP ή SVG, έως 512 KB." } },
+  "vi": { "strings": { "s.output.icon": "Biểu tượng đầu ra", "s.output.iconHint": "PNG, WEBP hoặc SVG, tối đa 512 KB." } },
+  "zh": { "strings": { "s.output.icon": "输出设备图标", "s.output.iconHint": "PNG、WEBP 或 SVG，最大 512 KB。" } },
+  "ja": { "strings": { "s.output.icon": "出力デバイスのアイコン", "s.output.iconHint": "PNG、WEBP、SVG 形式で 512 KB まで。" } },
+  "ko": { "strings": { "s.output.icon": "출력 장치 아이콘", "s.output.iconHint": "PNG, WEBP 또는 SVG, 최대 512 KB." } },
+  "id": { "strings": { "s.output.icon": "Ikon keluaran", "s.output.iconHint": "PNG, WEBP, atau SVG, maksimal 512 KB." } },
+  "th": { "strings": { "s.output.icon": "ไอคอนอุปกรณ์เสียงออก", "s.output.iconHint": "PNG, WEBP หรือ SVG ขนาดไม่เกิน 512 KB" } },
+  "uk": { "strings": { "s.output.icon": "Піктограма пристрою виведення", "s.output.iconHint": "PNG, WEBP або SVG, до 512 КБ." } },
+  "hi": { "strings": { "s.output.icon": "आउटपुट का आइकन", "s.output.iconHint": "PNG, WEBP या SVG, अधिकतम 512 KB।" } },
+  "cs": { "strings": { "s.output.icon": "Ikona výstupu", "s.output.iconHint": "PNG, WEBP nebo SVG, nejvýše 512 kB." } },
+  "ar": { "strings": { "s.output.icon": "أيقونة جهاز الإخراج", "s.output.iconHint": "PNG أو WEBP أو SVG، بحد أقصى 512 كيلوبايت." } },
+  "fa": { "strings": { "s.output.icon": "نماد دستگاه خروجی", "s.output.iconHint": "PNG، WEBP یا SVG، حداکثر ۵۱۲ کیلوبایت." } },
+  "zh-Hant": { "strings": { "s.output.icon": "輸出裝置圖示", "s.output.iconHint": "PNG、WEBP 或 SVG，最大 512 KB。" } }
+}));

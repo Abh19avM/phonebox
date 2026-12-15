@@ -219,3 +219,37 @@ for (const { cover, lateFailure, fallbackTiming, changeIdleTimeout, lateOfflineS
     expect(imageRequests).toEqual([...expectedBeforeReconnect, { upload: cover ? 'true' : null, status: 200 }]);
   });
 }
+
+test('an output picture recovers after a disconnect without rebuilding the chooser', async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  let requests = 0;
+  await page.route('**/agent/api/shortcuts/icon?*', async route => {
+    if (++requests === 1) {
+      await held;
+      return route.fulfill({ status: 502, headers: { 'Cache-Control': 'no-store' } });
+    }
+    return route.fulfill({ contentType: 'image/svg+xml', body: UPLOAD });
+  });
+  await page.addInitScript(config => localStorage.setItem('pb-demo-config', JSON.stringify(config)), {
+    night: { enabled: false }, shortcuts: [],
+    pages: [{ id: 'outputs', title: 'Outputs', widgets: [{ id: 'out', type: 'audio-outputs', x: 0, y: 0, w: 6, h: 4,
+      options: { outputIcons: { speaker: 'b'.repeat(64) } } }] }],
+  });
+  await page.goto('/panel/', { waitUntil: 'domcontentloaded' });
+  const speaker = page.getByRole('button', { name: 'Desk speakers', exact: true });
+  await expect.poll(() => requests).toBe(1);
+  await expect(speaker).toHaveText('Desk speakers');
+  const original = await speaker.elementHandle();
+  // The first request reports its error after the panel has already reconnected and read unchanged settings.
+  await page.evaluate(async () => {
+    const panel = await import('/panel/main.js');
+    panel.setOnline(false);
+    panel.setOnline(true);
+    await panel.loadConfig();
+  });
+  release();
+  await expect(speaker.locator('img')).toBeVisible();
+  expect(await original.evaluate(el => el.isConnected)).toBe(true);
+  expect(requests).toBe(2);
+});

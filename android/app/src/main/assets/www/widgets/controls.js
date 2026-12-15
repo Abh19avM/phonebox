@@ -1,4 +1,4 @@
-import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
+import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -296,6 +296,25 @@ function audioView(box, options, mode) {
   };
 }
 
+// Keep the original text-only button until a picture loads. Neither a missing file nor an unknown
+// icon should cost the user the device label or leave a broken image in the chooser.
+function outputIcon(button, value) {
+  if (typeof value !== 'string' || !value) return;
+  const show = picture => {
+    button.classList.add('deck-output-icon');
+    button.replaceChildren(picture, h('span', '', button.textContent));
+  };
+  if (/^[a-f0-9]{64}$/.test(value)) {
+    loadPanelPicture(button, API + '/shortcuts/icon?output=true&id=' + value, img => {
+      img.alt = '';
+      show(img);
+    });
+  } else {
+    const name = emojiIcon(value);
+    if (typeof name === 'string') show(icon(name));
+  }
+}
+
 function chooser(box, options, which) {
   const layout = ['horizontal', 'grid', 'vertical'].includes(options.layout) ? options.layout : 'vertical';
   const list = h('div', `deck-list deck-chooser deck-chooser-${layout}`); box.append(list);
@@ -307,7 +326,7 @@ function chooser(box, options, which) {
     const name = line.slice(0, separator).trim(), label = line.slice(separator + 1).trim();
     if (name && label) labels.set(name, label);
   }
-  let signature = '';
+  let signature = '', selection;
   return data => {
     // the system output is listed on every system, but only a full audio backend can switch the default device
     if ((which === 'input' || which === 'output') && onlyOnWindows(data)) {
@@ -329,17 +348,31 @@ function chooser(box, options, which) {
       ? data.audio?.defaults?.[which+':'+roleIndex] : items.find(d => d.default || d.state === 'Active')?.id;
     // filtered after the default is found, so a hidden default device is not replaced by a shown one
     if (want.length) items = items.filter(d => want.includes(d.id));
-    const key = JSON.stringify([items.map(i => [i.id, i.name]), chosen, layout, [...labels], want]); if (key === signature) return; signature = key;
+    // Switching the default only changes the pressed state. Keep loaded pictures and focus in place.
+    const icons = which === 'output' ? options.outputIcons : null;
+    const key = JSON.stringify([items.map(i => [i.id, i.name]), layout, [...labels], want, icons]);
+    const mark = (button, selected) => {
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    };
+    if (key === signature) {
+      if (chosen !== selection) items.forEach((item, i) => mark(list.children[i], item.id === chosen));
+      selection = chosen;
+      return;
+    }
+    signature = key;
+    selection = chosen;
     if (!items.length && want.length) { empty(list, tp('None of the picked devices is connected')); return; }
     if (!items.length) { empty(list, which === 'media' ? tp('Start a media player on the computer') : tp('No compatible devices found')); return; }
     list.replaceChildren(...items.map(item => {
       const b = button(labels.get(item.name) || item.name, async () => {
         if (which === 'media') store.set('control-player', item.id);
         else await deckCommand(which === 'plans' ? 'power-plan' : 'default', { id: item.id, op:role });
-        signature = '';
       }, item.name);
       b.title = item.name;
-      b.classList.toggle('selected', item.id === chosen); b.setAttribute('aria-pressed', String(item.id === chosen)); return b;
+      if (icons) outputIcon(b, icons[item.id]);
+      mark(b, item.id === chosen);
+      return b;
     }));
   };
 }

@@ -15,6 +15,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   settings page in your browser; other requests get the settings without them. This is not a login: a program running on
   this computer can imitate the page (see [SECURITY.md](SECURITY.md)). Private addresses you enter (calendars, feeds,
   cameras with their passwords) and your shortcuts' commands are not left out.
+- **Output selection pictures** are stored in `icons/outputs` next to `config.json` and shared only with your
+  connected phone or paired browser panel when a saved widget uses them.
 - **Wallpaper and page pictures**: the wallpaper (Settings › Display) and the pictures you choose for a page's photo
   background (Settings › Pages, **A picture for this page**) are kept next to `config.json` (`wallpaper.<ext>` and
   `page-pictures/<page id>.<ext>`) and sent only to your own phone over USB or the paired Wi-Fi link: the wallpaper

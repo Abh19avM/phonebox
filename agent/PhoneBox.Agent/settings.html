@@ -183,6 +183,15 @@ input[type=search] { background: var(--panel-2); border: 1px solid var(--line); 
 .canvas .cell.drop-ok { background: color-mix(in srgb, var(--accent) 38%, transparent); }
 .canvas .cell.drop-no { background: color-mix(in srgb, var(--danger) 30%, transparent); }
 .opts { display: flex; flex-wrap: wrap; gap: 6px 4px; align-items: center; }
+.output-devices { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.output-device { display: flex; align-items: center; justify-content: space-between; }
+.output-device .check { min-width: 0; overflow-wrap: anywhere; }
+.output-device img, .output-devices .ico { width: 18px; height: 18px; object-fit: contain; }
+.output-device .btn .ico:last-child { width: 12px; }
+.output-picker { border: 1px solid var(--line); border-radius: 9px; padding: 8px; margin-top: 5px; }
+.output-picker .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(32px, 1fr)); gap: 4px; margin-bottom: 6px; }
+.output-picker .icon-btn { width: 100%; }
+.output-picker [aria-pressed=true] { color: var(--accent); border-color: currentColor; }
 textarea { width: 100%; resize: vertical; }
 [hidden] { display: none !important; }
 /* Settings › Plugins: one block per installed plugin, and the install review dialog (#40) */
@@ -1804,6 +1813,7 @@ codex</pre>
 <script src="../panel/locale-zz-sonix.js"></script>
 <script src="../panel/locale-zz-ring-pages.js"></script>
 <script src="../panel/locale-zz-page-animations.js"></script>
+<script src="../panel/locale-zz-output-icons.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -3423,7 +3433,7 @@ function renderStackWidgetsOption(w, o) {
                 // a card that turned into a web page by address can no longer ask: it must not stay hidden for good
                 syncAttentionRows();
                 save(false);
-              }),
+              }, { parent: w, cardId: item.id, option: o }),
             ])
           : [h('p', { class: 'hint', style: { margin: '2px 0 0', fontSize: '12px' } }, tc('This widget has no additional settings.'))])
       );
@@ -3488,7 +3498,120 @@ function renderStackWidgetsOption(w, o) {
   );
 }
 
-function optionField(w, o, onValChange) {
+// Store the same emoji as shortcut keys. A picture is addressed by its content hash, never by a device name.
+// Draft pictures are only served to the panel after Save, so preview the local file until then.
+const outputPreviews = new Map();
+const outputChoices = ['🔊', '🎧', '🖥', '📺', '💻', '📱', '🎮', '🎵', '📻', '🔌', '📽', '🎹'];
+// Some browsers don't know the system's file associations. Give the upload and its local preview
+// the same type. The agent still checks the contents before accepting the picture.
+function iconPicture(file) {
+  if (!file || (file.type && file.type !== 'application/octet-stream')) return file;
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.png')) return file.slice(0, file.size, 'image/png');
+  if (name.endsWith('.webp')) return file.slice(0, file.size, 'image/webp');
+  if (name.endsWith('.svg')) return file.slice(0, file.size, 'image/svg+xml');
+  return file;
+}
+
+// Rows and stack card editors are rebuilt on refresh. Keep each device's edit counter on the
+// owning widget so choosing then removing an icon still supersedes an earlier upload.
+const outputEdits = new WeakMap();
+function outputEdit(w, stack, id) {
+  const owner = stack?.parent || w;
+  if (!outputEdits.has(owner)) outputEdits.set(owner, new Map());
+  const edits = outputEdits.get(owner);
+  const key = JSON.stringify([stack?.cardId, id]);
+  if (!edits.has(key)) edits.set(key, { revision: 0 });
+  return edits.get(key);
+}
+function outputDeviceRow(check, name, value, edit, choose) {
+  const title = t('s.output.icon') + ' · ' + name;
+  const picker = h('div', { class: 'output-picker', hidden: true });
+  const toggle = h('button', { class: 'btn sm', type: 'button', title, 'aria-label': title, 'aria-expanded': 'false',
+    onclick: () => { picker.hidden = !picker.hidden; toggle.setAttribute('aria-expanded', String(!picker.hidden)); } });
+  const select = (next) => {
+    edit.revision++;
+    choose(next, !toggle.isConnected, value);
+    if (!toggle.isConnected) return;
+    value = next || undefined;
+    if (!toggle.disabled) toggle.focus();
+    picker.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    render(next);
+  };
+  const file = h('input', { type: 'file', hidden: true, accept: '.png,.webp,.svg,image/png,image/webp,image/svg+xml', onchange: () => {
+    const picture = iconPicture(file.files[0]);
+    file.value = '';
+    if (!picture) return;
+    const draft = cfg;
+    const revision = ++edit.revision;
+    const current = () => draft === cfg && revision === edit.revision;
+    toggle.disabled = true;
+    picker.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    queuePicture(async () => {
+      try {
+        if (!current()) return;
+        const headers = cfgVersion ? { 'X-Config-Version': cfgVersion } : {};
+        const res = await fetch('/api/settings/output-icon', { method: 'POST', headers, body: picture });
+        const j = await res.json().catch(() => ({}));
+        if (!current()) return;
+        if (!res.ok || !/^[a-f0-9]{64}$/.test(j.id)) throw new Error(j.error || t('s.k.uploadFailed'));
+        if (!outputPreviews.has(j.id)) outputPreviews.set(j.id, URL.createObjectURL(picture));
+        select(j.id);
+      } finally {
+        toggle.disabled = false;
+        if (draft === cfg && document.activeElement === document.body) toggle.focus();
+      }
+    });
+  } });
+  function render(current) {
+    let preview = icon('image');
+    if (outputChoices.includes(current)) preview = emo(current);
+    else if (typeof current === 'string' && /^[a-f0-9]{64}$/.test(current)) {
+      preview = h('img', { alt: '', src: outputPreviews.get(current) || '/api/shortcuts/icon?output=true&id=' + current,
+        onerror: (e) => e.target.replaceWith(icon('image')) });
+    }
+    toggle.replaceChildren(preview, icon('chevron-down'));
+    picker.replaceChildren(h('div', { class: 'opts' }, outputChoices.map((symbol) =>
+      h('button', { type: 'button', class: 'icon-btn', title: symbol, 'aria-label': symbol, 'aria-pressed': String(symbol === current),
+        onclick: () => select(symbol) }, emo(symbol)))),
+      h('div', { class: 'row' }, file,
+        h('button', { type: 'button', class: 'btn sm', onclick: () => file.click() }, t('s.k.upload') + '…'),
+        h('button', { type: 'button', class: 'btn sm', disabled: !current, onclick: () => select(null) }, t('s.k.remove')),
+        h('span', { class: 'hint' }, t('s.output.iconHint'))));
+  }
+  render(value);
+  return h('div', {}, h('div', { class: 'output-device' }, check, toggle), picker);
+}
+
+function outputIconMap(widget) {
+  const map = widget.options?.outputIcons;
+  return new Map(map && typeof map === 'object' && !Array.isArray(map) ? Object.entries(map) : []);
+}
+
+// A slow upload can outlive its inspector. Never call the old stack editor's save callback: it would
+// write back its entire snapshot, undoing any card moves, removals or changes made in the meantime.
+function finishDetachedOutputUpload(page, output, stack, id, previous, next) {
+  const original = stack?.parent || output;
+  if (!cfg.pages.includes(page)) return;
+  // New widgets have no id until the first save.
+  const widget = page.widgets.find(w => original.id ? w.id === original.id : w === original);
+  if (!widget || widget.type !== original.type) return;
+  const cards = stack && getStackItems(widget, stack.option);
+  const target = stack ? cards.find(card => card.id === stack.cardId) : widget;
+  if (target?.type !== 'audio-outputs') return;
+  const icons = outputIconMap(target);
+  if (icons.get(id) !== previous) return; // a newer choice wins
+  icons.set(id, next);
+  if (stack) {
+    target.options = { ...target.options, outputIcons: Object.fromEntries(icons) };
+    setWOpt(widget, stack.option.key, cards);
+  } else setWOpt(widget, 'outputIcons', Object.fromEntries(icons));
+  if (curPage()?.widgets[selWidget] === widget) renderInspector();
+}
+
+function optionField(w, o, onValChange, stack) {
   if (o.type === 'stack-widgets' || (w.type === 'stack' && o.key === 'widgets')) {
     return renderStackWidgetsOption(w, o);
   }
@@ -3632,17 +3755,32 @@ function optionField(w, o, onValChange) {
       // A picked device that is not connected now stays in the list, ticked and marked unavailable, so saving does not
       // drop it and it can still be unticked. Before the agent answers (or when it cannot), the saved ids are listed.
       const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? [...new Set(x.filter((id) => typeof id === 'string' && id))] : []; };
-      const list = h('div', { class: 'opts' });
+      const outputs = w.type === 'audio-outputs' && o.group === 'output';
+      const list = h('div', { class: outputs ? 'output-devices' : 'opts' });
+      const page = curPage();
+      let devices;
       // read the stored value on every change: the inspector is not rebuilt between two ticks
-      const row = (id, text) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(id), onchange: (e) => {
+      const check = (id, text) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(id), onchange: (e) => {
         const next = cur().filter((x) => x !== id);
         if (e.target.checked) next.push(id);
         set(o.key, next);
       } }), text);
       const render = (items) => {
         const live = new Set((items || []).map((item) => item.id));
+        devices = items;
+        const icons = outputs ? outputIconMap(w) : new Map();
+        const row = (id, text) => outputs ? outputDeviceRow(check(id, text), text, icons.get(id), outputEdit(w, stack, id), (next, replaced, previous) => {
+          if (!list.isConnected) return finishDetachedOutputUpload(page, w, stack, id, previous, next);
+          const updated = outputIconMap(w);
+          if (replaced && updated.get(id) !== previous) return;
+          if (next) updated.set(id, next); else updated.delete(id);
+          set('outputIcons', updated.size ? Object.fromEntries(updated) : undefined);
+          if (replaced) render(devices); // Refresh replaced the rows while the file was in flight
+        }) : check(id, text);
+        // An unplugged output may have an icon without being checked. Keep it editable without filtering the list.
+        const known = new Set([...cur(), ...icons.keys()]);
         list.replaceChildren(...(items || []).map((item) => row(item.id, item.name || item.id)),
-          ...cur().filter((id) => !live.has(id)).map((id) => row(id, items ? t('s.js.unavailable') + ' ' + id : id)));
+          ...[...known].filter((id) => !live.has(id)).map((id) => row(id, items ? t('s.js.unavailable') + ' ' + id : id)));
       };
       let seq = 0;
       const load = async () => {
@@ -6619,6 +6757,8 @@ let deckIcons = null;
 let deckUploadsRetry = 0;
 const DECK_UPLOADS_RETRY_MS = 10000;
 function forgetDeckPics() {
+  for (const url of outputPreviews.values()) URL.revokeObjectURL(url);
+  outputPreviews.clear();
   for (const p of deckPics.values()) if (p.url) URL.revokeObjectURL(p.url);
   deckPics.clear();
   deckUploads = null;
@@ -6816,7 +6956,7 @@ function customIconField(s) {
   refresh();
   const file = h('input', { type: 'file', accept: '.png,.webp,.svg,image/png,image/webp,image/svg+xml', style: { display: 'none' },
     onchange: async (e) => {
-      const f = e.target.files[0];
+      const f = iconPicture(e.target.files[0]);
       e.target.value = '';
       if (!f) return;
       try {

@@ -293,6 +293,72 @@ test('audio device selectors support compact layouts and exact-name labels', asy
   await expect(chooser.getByRole('button', { name: 'Headphones', exact: true })).toHaveText('🎧');
 });
 
+test('icons chosen in the Pages editor survive Save and fit a compact vertical output selector', async ({ page }) => {
+  await show(page, 'audio-outputs', {}, { w: 3, h: 2 });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/settings/#pages');
+  await page.locator('#canvas .wb').first().click();
+  const editor = page.locator('#inspector .output-devices');
+  for (const [device, symbol] of [['Desk speakers', '🔊'], ['Headphones', '🎧']]) {
+    await editor.getByRole('button', { name: new RegExp(device) }).click();
+    await editor.getByRole('button', { name: symbol }).click();
+  }
+  await page.locator('#save').click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.outputIcons?.headphones);
+  await page.setViewportSize({ width: 780, height: 360 });
+  await page.goto('/panel/');
+  const list = page.locator('.deck-chooser-vertical');
+  await expect(list.locator('.deck-output-icon svg')).toHaveCount(2);
+  expect(await list.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+});
+
+test('output icons follow endpoint ids and keep labels, selection and switching in every layout', async ({ page }) => {
+  for (const layout of ['vertical', 'horizontal', 'grid']) {
+    await show(page, 'audio-outputs', { layout, outputIcons: { headphones: '🎧', speaker: '🔊' }, labels: 'Desk speakers = Desk' }, { w: 4, h: 3 });
+    const speakers = page.getByRole('button', { name: 'Desk speakers', exact: true });
+    const headphones = page.getByRole('button', { name: 'Headphones', exact: true });
+    await expect(speakers).toHaveText('Desk');
+    await expect(speakers.locator('svg[data-icon="volume-2"]')).toBeVisible();
+    await expect(headphones.locator('svg[data-icon="headphones"]')).toBeVisible();
+    await expect(speakers).toHaveAttribute('aria-pressed', 'true');
+    await headphones.click();
+    await expect(headphones).toHaveAttribute('aria-pressed', 'true');
+    await expect(headphones.locator('svg')).toBeVisible();
+  }
+});
+
+test('switching outputs keeps the loaded picture in place', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/shortcuts/icon?*', route => {
+    requests++;
+    return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>' });
+  });
+  await show(page, 'audio-outputs', { outputIcons: { speaker: 'a'.repeat(64) } });
+  const speakers = page.getByRole('button', { name: 'Desk speakers', exact: true });
+  const image = await speakers.locator('img').elementHandle();
+  await page.getByRole('button', { name: 'Headphones', exact: true }).click();
+  await expect(speakers).toHaveAttribute('aria-pressed', 'false');
+  expect(await image.evaluate(el => el.isConnected)).toBe(true);
+  expect(requests).toBe(1);
+});
+
+test('output pictures use the agent and missing or unknown icons leave text-only buttons', async ({ page }) => {
+  const id = 'b'.repeat(64), missing = 'c'.repeat(64);
+  await page.route('**/shortcuts/icon?*', route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('output') !== 'true' || query.get('id') !== id) return route.fulfill({ status: 404 });
+    return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle r="8"/></svg>' });
+  });
+  await show(page, 'audio-outputs', { outputIcons: { headphones: id, speaker: missing } });
+  const headphones = page.getByRole('button', { name: 'Headphones', exact: true });
+  await expect(headphones.locator('img')).toBeVisible();
+  await expect(headphones).toHaveText('Headphones');
+  await expect(page.getByRole('button', { name: 'Desk speakers' }).locator('img')).toHaveCount(0);
+  await show(page, 'audio-outputs', { outputIcons: { speaker: 'constructor', headphones: 'https://example.invalid/icon' } });
+  await expect(page.locator('.deck-chooser button')).toHaveCount(2);
+  await expect(page.locator('.deck-chooser img, .deck-chooser svg')).toHaveCount(0);
+});
+
 // Devices to show (#1234): the demo lists Desk speakers and Headphones as outputs and Desk microphone as an input
 test('output selection shows only the picked devices', async ({ page }) => {
   await show(page, 'audio-outputs', { devices: ['headphones'] });
