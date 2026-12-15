@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.11.5 — 2026-12-15
+
+- **AI sessions: OpenCode in a terminal (#1759)**: with **Show OpenCode sessions** on, sessions of OpenCode run in a
+  terminal (no background service) now reach the AI sessions widget: working or idle, model, tokens and outcome. They are
+  read from OpenCode's own database (`~/.local/share/opencode/opencode.db`), read-only and without any message text; the
+  title only while **Show OpenCode session titles** is on. A session the service already reports keeps the service's row.
+  OpenCode in WSL is still read through its service only. Thanks @park-gwimong.
+- **Device batteries: AULA and AJAZZ keyboards on their 2.4 GHz dongle (#1708)**: on Windows, the AULA F108 Pro and the
+  AJAZZ AK820 MAX show their battery on the Device batteries widget. Off by default (Settings › General › Device
+  batteries › Read AULA and AJAZZ keyboard batteries); the read is one request for the level, nothing is changed on the
+  keyboard.
+- **Clock: a Blinking colon option (#1706)**: turn it off to keep the colon between the hours and the minutes steady.
+  On by default, so saved clocks keep blinking. Translated into all 25 languages.
+- **Linux: the agent no longer crashes when it stops (#1745)**: quitting it, `systemctl --user stop`, a logout or an
+  update ended with an unhandled `ObjectDisposedException` and a core dump (exit code 134). It now exits with 0.
+- **Listen to PC audio: not started from the settings preview (#1742)**: the preview in Settings is a second panel with its
+  own player, so the button there played a second, out-of-sync copy of the computer's sound. It stays off in the preview.
+- **The listening sign is opaque on the white theme and e-ink (#1752)**: it was half-transparent black and showed as a grey
+  smear over the card behind it.
 - **Plugins: the widget on the phone and the panel (#40)**: a plugin you switched on now shows up on the phone. The
   agent tells each phone which plugins it may fetch (only those that are on, whose files still match what you approved and
   that a page of that phone uses) and serves a plugin's files to the paired phone over USB or Wi-Fi (and to a paired browser).
