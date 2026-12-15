@@ -864,4 +864,167 @@ public class BatteryTests
         var cabled = BatteryMonitor.CorsairDeviceBattery(0x0A69, 91, true);
         Assert.Equal([cabled], BatteryMonitor.MergeRazerIntoBluetooth([], [onReceiver, cabled]));
     }
+
+    // ---------------------------------------------------------------- SONiX (AULA / AJAZZ 2.4 GHz dongle)
+
+    /// <summary>A frame of the dongle, as it answers a request for the battery level.</summary>
+    private static byte[] SonixFrame(byte level, bool goodChecksum = true)
+    {
+        var frame = new byte[BatteryMonitor.SonixReportLength];
+        frame[1] = BatteryMonitor.SonixCommand;
+        frame[2] = BatteryMonitor.SonixSubCommand;
+        frame[4] = level;
+        frame[BatteryMonitor.SonixReportLength - 1] = goodChecksum
+            ? BatteryMonitor.SonixChecksum(frame, 1, BatteryMonitor.SonixReportLength - 2)
+            : (byte)0;
+        return frame;
+    }
+
+    [Fact]
+    public void BuildSonixRequest_AsksForTheBatteryLevelAndChecksumsIt()
+    {
+        var request = BatteryMonitor.BuildSonixRequest();
+
+        Assert.Equal(BatteryMonitor.SonixReportLength, request.Length);
+        Assert.Equal(0, request[0]); // the report id
+        Assert.Equal(0x20, request[1]);
+        Assert.Equal(0x01, request[2]);
+        Assert.All(request[3..^1], b => Assert.Equal(0, b));
+        Assert.Equal(BatteryMonitor.SonixChecksum(request, 1, BatteryMonitor.SonixReportLength - 2), request[^1]);
+    }
+
+    [Fact]
+    public void SonixChecksum_SumsTheBytesOfTheFrame()
+    {
+        var frame = new byte[] { 0x00, 0x20, 0x01, 0x00, 0x64 };
+
+        // 0x20 + 0x01 + 0x00 + 0x64 = 0x85
+        Assert.Equal(0x85, BatteryMonitor.SonixChecksum(frame, 1, 4));
+    }
+
+    [Fact]
+    public void ParseSonixReply_TakesOnlyAFrameWithTheRightChecksum()
+    {
+        Assert.Equal(100, BatteryMonitor.ParseSonixReply(SonixFrame(100)));
+        Assert.Equal(64, BatteryMonitor.ParseSonixReply(SonixFrame(64)));
+
+        // a broken checksum, another command, a short frame
+        Assert.Null(BatteryMonitor.ParseSonixReply(SonixFrame(100, goodChecksum: false)));
+        var other = SonixFrame(100);
+        other[2] = 0x02;
+        Assert.Null(BatteryMonitor.ParseSonixReply(other));
+        Assert.Null(BatteryMonitor.ParseSonixReply(new byte[8]));
+    }
+
+    [Fact]
+    public void SonixBatteryLevel_HasNothingToShowWhenTheKeyboardIsOff()
+    {
+        Assert.Equal(100, BatteryMonitor.SonixBatteryLevel(SonixFrame(100)));
+        // 0: the keyboard is off, out of range or in another mode
+        Assert.Null(BatteryMonitor.SonixBatteryLevel(SonixFrame(0)));
+    }
+
+    [Theory]
+    [InlineData("F108Pro Dongle", "F108Pro")]
+    [InlineData("AJAZZ AK820 MAX 2.4G", "AJAZZ AK820 MAX")]
+    [InlineData("AJAZZ AK980 V2", "AJAZZ AK980 V2")]
+    public void SonixDeviceName_TakesTheNameOfTheKeyboard(string product, string expected)
+        => Assert.Equal(expected, BatteryMonitor.SonixDeviceName(product));
+
+    [Fact]
+    public void SonixEnabled_IsOffWithoutTheSetting()
+        => Assert.False(new BatteryMonitor(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BatteryMonitor>.Instance).SonixEnabled);
+
+    [Fact]
+    public void SonixStopped_StopsTheScanWhenTheSettingIsTurnedOff()
+    {
+        // a scan that does not watch the setting is never stopped
+        Assert.False(BatteryMonitor.SonixStopped(null));
+        Assert.False(BatteryMonitor.SonixStopped(() => true));
+        // turned off while the scan runs: no more requests
+        Assert.True(BatteryMonitor.SonixStopped(() => false));
+    }
+
+    [Fact]
+    public void SonixBackoff_WaitsLongerAfterEachMissAndResetsWhenTheKeyboardAnswers()
+    {
+        var path = "test-sonix-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            Assert.False(BatteryMonitor.SonixBackedOff(path, 1_000));
+            Assert.Equal(61_000, BatteryMonitor.SonixMissed(path, 1_000));
+            Assert.True(BatteryMonitor.SonixBackedOff(path, 60_999));
+            Assert.False(BatteryMonitor.SonixBackedOff(path, 61_000));
+            Assert.Equal(61_000 + 120_000, BatteryMonitor.SonixMissed(path, 61_000));
+            BatteryMonitor.SonixAnswered(path);
+            Assert.False(BatteryMonitor.SonixBackedOff(path, 61_001));
+            Assert.Equal(70_000, BatteryMonitor.SonixMissed(path, 10_000)); // after an answer the wait starts over at a minute
+            BatteryMonitor.SonixForget([]);
+            Assert.False(BatteryMonitor.SonixBackedOff(path, 70_000));
+        }
+        finally { BatteryMonitor.SonixAnswered(path); }
+    }
+
+    [Fact]
+    public void SonixRead_AsksAGoodKeyboardOnlyOnce()
+    {
+        var asked = 0;
+        var level = BatteryMonitor.ReadSonixLevel(null, long.MaxValue, () => { asked++; return 90; });
+        Assert.Equal(90, level);
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public void SonixRead_AsksAnAsleepKeyboardAgain()
+    {
+        var asked = 0;
+        var level = BatteryMonitor.ReadSonixLevel(null, long.MaxValue, () => ++asked >= 2 ? 90 : null);
+        Assert.Equal(90, level);
+        Assert.Equal(2, asked);
+    }
+
+    [Fact]
+    public void SonixRead_AsksNoMoreWhenTheSettingIsTurnedOffDuringThePause()
+    {
+        var asked = 0;
+        var enabled = true;
+        // the setting is turned off while the first answer is waited for: the try after the pause is not made
+        var level = BatteryMonitor.ReadSonixLevel(() => enabled, long.MaxValue, () => { asked++; enabled = false; return null; });
+        Assert.Null(level);
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public void DisambiguateSonixNames_TellsTwoDevicesOfTheSameModelApart()
+    {
+        var readings = new List<DeviceBattery>
+        {
+            new("F108Pro", 10, "mouse", null),
+            new("F108Pro", 90, "mouse", null),
+            new("MX Master", 50, "mouse", null),
+        };
+
+        BatteryMonitor.DisambiguateSonixNames(readings);
+
+        Assert.Equal("F108Pro", readings[0].Name);
+        Assert.Equal("F108Pro (2)", readings[1].Name);
+        Assert.Equal("MX Master", readings[2].Name);
+    }
+
+    [Fact]
+    public void TwoSonixDevicesOfTheSameModel_BothReachTheWidget()
+    {
+        var readings = new List<DeviceBattery>
+        {
+            new("F108Pro", 10, "mouse", null),
+            new("F108Pro", 90, "mouse", null),
+        };
+
+        BatteryMonitor.DisambiguateSonixNames(readings);
+        var merged = BatteryMonitor.MergeRazerIntoBluetooth([], readings);
+
+        // the merge keeps one reading per name: the devices have to be told apart before it
+        Assert.Equal(2, merged.Count);
+    }
 }

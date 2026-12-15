@@ -1319,10 +1319,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="charge.reminderAutoDismiss"> <span data-i18n="s.battery.reminderAutoDismiss">Dismiss reminders after three seconds</span></label>
       </div>
 
-      <div class="card" data-status="batteries.corsair" data-area="device" id="deviceBatteriesCard">
+      <div class="card" data-status="batteries.corsair,batteries.sonix" data-area="device" id="deviceBatteriesCard">
         <h3 data-i18n="s.devBatteries.title">Device batteries</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.devBatteries.corsairHint">Show Corsair wireless headsets, mice and keyboards on the Device batteries widget (off by default). PhoneBox then asks their USB receiver, or the device on its cable, for the battery level and charging state. Nothing is changed on the device, and iCUE keeps working.</p>
-        <div class="row"><label class="switch"><input type="checkbox" data-bind="batteries.corsair" aria-labelledby="corsairBatteriesLabel"><span></span></label> <span id="corsairBatteriesLabel" data-i18n="s.devBatteries.corsair">Read Corsair device batteries</span></div>
+        <div class="row" style="margin-bottom:12px"><label class="switch"><input type="checkbox" data-bind="batteries.corsair" aria-labelledby="corsairBatteriesLabel"><span></span></label> <span id="corsairBatteriesLabel" data-i18n="s.devBatteries.corsair">Read Corsair device batteries</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.devBatteries.sonixHint">Show AULA and AJAZZ wireless keyboards on the Device batteries widget (off by default). PhoneBox then asks their 2.4 GHz dongle for the battery level. Nothing is changed on the keyboard, and it answers only while it is switched to 2.4 GHz mode.</p>
+        <div class="row"><label class="switch"><input type="checkbox" data-bind="batteries.sonix" aria-labelledby="sonixBatteriesLabel"><span></span></label> <span id="sonixBatteriesLabel" data-i18n="s.devBatteries.sonix">Read AULA and AJAZZ keyboard batteries</span></div>
       </div>
 
       <div class="card" data-status="cursor.sessions" data-area="ai">
@@ -1770,6 +1772,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-game-keys.js"></script>
 <script src="../panel/locale-zz-setup-guide.js"></script>
 <script src="../panel/locale-zz-editor-layout.js"></script>
+<script src="../panel/locale-zz-sonix.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -9051,10 +9054,15 @@ function cardTitle(card) { return (card.querySelector('h3')?.textContent || '').
 // in this list. The test reads this list, so a new one is a deliberate change and not a row that leaked its value.
 const STATUS_VALUES = ['weather.city'];
 function statusText(card) {
-  const path = card?.dataset.status;
-  if (!path || !cfg) return '';
-  const value = getPath(cfg, path);
-  if (typeof value === 'boolean') return t(value ? 's.idx.on' : 's.idx.off');
+  const paths = (card?.dataset.status || '').split(',').map((p) => p.trim()).filter(Boolean);
+  if (!paths.length || !cfg) return '';
+  const values = paths.map((p) => getPath(cfg, p));
+  // A card can stand for more than one setting: the device batteries card has a switch per vendor. It is on when any
+  // of them is on, and off when they are all off.
+  const booleans = values.filter((v) => typeof v === 'boolean');
+  if (booleans.length) return t(booleans.some((v) => v) ? 's.idx.on' : 's.idx.off');
+  const path = paths[0];
+  const value = values[0];
   if (!STATUS_VALUES.includes(path)) return '';
   if (value == null || value === '') return t('s.idx.unset');
   if (typeof value === 'object') return '';

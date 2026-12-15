@@ -11,6 +11,7 @@ public sealed record DeviceBattery(string Name, int Level, string Kind, bool? Ch
 /// Battery levels of wireless devices: headphones, mice, keyboards, controllers (and a laptop's own battery on Linux).
 ///  - Windows: Bluetooth battery property via SetupAPI (what Settings › Bluetooth shows), Razer USB HID devices and,
 ///    when turned on in Settings, Corsair ones.
+///  - Windows: SONiX wireless keyboards on their 2.4 GHz dongle (AULA, AJAZZ), when turned on in Settings.
 ///  - Linux: UPower (BlueZ devices, Logitech receivers, the laptop battery).
 ///  - macOS: ioreg (Magic Mouse / Keyboard / Trackpad) and system_profiler (AirPods and other headphones).
 /// Read every 20 seconds (a minute on macOS, where system_profiler is slow), only while a phone shows the widget.
@@ -28,14 +29,19 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     private IReadOnlyList<DeviceBattery> _btDevices = [];
     private IReadOnlyList<DeviceBattery> _razerDevices = [];
     private IReadOnlyList<DeviceBattery> _corsairDevices = [];
+    private IReadOnlyList<DeviceBattery> _sonixDevices = [];
     private Task? _razerTask;
     private Task? _corsairTask;
+    private Task? _sonixTask;
 #endif
     private long _lastRequest = NoRequest;
     private long? _readAt;
 
     /// <summary>Corsair devices are asked only when Settings says so: reading them sends requests over USB.</summary>
     internal bool CorsairEnabled => config?.Get().Batteries.Corsair == true;
+
+    /// <summary>SONiX keyboards are asked only when Settings says so: reading them sends requests over USB.</summary>
+    internal bool SonixEnabled => config?.Get().Batteries.Sonix == true;
 
     public IReadOnlyList<DeviceBattery> Snapshot()
     {
@@ -79,6 +85,29 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                     }, ct);
                 }
 
+                if (!SonixEnabled)
+                {
+                    lock (_publishLock)
+                    {
+                        _sonixDevices = [];
+                        PublishWindowsDevices();
+                    }
+                }
+                else if (_sonixTask is null || _sonixTask.IsCompleted)
+                {
+                    _sonixTask = Task.Run(() =>
+                    {
+                        var (sonix, error) = WindowsSonix(() => SonixEnabled);
+                        if (error is not null) log.LogDebug("batteries (sonix): {Msg}", error);
+                        lock (_publishLock)
+                        {
+                            // turned off while the keyboards were read: nothing of it is shown
+                            _sonixDevices = SonixEnabled ? sonix : [];
+                            PublishWindowsDevices();
+                        }
+                    }, ct);
+                }
+
                 if (!CorsairEnabled)
                 {
                     lock (_publishLock)
@@ -116,7 +145,8 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
 #if WINDOWS
     // Called under _publishLock. The merge matches by name, so it serves every USB source.
     private void PublishWindowsDevices()
-        => _devices = SortDevices(MergeRazerIntoBluetooth(_btDevices, _razerDevices.Concat(_corsairDevices)));
+        => _devices = SortDevices(MergeRazerIntoBluetooth(_btDevices,
+            _razerDevices.Concat(_corsairDevices).Concat(_sonixDevices)));
 #endif
 
 #if !WINDOWS

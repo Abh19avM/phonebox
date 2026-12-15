@@ -742,6 +742,9 @@ public sealed class BatteriesConfig
     /// <summary>Read the batteries of Corsair devices over their USB receiver or cable (Windows; off by default).</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Corsair { get; set; }
+    /// <summary>Read the batteries of AULA and AJAZZ wireless keyboards on their 2.4 GHz dongle (Windows; off by default).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Sonix { get; set; }
 }
 
 public sealed class PiConfig

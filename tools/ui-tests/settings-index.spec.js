@@ -127,6 +127,14 @@ test('a closed setting states its own value in the index', async ({ page }) => {
   // a setting with no single value to report shows no label rather than an empty or invented one
   await expect(page.locator('#nav a[data-slug="calendars"] .st')).toHaveText('');
 });
+test('the device batteries row is on when any of its readers is on', async ({ page }) => {
+  await seed(page, { ...seeded, batteries: { corsair: false, sonix: true } });
+  await page.goto('/settings/#s/device/display');
+  await expect(page.locator('#nav a[data-slug="deviceBatteries"] .st')).toHaveText('On');
+  await seed(page, { ...seeded, batteries: { corsair: false, sonix: false } });
+  await page.goto('/settings/#s/device/display');
+  await expect(page.locator('#nav a[data-slug="deviceBatteries"] .st')).toHaveText('Off');
+});
 
 test('the index label follows an edit without a reload', async ({ page }) => {
   await seed(page, seeded);
@@ -154,9 +162,11 @@ test('a locale that has no translation for the new strings keeps the English one
 
 test('a status label comes from a control inside its own card', async ({ page }) => {
   await page.goto('/settings/#s/device/display');
+  // a card can stand for several settings: each of them needs a control of its own
   const strays = await page.evaluate(() => [...document.querySelectorAll('#general .card[data-status]')]
-    .filter((card) => !card.querySelector(`[data-bind="${card.dataset.status}"]`))
-    .map((card) => `${card.dataset.slug}: ${card.dataset.status}`));
+    .flatMap((card) => card.dataset.status.split(',').map((p) => p.trim()).filter(Boolean)
+      .filter((path) => !card.querySelector(`[data-bind="${path}"]`))
+      .map((path) => `${card.dataset.slug}: ${path}`)));
   expect(strays).toEqual([]);
 });
 
@@ -200,7 +210,7 @@ test('a closed entry never states a secret', async ({ page }) => {
   const leaks = await page.evaluate(() => {
     const secret = /(token|password|passwd|secret|apikey|key|url|uri|command|cmd|address|user|login|ssid|code)$/i;
     return [...document.querySelectorAll('#general .card[data-status]')]
-      .map((c) => c.dataset.status)
+      .flatMap((c) => c.dataset.status.split(',').map((p) => p.trim()).filter(Boolean))
       .filter((path) => secret.test(path));
   });
   expect(leaks).toEqual([]);
