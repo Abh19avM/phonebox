@@ -17,7 +17,7 @@ class AgentLink(
     private val next: () -> InputStream,
 ) {
     class Reply(val code: Int, val body: InputStream)
-    enum class Route { USB, WIFI }
+    enum class Route { USB, WIFI, NONE }
     class Stream(val route: Route, val reply: Reply, val computer: String)
     val paths = CopyOnWriteArrayList<String>()
     val timeouts = CopyOnWriteArrayList<Int>()

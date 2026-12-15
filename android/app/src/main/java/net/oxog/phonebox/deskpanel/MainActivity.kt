@@ -75,6 +75,7 @@ class MainActivity : Activity(), SensorEventListener {
     private val panelLanguageTag = Regex("auto|[a-z]{2}(-[A-Za-z]{2,4})?")
     // owner (GitHub's user and organization names) / repository
     private val gitHubRepo = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}")
+    private val directWifiStandbyKey = "direct-wifi-standby"
     private val panelPreferences by lazy { getSharedPreferences("panel-ui", MODE_PRIVATE) }
 
     private fun pairingContext(): Context {
@@ -182,6 +183,7 @@ class MainActivity : Activity(), SensorEventListener {
     // roll it back when their port loses power); it only speeds the wake, about a second after the host
     // kernel enumerates the phone, beside the agent's own KEYCODE_WAKEUP on reconnect.
 
+    @Volatile private var standbyConfiguredMode = "off"
     @Volatile private var standbyMode = "off"
     @Volatile private var standbyGraceMs = 30_000L
     @Volatile private var standbyAgentDataAt = 0L   // elapsedRealtime of the agent's last answer, either transport
@@ -215,32 +217,39 @@ class MainActivity : Activity(), SensorEventListener {
         window.decorView.requestLayout()
     }
 
-    /** Take the criterion from whoever knows it: the panel pushes it when the setting changes */
+    /** The panel pushes the configured standby mode and grace from its bridge thread. */
     private fun applyStandbySetting(mode: String, graceSec: Int) {
-        if (standbyDestroyed) return
-        val m = when (mode.trim().lowercase()) { "power" -> "power"; "data" -> "data"; else -> "off" }
-        val g = graceSec.coerceIn(3, 600)
-        if (m == standbyMode && g * 1000L == standbyGraceMs) return
-        standbyMode = m
-        standbyGraceMs = g * 1000L
-        standbyFromAgent = true
-        Log.i("PhoneBox", "power standby: mode=$standbyMode grace=${g}s")
-        // Both callers are background threads - the settings-read executor at cold start and the JS bridge
-        // when the panel pushes display settings - and everything from here on touches the window, so hop
-        // to the main looper before anything View-related (measured: CalledFromWrongThreadException).
         standbyHandler.post {
-            standbyHostAlive = true
-            standbyLostSince = 0L
-            standbyApplyKeepAwake()
+            standbyConfiguredMode = when (mode.trim().lowercase()) { "power" -> "power"; "data" -> "data"; else -> "off" }
+            updateStandbyMode(graceSec)
+        }
+    }
 
-            if (standbyMode == "off") {
-                // Standby is disabled: no timer and no standby receivers.
-                standbyHandler.removeCallbacks(standbyTick)
-                standbyUnregisterReceivers()
-            } else {
-                // Standby is enabled: start monitoring.
-                standbyStartMonitoring()
-            }
+    /** Keep changes to the effective mode and its timer on the main looper. */
+    private fun updateStandbyMode(graceSec: Int = (standbyGraceMs / 1000L).toInt()) {
+        if (standbyDestroyed) return
+        val mode = StandbyPolicy.modeForConnection(
+            standbyConfiguredMode,
+            optedIn = panelPreferences.getBoolean(directWifiStandbyKey, false),
+            lastRoute = link.lastConnectedRoute,
+            hasPairedPc = link.pairedPc() != null,
+        )
+        val grace = graceSec.coerceIn(3, 600)
+        if (mode == standbyMode && grace * 1000L == standbyGraceMs) return
+        if (mode == StandbyPolicy.WIFI_DATA) standbyAgentDataAt = SystemClock.elapsedRealtime()
+        standbyMode = mode
+        standbyGraceMs = grace * 1000L
+        standbyFromAgent = true
+        Log.i("PhoneBox", "power standby: mode=$standbyMode grace=${grace}s")
+        standbyHostAlive = true
+        standbyLostSince = 0L
+        standbyApplyKeepAwake()
+
+        if (standbyMode == "off") {
+            standbyHandler.removeCallbacks(standbyTick)
+            standbyUnregisterReceivers()
+        } else {
+            standbyStartMonitoring()
         }
     }
 
@@ -371,13 +380,13 @@ class MainActivity : Activity(), SensorEventListener {
      * the panel. Coming back online retakes the hold and wakes the panel by itself.
      */
     private fun standbyReconcile() {
-        val absent = standbyHostLocked || when (standbyMode) {
+        val absent = (standbyHostLocked && standbyMode != StandbyPolicy.WIFI_DATA) || when (standbyMode) {
             "power" -> !standbyPlugged
             // measured: some devices never roll USB_STATE/battery back after their hub port loses VBUS (3T on
             // Lineage 18.1 kept reporting connected=true, configured=true and USB powered=true for a full
             // minute), so the data criterion must not wait for the link to drop. The link only ever speeds the
             // wake up - the enumeration edge lights the panel in about a second instead of on the next poll.
-            "data" -> SystemClock.elapsedRealtime() - standbyAgentDataAt >= standbySilenceMs
+            "data", StandbyPolicy.WIFI_DATA -> SystemClock.elapsedRealtime() - standbyAgentDataAt >= standbySilenceMs
             else -> false
         }
         if (!absent) {
@@ -386,7 +395,7 @@ class MainActivity : Activity(), SensorEventListener {
                 standbyHostAlive = true
                 Log.i("PhoneBox", "power standby: the computer is back -> holding the screen")
                 standbyApplyKeepAwake()
-                standbyWakePanel()
+                if (standbyMode != StandbyPolicy.WIFI_DATA) standbyWakePanel()
             }
             return
         }
@@ -394,7 +403,7 @@ class MainActivity : Activity(), SensorEventListener {
             standbyLostSince = SystemClock.elapsedRealtime()
             return
         }
-        if (standbyHostAlive && SystemClock.elapsedRealtime() - standbyLostSince >= standbyGraceMs) {
+        if (standbyHostAlive && StandbyPolicy.graceElapsed(SystemClock.elapsedRealtime(), standbyLostSince, standbyGraceMs)) {
             standbyHostAlive = false
             Log.i("PhoneBox", "power standby: $standbyMode says the computer is gone -> releasing the screen")
             standbyApplyKeepAwake()   // releases the hold; the system timeout then sleeps the display
@@ -473,7 +482,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     private fun standbyMayDismissKeyguard(): Boolean {
         val at = standbyAgentWakeAt
-        return standbyMode != "off" && standbyHostAlive && at != 0L &&
+        return standbyMode != "off" && standbyMode != StandbyPolicy.WIFI_DATA && standbyHostAlive && at != 0L &&
             SystemClock.elapsedRealtime() - at < standbyAgentWakeWindowMs
     }
 
@@ -508,7 +517,7 @@ class MainActivity : Activity(), SensorEventListener {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         decideGraphics() // before the WebView is made: it is drawn in software from its first frame
-        link = AgentLink(this)
+        link = AgentLink(this) { standbyHandler.post { updateStandbyMode() } }
         // once per process, not per activity, on a thread of its own: this activity's executor may be shut down before it runs
         if (lastRunLogged.compareAndSet(false, true)) Thread({ logLastRun() }, "fd-last-run").apply { isDaemon = true }.start()
         fdChecks.scheduleWithFixedDelay({ checkFds() }, 1, 1, TimeUnit.MINUTES)
@@ -528,6 +537,7 @@ class MainActivity : Activity(), SensorEventListener {
 
         web = createPanelWebView() ?: run { showWebViewFailure(); return }
         setContentView(web)
+        updateStandbyMode()
 
         if (panelPreferences.getBoolean(STORAGE_MOVED, false)) loadPanel() else moveStorage()
         hideSystemUi()
@@ -808,6 +818,14 @@ class MainActivity : Activity(), SensorEventListener {
             addView(TextView(context).apply {
                 text = context.getString(R.string.conn_auto_hint)
                 alpha = 0.7f
+            })
+            addView(android.widget.CheckBox(this@MainActivity).apply {
+                text = context.getString(R.string.conn_direct_wifi_standby)
+                isChecked = panelPreferences.getBoolean(directWifiStandbyKey, false)
+                setOnCheckedChangeListener { _, on ->
+                    panelPreferences.edit().putBoolean(directWifiStandbyKey, on).apply()
+                    updateStandbyMode()
+                }
             })
         }
         val reconnect = { stream.stop(); if (resumed) stream.start() }

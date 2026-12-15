@@ -5,12 +5,25 @@ package net.oxog.phonebox.deskpanel
  * (tools/test-bridge-checks.py). [MainActivity] applies them.
  */
 object StandbyPolicy {
+    const val WIFI_DATA = "wifi-data"
+
+    fun modeForConnection(
+        configuredMode: String, optedIn: Boolean, lastRoute: AgentLink.Route, hasPairedPc: Boolean,
+    ): String = if (configuredMode == "off" && optedIn && lastRoute != AgentLink.Route.USB && hasPairedPc) {
+        WIFI_DATA
+    } else {
+        configuredMode
+    }
+
+    fun graceElapsed(nowMs: Long, lostSinceMs: Long, graceMs: Long): Boolean =
+        lostSinceMs != 0L && nowMs - lostSinceMs >= graceMs
+
     /**
      * Whether an answer from the computer should post an immediate standby tick instead of waiting for the next
-     * periodic one. Only data standby keys off the answers, and only when the screen was released. While the computer
-     * is locked the verdict stays "absent" however often it answers, so an immediate tick would probe again at once
+     * periodic one. Both data standby modes react when the screen hold was released. While the computer
+     * is locked, ADB data standby still considers it absent, so an immediate tick would probe again at once
      * and the probes would repeat back to back without the standbyPollMs pause; the unlock edge posts its own tick.
      */
     fun tickOnHostAnswer(mode: String, hostAlive: Boolean, hostLocked: Boolean): Boolean =
-        mode == "data" && !hostAlive && !hostLocked
+        !hostAlive && (mode == WIFI_DATA || (mode == "data" && !hostLocked))
 }

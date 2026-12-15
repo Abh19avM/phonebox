@@ -55,4 +55,5 @@
     <string name="bridge_access_idle">Se permite el acceso a las notificaciones, pero Android aún no ha iniciado el receptor. Abre esta pantalla de nuevo o revisa el ajuste de batería de PhoneBox.</string>
     <string name="no_clock_app">No se encontró ninguna app de reloj</string>
     <string name="safe_graphics_on">PhoneBox se cerró por error dos veces en 15 minutos, probablemente por el controlador gráfico de este teléfono. Ahora usa gráficos seguros (sin desenfoque ni efectos de cristal). Puedes cambiarlo en Gráficos, en la vista general de páginas.</string>
+    <string name="conn_direct_wifi_standby">Permitir que la pantalla se apague cuando el agente deje de responder por Wi-Fi</string>
 </resources>

@@ -55,4 +55,5 @@
     <string name="bridge_access_idle">Akses notifikasi diizinkan, tetapi Android belum memulai pendengarnya. Buka layar ini lagi, atau periksa pengaturan baterai PhoneBox.</string>
     <string name="no_clock_app">Aplikasi jam tidak ditemukan</string>
     <string name="safe_graphics_on">PhoneBox mogok dua kali dalam 15 menit, kemungkinan karena driver grafis ponsel ini. Sekarang aplikasi memakai grafis aman (tanpa efek buram dan kaca). Anda dapat mengubahnya di Grafis pada ringkasan halaman.</string>
+    <string name="conn_direct_wifi_standby">Izinkan layar tidur saat agen berhenti merespons melalui Wi-Fi</string>
 </resources>

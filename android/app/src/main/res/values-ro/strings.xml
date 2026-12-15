@@ -55,4 +55,5 @@
     <string name="bridge_send_unknown">Niciun răspuns de la Mac: textul poate să fi ajuns. Verifică pe Mac înainte de a-l trimite din nou.</string>
     <string name="no_clock_app">Nu s-a găsit nicio aplicație de ceas</string>
     <string name="safe_graphics_on">PhoneBox s-a oprit brusc de două ori în 15 minute, probabil din cauza driverului grafic al acestui telefon. Acum folosește grafica sigură (fără estompare și efecte de sticlă). Poți schimba asta la Grafică, în prezentarea generală a paginilor.</string>
+    <string name="conn_direct_wifi_standby">Permite stingerea ecranului când agentul nu mai răspunde prin Wi-Fi</string>
 </resources>

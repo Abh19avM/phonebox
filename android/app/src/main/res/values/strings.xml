@@ -63,4 +63,5 @@
     <string name="no_clock_app">No clock app found</string>
     <!-- Shown once when PhoneBox switches to safe graphics by itself after crashes of the phone's graphics driver (SafeGraphics). -->
     <string name="safe_graphics_on">PhoneBox crashed twice within 15 minutes, probably because of this phone\'s graphics driver. It now uses safe graphics (no blur or glass effects). You can change this under Graphics in the page overview.</string>
+    <string name="conn_direct_wifi_standby">Let the display sleep when the Wi-Fi agent stops answering</string>
 </resources>

@@ -762,6 +762,16 @@ the selected phone.
 The phone app holds no `WAKE_LOCK` permission, so the phone relights through the agent's wake key or when USB power
 returns. A phone paired over Wi-Fi only (no USB) can stay dark until you touch it.
 
+### Direct Wi-Fi standby on Android
+
+In the phone app, open **Wi-Fi** from the page overview and enable **Let the display sleep when the Wi-Fi agent
+stops answering**. This option starts off. The app uses the agent's **Standby grace** and releases its own screen hold
+after the agent stays unreachable. Android's display timeout then turns off the screen. Turn off Android's developer
+option **Stay awake** while charging if it keeps the screen lit. An opted-in, paired dashboard can also enter standby
+when opened while the computer is already off. Before the agent supplies settings, it uses the default 30-second
+grace. If an agent restart lasts longer than the silence threshold plus the grace (about 42 seconds by default),
+the display may stay dark until you touch it.
+
 ### Follow the computer's lock, sleep and resume (Windows)
 
 **Settings › Device › Kiosk › Follow the computer lock, sleep and resume** is the Windows counterpart of the macOS lock
@@ -780,7 +790,7 @@ to use** only; with no phone chosen it does nothing.
   no key is sent then; the panel lets go of the screen when the agent stops answering.
 - With **Power standby** on, a locked session also makes the panel of that phone let go of its screen hold (after the
   standby grace) until you unlock, which needs no key event; the phone's own screen timeout then turns it off. Power
-  standby is only available to the phone chosen in **Phone to use** over USB or Wi-Fi ADB, so a panel that connects
+  standby for Windows lock is only available to the phone chosen in **Phone to use** over USB or Wi-Fi ADB, so a panel that connects
   only over the agent's Wi-Fi port is not covered.
 
 ## Wake-on-LAN

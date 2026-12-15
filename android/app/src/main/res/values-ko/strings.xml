@@ -55,4 +55,5 @@
     <string name="bridge_access_idle">알림 접근은 허용되었지만 Android가 아직 리스너를 시작하지 않았습니다. 이 화면을 다시 열거나 PhoneBox의 배터리 설정을 확인하세요.</string>
     <string name="no_clock_app">시계 앱을 찾을 수 없습니다</string>
     <string name="safe_graphics_on">PhoneBox가 15분 안에 두 번 충돌했습니다. 이 휴대폰의 그래픽 드라이버 때문일 수 있습니다. 이제 안전 그래픽을 사용합니다(흐림 및 유리 효과 없음). 페이지 개요의 그래픽에서 바꿀 수 있습니다.</string>
+    <string name="conn_direct_wifi_standby">Wi-Fi에서 에이전트가 응답하지 않으면 화면 꺼짐 허용</string>
 </resources>

@@ -55,4 +55,5 @@
     <string name="bridge_access_idle">L\'accesso alle notifiche è consentito, ma Android non ha ancora avviato l\'ascoltatore. Riapri questa schermata o controlla l\'impostazione della batteria di PhoneBox.</string>
     <string name="no_clock_app">Nessuna app Orologio trovata</string>
     <string name="safe_graphics_on">PhoneBox si è chiuso in modo anomalo due volte in 15 minuti, probabilmente a causa del driver grafico di questo telefono. Ora usa la grafica sicura (senza sfocatura né effetti vetro). Puoi cambiarlo in Grafica nella panoramica delle pagine.</string>
+    <string name="conn_direct_wifi_standby">Consenti allo schermo di spegnersi quando l’agente smette di rispondere via Wi-Fi</string>
 </resources>

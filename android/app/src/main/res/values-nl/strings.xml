@@ -55,4 +55,5 @@
     <string name="bridge_access_idle">Toegang tot meldingen is toegestaan, maar Android heeft de listener nog niet gestart. Open dit scherm opnieuw of controleer de batterij-instelling van PhoneBox.</string>
     <string name="no_clock_app">Geen klok-app gevonden</string>
     <string name="safe_graphics_on">PhoneBox is binnen 15 minuten twee keer gecrasht, waarschijnlijk door de grafische driver van deze telefoon. Het gebruikt nu veilige graphics (zonder vervaging en glaseffecten). Je kunt dit wijzigen onder Graphics in het paginaoverzicht.</string>
+    <string name="conn_direct_wifi_standby">Scherm laten uitgaan als de agent niet meer reageert via wifi</string>
 </resources>
