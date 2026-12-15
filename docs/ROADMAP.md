@@ -498,6 +498,25 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   message box in the tray's language, macOS/Linux: stderr and a notification) instead of exiting silently; the
   background services' cancellations during that shutdown stay out of the log.
 
+- **Tool lookup in the system monitor** ([#1770](https://github.com/ersinkoc/phonebox/issues/1770)): the GitHub widget and
+  the other tools started through `ToolProcess` now find a bare name such as `gh` in Homebrew's folders; `SystemMonitor`
+  still starts `nvidia-smi` directly with `Process.Start`, so on a Linux user service with a short PATH it can still be
+  missed. Resolve it with `ToolProcess.Find` the same way.
+- **Panel standby over Wi-Fi, loose ends** ([#1690](https://github.com/ersinkoc/phonebox/issues/1690)): the comment on
+  `markHostAnswer` in `MainActivity.kt` still describes the USB-only behaviour, and the guide should say in one line that
+  a panel whose last answer came over USB keeps its hold until Wi-Fi answers.
+- **Local MCP question: no cooldown when the client gives up** ([#1684](https://github.com/ersinkoc/phonebox/issues/1684)):
+  when the MCP client aborts after the question is posted, the 10-second quiet period after a skip or timeout does not
+  start. Decide whether it should, and add Codex CLI registration and removal from Settings.
+- **Sensor tiles after MSI Afterburner** ([#1735](https://github.com/ersinkoc/phonebox/issues/1735)): the CPU temperature
+  and power tiles still say they need LibreHardwareMonitor. The text should name Afterburner as the other source (a new
+  string in all 25 languages), and the 30-second wait before LibreHardwareMonitor is asked again in `CpuSensorSchedule`
+  could be capped.
+- **Linux volume without polling, loose ends** ([#1774](https://github.com/ersinkoc/phonebox/pull/1774)): this applies
+  once the `pactl subscribe` watcher of that pull request is merged. It should keep Remember from overwriting a newer
+  change, read the volume once `pactl` is subscribed so no event is lost at start, and not answer 400 when mute fails
+  after a toggle.
+
 ## Waiting on someone else
 
 - **Antigravity IDE quota from 2.39 on** ([#1535](https://github.com/ersinkoc/phonebox/issues/1535)): the IDE now hands its CSRF token over stdin, which PhoneBox
