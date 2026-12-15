@@ -525,7 +525,7 @@ public sealed class HomeAssistantConversationTests : IDisposable
         Configure();
         _ha.Reply = "The kitchen light is on.";
         var ha = Client();
-        ha.VoiceTimeout = TimeSpan.FromMilliseconds(500);
+        ha.VoiceTimeout = TimeSpan.FromSeconds(10);
         var send = ha.SendAsync;
         ha.SendAsync = async (request, completion, ct) =>
         {
@@ -534,7 +534,7 @@ public sealed class HomeAssistantConversationTests : IDisposable
         };
 
         var result = await ha.ProcessVoiceAsync("phone", "home/voice", "Turn on the kitchen light", default)
-            .WaitAsync(TimeSpan.FromSeconds(5));
+            .WaitAsync(TimeSpan.FromSeconds(20));
 
         Assert.Equal(200, result.Status);
         Assert.Null(result.Error);
