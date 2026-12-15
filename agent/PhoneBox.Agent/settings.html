@@ -1425,6 +1425,17 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="display.confirmHighRiskSecondTap"> <span data-i18n="s.approvals.confirmHighRiskSecondTap">Confirm high-risk Allow with a second tap</span></label>
         <div class="row" style="margin-bottom:8px"><b style="min-width:92px" data-i18n="s.approvals.codex">Codex</b><button class="btn" id="codexHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="codexHookState"></span></div>
         <p class="hint" id="codexHookTrust" style="display:none;margin:-2px 0 12px 100px" data-i18n-html="s.approvals.codexTrust">Required once: start a new Codex session, then trust the PhoneBox hook in <b>Settings › Hooks</b> (desktop) or <code>/hooks</code> (CLI).</p>
+        <div id="codexMcp" hidden>
+          <label class="check"><input type="checkbox" data-bind="claude.codexQuestions"> <span data-i18n="s.codex.questions">Allow local apps to ask questions via ask_on_phone. Enable phone prompts and save first.</span></label>
+          <div id="codexQuestionDetails" hidden>
+            <label class="check"><input type="checkbox" data-bind="claude.codexTypedAnswers"> <span data-i18n="s.codex.typed">Allow typed replies. The caller receives the text. Never enter passwords or codes.</span></label>
+            <div class="row" style="margin:8px 0">
+              <button type="button" class="btn" id="codexMcpCopy" data-i18n="s.codex.copy">Copy private MCP address</button>
+              <span class="hint" id="codexMcpState" role="status"></span>
+            </div>
+            <p class="hint" data-i18n="s.codex.private">The address contains a secret. Paste it only into a trusted MCP client.</p>
+          </div>
+        </div>
         <div class="row" style="margin-bottom:12px"><b style="min-width:92px" data-i18n="s.approvals.claude">Claude Code</b><button class="btn" id="claudeHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="claudeHookState"></span></div>
         <div class="hint" id="claudeHookTargets" style="margin:-6px 0 12px" hidden></div>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="claude.phoneApprovals"><span></span></label> <span data-i18n="s.claude.askOnPhone">Ask on the phone</span></div>
@@ -6404,8 +6415,20 @@ async function playTone(sound) {
   } catch (_) {}
 }
 function renderClaudeAnswers() {
+  $('codexQuestionDetails').hidden = !cfg.claude?.codexQuestions;
+  $('codexMcpCopy').disabled = !cfg.claude?.phoneApprovals;
+  $('codexMcpState').textContent = '';
   $('claudeTypedAnswers').hidden = !cfg.claude?.answerQuestions;
 }
+$('codexMcpCopy').onclick = async () => {
+  if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
+  const state = $('codexMcpState');
+  state.textContent = '';
+  try {
+    const r = await fetch('/api/codex/mcp/copy', { method: 'POST' });
+    state.textContent = t(r.ok ? 's.plugins.copied' : 's.plugins.copyFailed');
+  } catch (_) { state.textContent = t('s.plugins.copyFailed'); }
+};
 // the code switch and the test button only mean something while the notification switch is on
 function renderBridge() {
   const on = !!(cfg.bridge && cfg.bridge.notifications);
@@ -7520,7 +7543,7 @@ function bindForm() {
       if (p === 'lan.enabled') renderLanStatus();
       if (p === 'bridge.notifications') renderBridge();
       if (p === 'computerNotifications.enabled') renderComputerNotifications();
-      if (p === 'claude.answerQuestions') renderClaudeAnswers();
+      if (p === 'claude.answerQuestions' || p === 'claude.codexQuestions' || p === 'claude.phoneApprovals') renderClaudeAnswers();
       if (p === 'display.controlsSide') renderControlsSide();
       if (TONE_SOUNDS.some((sound) => p === `display.${sound}Sound`)) renderTones();
       if (p === 'photos.source' || p === 'photos.immichUrl' || p === 'photos.immichKey') renderPhotoSource();
@@ -7648,6 +7671,7 @@ async function loadInfo() {
     const osBefore = osName;
     osName = i.os || 'windows';
     if (osName !== osBefore && $('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
+    $('codexMcp').hidden = i.os !== 'windows';
     $('lhmHelp').hidden = osName !== 'windows';
     $('mediaArtworkCard').hidden = osName !== 'linux';
     const lhm = i.sensors?.lhm;

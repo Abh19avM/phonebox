@@ -29,8 +29,10 @@ open the issue for a new widget or setting.
   paired key. Settings, pairing and tests stay local. **Adding a path to that allow-list is a security decision**:
   say in the pull request why the phone needs it.
 - **The phone sends ids, never commands, paths or URLs.** Shortcuts, command widgets, apps and calendars are defined
-  on the computer; the phone asks for one by id, and the agent looks it up in its own settings. The two exceptions
-  are text for Claude Code by design, as if typed in its terminal: the reply to a finished turn (`claude.replyOnStop`)
+  on the computer; the phone asks for one by id, and the agent looks it up in its own settings. The opt-in Windows MCP
+  question tool accepts free text only with both `claude.codexQuestions` and `claude.codexTypedAnswers` enabled.
+  The reply goes to the requesting client as data. Claude Code has two text exceptions, as if typed in its
+  terminal: the reply to a finished turn (`claude.replyOnStop`)
   and a typed answer to one of its questions (`claude.typedAnswers`, only with `claude.answerQuestions`). Both are off
   by default, go only from a paired phone through the approval path to Claude Code's own hook (`Stop`,
   `PermissionRequest`), run under the session's permission mode, and are never logged or kept. A picked choice is not

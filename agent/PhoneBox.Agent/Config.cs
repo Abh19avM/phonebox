@@ -698,6 +698,13 @@ public sealed class ClaudeConfig
     /// Claude Code acts on, like a reply (<see cref="ReplyOnStop"/>), so it stays off until you turn it on.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool TypedAnswers { get; set; }
+    /// <summary>Allow local MCP clients to ask a single question on a paired phone. Independent
+    /// of the Claude Code question switches and the Codex permission hook.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool CodexQuestions { get; set; }
+    /// <summary>Only with CodexQuestions. A typed answer is returned to the calling tool as user input.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool CodexTypedAnswers { get; set; }
     /// <summary>Show each Claude Code chat's title on the phone. The title is the name you gave the chat or the one
     /// Claude Code wrote, which it often draws from your first prompt, so it stays off until you turn it on.</summary>
     public bool ShareSessionTitles { get; set; }

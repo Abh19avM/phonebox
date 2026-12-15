@@ -49,6 +49,23 @@ test('with typed answers on, a typed answer is sent as an answer', async ({ page
   expect(await posted(page)).toEqual(['decision=answer&value=deny']);
 });
 
+test('closing a Local MCP question clears the card and dismissing its toast clears the answer', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await page.evaluate((c) => window.PhoneBoxDemo.ask(c), {
+    ...CHOICES_CARD, source: 'Local MCP', tool: 'ask_on_phone', description: 'Layout', custom: true, reply: true,
+  });
+  const card = page.locator('#approval');
+  await card.locator('#apCustomText').fill('Таблица');
+  await card.getByRole('button', { name: 'Send' }).click();
+  await expect(card).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('Таблица');
+  await page.clock.runFor(3000);
+  await expect(page.locator('#toast')).toBeEmpty();
+  await expect(card.locator('#apCustomText')).toHaveValue('');
+  for (const id of ['apDesc', 'apDetail', 'apChoices']) await expect(card.locator('#' + id)).toBeEmpty();
+});
+
 test('a question without choices still points to the terminal', async ({ page }) => {
   await open(page);
   await page.evaluate((c) => window.PhoneBoxDemo.ask(c), { kind: 'question', tool: 'Claude has a question',

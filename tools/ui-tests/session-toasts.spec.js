@@ -109,6 +109,24 @@ test('the finished toast clears after about 3 s by default', async ({ page }) =>
   expect(await toastOn(page)).toBe(false);
 });
 
+test('a toast keeps its text during the fade and cannot clear its replacement', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await load(page, {});
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+  const show = (text) => page.evaluate(async (msg) => (await import('/panel/main.js')).toast(msg, 'ok', '', 1), text);
+  const toast = page.locator('#toast');
+  await show('Saved');
+  await page.clock.runFor(1100);
+  expect(await toastOn(page)).toBe(false);
+  expect(await toast.textContent()).toContain('Saved');
+  await show('Copied');
+  await page.clock.runFor(350);
+  expect(await toastOn(page)).toBe(true);
+  expect(await toast.textContent()).toContain('Copied');
+  await page.clock.runFor(1100);
+  await expect(toast).toBeEmpty();
+});
+
 test('the finished toast stays as many seconds as chosen', async ({ page }) => {
   await page.clock.install();
   await load(page, { finishToastSec: 10 });

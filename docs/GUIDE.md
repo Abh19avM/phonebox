@@ -933,6 +933,55 @@ Codex session and trust the PhoneBox hook from `/hooks` (CLI) or **Settings › 
 release with `PermissionRequest` command hooks (tested with Codex 0.170.0; on older builds that gate hooks behind a
 feature flag, enable `codex_hooks = true` under `[features]` in `~/.codex/config.toml`).
 
+**Questions via MCP (Windows only).** This optional tool lets a local
+MCP client ask one question on the paired phone. It works independently of the Codex permission hook.
+
+1. In the same settings, turn on **Ask on the phone** and **Allow local apps to ask questions via
+   ask_on_phone**. To allow answers outside the choices, also enable typed replies. Save your settings.
+2. Click **Copy private MCP address** to create the installation key. The copied address includes the
+   key. You can use the full address in a trusted Streamable HTTP client, but it may appear in that
+   client's server list.
+
+   For Codex CLI, keep the key out of the URL and `codex mcp list` by using a
+   [bearer token](https://developers.openai.com/codex/mcp/). Add or update this entry in your user
+   `config.toml`. Use your settings port in place of `8765` if different.
+
+   ```toml
+   [mcp_servers.phonebox]
+   url = "http://127.0.0.1:8765/api/codex/mcp"
+   bearer_token_env_var = "PHONEBOX_MCP_KEY"
+   ```
+
+   In a new PowerShell window, load the key and launch Codex. If you start PhoneBox with `--config`,
+   read the key beside that config instead. Programs started from this window can inherit the key.
+
+   ```powershell
+   $env:PHONEBOX_MCP_KEY = Get-Content -Raw -LiteralPath "$env:APPDATA\PhoneBox\codex-mcp.key"
+   codex
+   ```
+
+   PhoneBox accepts either `Authorization: Bearer <key>` or the copied URL with `?key=`. Requests
+   with both are rejected. After changing the settings port, copy the address again and update the
+   client URL. For bearer authentication, keep only the part before `?key=`.
+
+3. If **Only when I am away from the PC** is on, turn it off and save before testing, or leave the
+   keyboard and mouse idle for a full minute before the tool runs. Otherwise the question stays in chat.
+   Try “Use ask_on_phone to ask whether I prefer a grid or a list.” The **Local MCP** card is a
+   question only. Choose one of up to six answers or type a reply if enabled. Existing chat questions
+   stay in chat. The tool cannot grant permissions. On skip, timeout (at most 50 seconds), another
+   pending MCP question or no connected phone, the client is asked to continue in chat. For 10 seconds
+   after a skip or timeout, further MCP questions also stay in chat so the phone can stay quiet.
+
+Treat the key and the full copied address like passwords. The client gets the reply and may save or forward it.
+Never enter secrets. To stop new requests, switch off MCP questions and save. If the key leaked,
+remove `codex-mcp.key` beside your PhoneBox config while questions are off. If Windows says the file
+is in use, keep questions off and retry the deletion. Once the file is gone, turn MCP questions back
+on and **save** before clicking **Copy private MCP address**. Update the client with the new address
+or reload the environment variable and start a new Codex session.
+PhoneBox needs no restart. It checks the key again before showing the question and before returning
+the answer. If a card is already open, you can dismiss it. The old address won't receive the answer.
+Linux and macOS agents do not expose these routes.
+
 When Claude Code asks for permission (run a command, edit a file, use an MCP tool…), the phone shows the request —
 project, tool and the command or file — with **Allow** and **Deny**. Turn it on in **Settings › General › Claude Code
 permission prompts** and press *Install hook*: PhoneBox adds a `PermissionRequest` hook to `~/.claude/settings.json`

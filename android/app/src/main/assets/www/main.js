@@ -696,7 +696,13 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   // The same applies to everything that makes the element reachable: a toast with something to open becomes a
   // focusable button that answers Enter and Space, and a plain one gives those attributes back, because a div that
   // is focusable but does nothing is worse for a keyboard or switch user than one that is skipped.
-  const dismiss = () => { clearTimeout(toastTimer); t.className = 'toast ' + kind; toastInert(t); };
+  const dismiss = () => {
+    clearTimeout(toastTimer);
+    t.className = 'toast ' + kind;
+    toastInert(t);
+    // Keep the text through the 250 ms fade. A replacement cancels this timer below.
+    toastTimer = setTimeout(() => t.replaceChildren(), 300);
+  };
   t.onclick = onTap || (sticky ? dismiss : null);
   if (onTap || sticky) {
     t.tabIndex = 0;
@@ -2086,7 +2092,18 @@ let detailExpanded = false;
 export function renderApproval() {
   const a = approvals[0];
   const box = $('approval');
-  if (!a) { box.hidden = true; approvalShown = null; detailExpanded = false; stopAlwaysCountdown(); return; }
+  if (!a) {
+    if (approvalShown !== null) {
+      $('apDesc').textContent = $('apDetail').textContent = '';
+      $('apChoices').replaceChildren();
+      $('apCustomText').value = '';
+    }
+    box.hidden = true;
+    approvalShown = null;
+    detailExpanded = false;
+    stopAlwaysCountdown();
+    return;
+  }
   if (approvalShown !== a.id) {
     approvalShown = a.id;
     // a high-risk card opens with the full command on screen: the

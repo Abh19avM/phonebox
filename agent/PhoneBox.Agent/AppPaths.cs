@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 
 namespace PhoneBox.Agent;
@@ -108,6 +110,23 @@ public static class AppPaths
         if (OperatingSystem.IsWindows())
             return new FileStream(path, new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.None });
         File.Delete(path);
+        return CreateNewPrivate(path);
+    }
+
+    /// <summary>Create an owner-only file without replacing an existing one, even in a shared config directory.</summary>
+    internal static FileStream CreateNewPrivate(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            var owner = identity.User ?? throw new UnauthorizedAccessException();
+            var acl = new FileSecurity();
+            acl.SetOwner(owner);
+            acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            acl.AddAccessRule(new FileSystemAccessRule(owner, FileSystemRights.FullControl, AccessControlType.Allow));
+            return new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write | FileSystemRights.ReadPermissions,
+                FileShare.None, 4096, FileOptions.None, acl);
+        }
         return new FileStream(path, new FileStreamOptions
         {
             Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, UnixCreateMode = OwnerOnly,
