@@ -166,7 +166,8 @@ public static partial class UnixSystem
         return "CPU";
     }
 
-    /// <summary>CPU package temperature in °C from Linux hwmon (k10temp, zenpower, coretemp…); null on macOS.</summary>
+    /// <summary>CPU package temperature in °C from Linux hwmon (k10temp, zenpower, coretemp…) or the hottest core of
+    /// an older Intel processor whose coretemp has no package sensor; null on macOS.</summary>
     public static double? CpuTemp()
     {
         if (!OperatingSystem.IsLinux() || !Directory.Exists("/sys/class/hwmon")) return null;
@@ -176,9 +177,35 @@ public static partial class UnixSystem
             .Where(s => preferred.Contains(s.Name))
             .OrderBy(s => Array.IndexOf(preferred, s.Name));
         foreach (var (dir, _) in sensors)
-            if (double.TryParse(Sh.ReadFile(Path.Combine(dir, "temp1_input"))?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var milli))
-                return Math.Round(milli / 1000, 1);
+            if (ReadHwmonTemp(dir) is { } temp)
+                return temp;
         return null;
+    }
+
+    /// <summary>
+    /// One hwmon temperature in °C: the package reading when the driver has temp1_input (Intel Package id, AMD
+    /// Tctl/Tdie, acpitz), otherwise the hottest temp*_input. Older Xeons report no package sensor at all: coretemp
+    /// starts at temp2_input and labels each reading "Core N", the same case the LibreHardwareMonitor reader falls
+    /// back for on Windows.
+    /// </summary>
+    internal static double? ReadHwmonTemp(string dir)
+    {
+        static double? Celsius(string file) =>
+            double.TryParse(Sh.ReadFile(file)?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var milli)
+                ? Math.Round(milli / 1000, 1) : null;
+
+        if (Celsius(Path.Combine(dir, "temp1_input")) is { } package) return package;
+        double? hottest = null;
+        try
+        {
+            // EnumerateFiles is lazy, so the whole loop is guarded: a hwmon folder that vanishes (a module reload, a hot-unplug)
+            // must give "no reading", not end the temperature loop, which has no restart.
+            foreach (var file in Directory.EnumerateFiles(dir, "temp*_input"))
+                if (Celsius(file) is { } temp && (hottest is null || temp > hottest))
+                    hottest = temp;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // DirectoryNotFoundException is an IOException
+        return hottest;
     }
 
     [StructLayout(LayoutKind.Sequential)]
