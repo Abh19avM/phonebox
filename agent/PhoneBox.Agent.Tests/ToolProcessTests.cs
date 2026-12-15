@@ -118,4 +118,32 @@ public sealed class ToolProcessTests
         }
     }
 
+
+    [Fact]
+    public void FindSkipsAFileThatCannotBeStarted()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var root = Directory.CreateTempSubdirectory("phonebox-find-").FullName;
+        var oldPath = Environment.GetEnvironmentVariable("PATH");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "first"));
+            Directory.CreateDirectory(Path.Combine(root, "second"));
+            var plain = Path.Combine(root, "first", "pbfaketool");
+            var runnable = Path.Combine(root, "second", "pbfaketool");
+            File.WriteAllText(plain, "#!/bin/sh\n");
+            File.WriteAllText(runnable, "#!/bin/sh\n");
+            File.SetUnixFileMode(plain, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            File.SetUnixFileMode(runnable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Environment.SetEnvironmentVariable("PATH", Path.Combine(root, "first") + Path.PathSeparator + Path.Combine(root, "second"));
+            Assert.Equal(runnable, ToolProcess.Find("pbfaketool"));
+            File.SetUnixFileMode(plain, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Assert.Equal(plain, ToolProcess.Find("pbfaketool"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", oldPath);
+            try { Directory.Delete(root, true); } catch (IOException) { }
+        }
+    }
 }

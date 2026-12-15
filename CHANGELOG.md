@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **macOS and Linux: tools in Homebrew's folders are found (#1770)**: a Finder-launched macOS app (and a Linux user service) has a short PATH, so the GitHub widget could not start `gh` although it works in a terminal. A tool the agent starts through its shared tool runner by its bare name (`gh` and most other command line tools) is now also looked up in `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`; a file without the execute bit is skipped. A few readers that start their tool themselves, such as `nvidia-smi` on Linux, are not covered yet.
 - **Pages in a ring (#1666)**: Settings › General › Display › Page navigation has a new option, off by default. With it on, the swipe past the last page brings in the first one under your finger, with the normal scroll and snap, and the other way round, instead of a fade-and-slide jump after you lift it. No page or widget is copied (the pages only get a CSS `order`), so Custom HTML frames are not reloaded. With reduced motion, the e-ink setting or fewer than three pages it does nothing and the wrap stays as it is. Translated into all 25 languages. Thanks @S-Zicari.
 
 ## 0.11.5 — 2026-12-15
