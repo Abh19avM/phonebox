@@ -330,6 +330,39 @@ test('microphone selection filters inputs by the picked ids too', async ({ page 
   await expect(page.getByText('None of the picked devices is connected', { exact: true })).toBeVisible();
 });
 
+test('the audio devices card shows both directions and switches the default in either', async ({ page }) => {
+  await show(page, 'audio-devices');
+  await expect(page.locator('.deck-section').first()).toContainText('Output selection');
+  await expect(page.locator('.deck-section').last()).toContainText('Microphone selection');
+  await expect(page.getByRole('button', { name: 'Desk speakers', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Desk microphone', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Headphones', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Headphones', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Desk microphone', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the audio devices card filters each direction by its own picked list', async ({ page }) => {
+  await show(page, 'audio-devices', { outputDevices: ['headphones'], inputDevices: ['mic'] });
+  await expect(page.getByRole('button', { name: 'Headphones', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Desk speakers', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Desk microphone', exact: true })).toBeVisible();
+});
+
+test('the audio devices card at minimum height keeps horizontal buttons reachable', async ({ page }) => {
+  await show(page, 'audio-devices', { layout: 'horizontal' }, { h: 3 });
+  const chooser = page.locator('.deck-chooser-horizontal').first();
+  await expect(chooser.getByRole('button', { name: 'Headphones', exact: true })).toBeAttached();
+  const reached = await chooser.evaluate((el) => {
+    const overflowY = getComputedStyle(el).overflowY;
+    el.scrollTop = el.scrollHeight;
+    const button = el.querySelector('.deck-button');
+    const b = button?.getBoundingClientRect(), c = el.getBoundingClientRect();
+    return { overflowY, fits: !!b && b.bottom <= c.bottom + 1 };
+  });
+  expect(reached.overflowY).toBe('auto');
+  expect(reached.fits).toBe(true);
+});
+
 test('push-to-talk releases the microphone after pointer release', async ({ page }) => {
   await show(page, 'push-to-talk');
   const hold = page.getByRole('button', { name: 'Hold to talk' });

@@ -191,7 +191,8 @@ actions use installed `ffplay`, `mpv`, `cvlc`/`vlc` (plus macOS `afplay` for loc
 APIs are available. Do not interpret cross-platform compilation as native feature parity.
 
 **Devices to show** on the Microphone selection and Output selection widgets saves the ids of the ticked devices; none
-ticked shows every device. On Windows the id is the Core Audio endpoint id, which stays the same across restarts and
+ticked shows every device. The Audio devices card carries the same lists per direction (**Output devices to show** and
+**Microphone devices to show**) for its output and microphone sections. On Windows the id is the Core Audio endpoint id, which stays the same across restarts and
 when a USB device is unplugged and plugged in again, but changes when its driver is upgraded or the device is
 reinstalled. On Linux it is the `pactl` sink or source name, which the sound server builds from the card (its bus path,
 or a USB or Bluetooth device's serial or address) and its profile (`alsa_output.pci-0000_00_1f.3.analog-stereo`), so

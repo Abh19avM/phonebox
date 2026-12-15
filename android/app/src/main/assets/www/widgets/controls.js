@@ -344,6 +344,19 @@ function chooser(box, options, which) {
   };
 }
 
+// Both device choosers on one card (#1037): same rows, labels, picked-device lists and default switching as the
+// separate Output/Microphone selection widgets, one section per direction.
+function audioDevicesView(box, options) {
+  const sections = {};
+  for (const [which, heading] of [['output', tp('Output selection')], ['input', tp('Microphone selection')]]) {
+    const section = h('div', 'deck-section');
+    section.append(h('div', 'w-title', heading));
+    box.append(section);
+    sections[which] = chooser(section, { ...options, devices: which === 'output' ? options.outputDevices : options.inputDevices }, which);
+  }
+  return (data) => { sections.output(data); sections.input(data); };
+}
+
 const holdLabel = (power) => (power === 'sleep' ? tp('Hold: sleep') : power === 'hibernate' ? tp('Hold: hibernate')
   : power === 'restart' ? tp('Hold: restart') : power === 'shutdown' ? tp('Hold: shutdown') : tp('Hold to talk'));
 function hold(box, options, power = null) {
@@ -978,6 +991,7 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'equalizer') render = equalizerView(box, o);
       else if(mode === 'external-mixer')render=mixerView(box,o);
       else if (mode === 'inputs' || mode === 'outputs') render = chooser(box, o, mode === 'inputs' ? 'input' : 'output');
+      else if (mode === 'devices') render = audioDevicesView(box, o);
       else if (mode === 'sources' || mode === 'plans') render = chooser(box, o, mode === 'sources' ? 'media' : 'plans');
       else if (mode === 'ptt') component = hold(box, o);
       else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`, o);
@@ -1043,7 +1057,7 @@ for (const [type, title, mode] of [
   ['device-volume', 'Device volume', 'output'], ['audio-balance', 'Channel balance', 'balance'], ['audio-meter', 'Audio levels', 'meter'],
   ['equalizer', 'Equalizer', 'equalizer'],
   ['panic-mute', 'Emergency mute', 'panic'], ['mics-camera-off', 'Mics off, camera off', 'mics-camera-off'], ['microphone', 'Microphone', 'mic'], ['audio-inputs', 'Microphone selection', 'inputs'],
-  ['audio-outputs', 'Output selection', 'outputs'], ['push-to-talk', 'Push to talk', 'ptt'], ['audio-profiles', 'Audio profiles', 'profiles'],
+  ['audio-outputs', 'Output selection', 'outputs'], ['audio-devices', 'Audio devices', 'devices'], ['push-to-talk', 'Push to talk', 'ptt'], ['audio-profiles', 'Audio profiles', 'profiles'],
   ['audio-ducking', 'Audio ducking', 'duck'], ['media-sources', 'Media sources', 'sources'], ['media-remote', 'Media remote', 'remote'],
   ['media-seek', 'Playback position', 'seek'], ['media-modes', 'Shuffle and repeat', 'modes'], ['media-sleep', 'Music sleep timer', 'sleep'],
   ['brightness', 'Display brightness', 'brightness'], ['power-plans', 'Power plans', 'plans'], ['desktops', 'Virtual desktops', 'desktops'],

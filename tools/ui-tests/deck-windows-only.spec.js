@@ -19,11 +19,12 @@ async function show(page, type, os, pulse = false) {
 for (const [type, text, control] of [
   ['audio-mixer', 'Per-app volume is only on Windows for now', (page) => page.getByRole('slider', { name: 'Spotify volume', exact: true })],
   ['audio-outputs', 'Switching audio devices is only on Windows for now', (page) => page.getByRole('button', { name: 'Headphones', exact: true })],
+  ['audio-devices', 'Switching audio devices is only on Windows for now', (page) => page.getByRole('button', { name: 'Headphones', exact: true })],
   ['push-to-talk', 'Microphone control is only on Windows for now', (page) => page.getByRole('button', { name: 'Hold to talk' })],
 ]) {
   test(`${type} says it is Windows-only on Linux`, async ({ page }) => {
     await show(page, type, 'linux');
-    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await expect(page.getByText(text, { exact: true }).first()).toBeVisible();   // the audio devices card says it once per section
     await expect(control(page).and(page.locator(':enabled'))).toHaveCount(0); // push-to-talk stays, disabled
   });
 
@@ -39,7 +40,7 @@ for (const [type, text, control] of [
   // pactl answered once, then the sound server stopped: the agent reports audio unavailable, which is not Windows-only
   test(`${type} says audio is unavailable when the sound server stops`, async ({ page }) => {
     await show(page, type, 'linux', 'down');
-    await expect(page.getByText('The sound server did not answer (pactl)', { exact: true })).toBeVisible();
+    await expect(page.getByText('The sound server did not answer (pactl)', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(text, { exact: true })).toHaveCount(0);
   });
 }
