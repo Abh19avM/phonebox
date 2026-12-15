@@ -1780,6 +1780,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-browser-panel.js"></script>
 <script src="../panel/locale-zz-plugins.js"></script>
 <script src="../panel/locale-zz-safe-graphics.js"></script>
+<script src="../panel/locale-zz-subpage.js"></script>
 <script src="../panel/locale-zz-widget-list.js"></script>
 <script src="../panel/locale-zz-game-keys.js"></script>
 <script src="../panel/locale-zz-setup-guide.js"></script>
@@ -2423,6 +2424,11 @@ function fitPages(pages) {
   return list;
 }
 
+/** A page's place among the ordinary pages, as the phone counts them; a sub page has none. */
+const pageNumber = (i) => (cfg.pages[i].subPage ? '↳' : String(cfg.pages.slice(0, i + 1).filter((p) => !p.subPage).length));
+/** The last shown ordinary page must stay one: the phone has nothing else to show. */
+const lastMainPage = (p) => !p.subPage && p.enabled !== false && cfg.pages.filter((x) => !x.subPage && x.enabled !== false).length === 1;
+
 function renderPages() {
   if (selPage >= cfg.pages.length) selPage = Math.max(0, cfg.pages.length - 1);
   const list = $('pageTabs');
@@ -2430,7 +2436,7 @@ function renderPages() {
   const tabBox = h('div', { class: 'ptab-list', role: 'group', tabindex: '0', 'aria-label': t('s.nav.pages') }, ...cfg.pages.map((p, i) => {
     const row = h('div', { class: 'ptab' + (i === selPage ? ' on' : '') + (p.enabled === false ? ' off' : ''), draggable: 'true', 'data-i': i,
       onclick: () => { selPage = i; selWidget = -1; renderPages(); } },
-      h('span', { class: 'pt-num' }, String(i + 1)), h('span', { class: 'pt-ico' }, rich(p.icon || '◻')), h('span', { class: 'pt-name' }, p.title || '(untitled)'),
+      h('span', { class: 'pt-num' }, pageNumber(i)), h('span', { class: 'pt-ico' }, rich(p.icon || '◻')), h('span', { class: 'pt-name' }, p.title || '(untitled)'),
       h('span', { class: 'pt-n' }, String((p.widgets || []).length)));
     dragSort(row, cfg.pages, (from, to) => { selPage = to; renderPages(); changed(); });
     return row;
@@ -2451,18 +2457,18 @@ function renderPages() {
 }
 
 const fmtIdle = (s) => (!s ? t('s.js.never') : s < 60 ? `${s} s` : s % 60 ? `${Math.round(s / 6) / 10} ${t('s.js.min')}` : `${s / 60} ${t('s.js.min')}`);
-const isHome = (p) => (cfg.display.homePage ? cfg.display.homePage === p.id : cfg.pages.find((x) => x.enabled !== false) === p);
+const isHome = (p) => (cfg.display.homePage ? cfg.display.homePage === p.id : cfg.pages.find((x) => x.enabled !== false && !x.subPage) === p);
 function fillHomeSelect() {
   const sel = $('homePageSel');
   if (!sel) return;
-  sel.replaceChildren(h('option', { value: '' }, t('s.js.firstPage')), ...cfg.pages.filter((p) => p.id).map((p) => h('option', { value: p.id, selected: p.id === cfg.display.homePage }, plain(`${p.icon || ''} ${p.title}`))));
+  sel.replaceChildren(h('option', { value: '' }, t('s.js.firstPage')), ...cfg.pages.filter((p) => p.id && !p.subPage).map((p) => h('option', { value: p.id, selected: p.id === cfg.display.homePage }, plain(`${p.icon || ''} ${p.title}`))));
   sel.value = cfg.display.homePage || '';
 }
 
 function fillRotationPages() {
   const box = $('rotationPages');
   if (!box) return;
-  const pages = cfg.pages.filter((p) => p.id);
+  const pages = cfg.pages.filter((p) => p.id && !p.subPage);
   const sel = cfg.display.rotationPages;
   box.replaceChildren(...pages.map((p) => h('label', { class: 'check' },
     h('input', { type: 'checkbox', checked: !sel || sel.includes(p.id), onchange: (e) => setRotationPage(p.id, e.target.checked) }),
@@ -2471,8 +2477,8 @@ function fillRotationPages() {
 function setRotationPage(id, on) {
   // free editing while rotation is off; while it is on, only an uncheck that would leave fewer than two runnable
   // pages is refused (ticking a page is always fine, even when the chosen pages have since been disabled)
-  const order = cfg.pages.filter((p) => p.id).map((p) => p.id);
-  const enabled = new Set(cfg.pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id));
+  const order = cfg.pages.filter((p) => p.id && !p.subPage).map((p) => p.id);
+  const enabled = new Set(cfg.pages.filter((p) => p && p.id && !p.subPage && p.enabled !== false).map((p) => p.id));
   let sel = cfg.display.rotationPages ?? [...order];
   sel = on ? [...new Set([...sel, id])] : sel.filter((x) => x !== id);
   sel = order.filter((x) => sel.includes(x));
@@ -2481,7 +2487,7 @@ function setRotationPage(id, on) {
   changed(); fillRotationPages();
 }
 function rotationEnabledCount() {
-  const enabled = new Set(cfg.pages.filter((p) => p.id && p.enabled !== false).map((p) => p.id));
+  const enabled = new Set(cfg.pages.filter((p) => p.id && !p.subPage && p.enabled !== false).map((p) => p.id));
   const sel = cfg.display.rotationPages ?? cfg.pages.filter((p) => p.id).map((p) => p.id);
   return sel.filter((id) => enabled.has(id)).length;
 }
@@ -2525,15 +2531,29 @@ function renderPageEditor() {
       h('button', { class: 'btn sm', title: t('s.js.exportPageHint'), onclick: () => exportPages([p], 'phonebox-page-' + (p.id || 'page')) }, t('s.js.exportPage')),
       h('button', { class: 'btn sm', onclick: () => { p.widgets = []; dropUpright(p); selWidget = -1; renderPageEditor(); changed(); } }, t('s.js.clear')),
       h('span', { class: 'spacer' }),
-      h('button', { class: 'btn sm danger', disabled: cfg.pages.length === 1, onclick: () => {
+      h('button', { class: 'btn sm danger', disabled: cfg.pages.length === 1 || lastMainPage(p), onclick: () => {
+        // a key that only opens this page (no command, or only spaces) would be left with nothing to do, which the agent refuses on save
+        const only = cfg.shortcuts.filter((s) => p.id && s.subPage === p.id && !String(s.cmd ?? '').trim());
+        if (only.length) { toast(t('s.js.pageKeysOnly', { keys: only.map((s) => s.label || s.id).join(', ') }), true); return; }
         if (!confirm(t('s.js.deletePageConfirm', { title: p.title }))) return;
+        for (const s of cfg.shortcuts) if (p.id && s.subPage === p.id) { s.subPage = null; s.subPageHold = false; }
         cfg.pages.splice(selPage, 1); selWidget = -1; renderPages(); changed();
       } }, t('s.js.deletePage'))),
     h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
+      h('label', { class: 'check', title: t('s.js.subPageHint') }, h('label', { class: 'switch' },
+        h('input', { type: 'checkbox', checked: !!p.subPage, 'aria-label': t('s.js.subPage'), onchange: (e) => {
+          if (e.target.checked && lastMainPage(p)) { e.target.checked = false; toast(t('s.js.keepMainPage'), true); return; }
+          if (e.target.checked) {
+            p.subPage = true;
+            if (p.id && cfg.display.homePage === p.id) cfg.display.homePage = null;
+          } else delete p.subPage;
+          changed(); renderPages();
+        } }), h('span')), t('s.js.subPage')),
       h('label', { class: 'hint', title: t('s.js.backHomeAfterHint') }, t('s.js.backHomeAfter'),
         h('select', { onchange: (e) => { p.idleSec = e.target.value === '' ? null : +e.target.value; changed(); } },
           ...[['', `${tc('default')} (${fmtIdle(cfg.display.idleReturnSec ?? 90)})`], ['0', tc('never')], ['30', tcv('{n} s', { n: 30 })], ['60', tcv('{n} min', { n: 1 })], ['120', tcv('{n} min', { n: 2 })], ['300', tcv('{n} min', { n: 5 })], ['900', tcv('{n} min', { n: 15 })], ['3600', tc('1 hour')]]
             .map(([v, l]) => h('option', { value: v, selected: String(p.idleSec ?? '') === v }, l))))),
+    p.subPage ? h('p', { class: 'hint', style: { margin: '8px 0 0' } }, t('s.js.subPageHint')) : null,
     h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
       h('label', { class: 'check', title: t('s.js.photoBgHint') }, h('label', { class: 'switch' },
         h('input', { type: 'checkbox', checked: pbEnabled, 'aria-label': t('s.js.photoBg'), onchange: (e) => {
@@ -2558,10 +2578,10 @@ function renderPageEditor() {
         h('input', { type: 'text', value: p.title || '', placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; changed(); renderTabsOnly(); } }),
         h('label', { class: 'check', title: t('s.js.showOnPhone') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: p.enabled !== false, onchange: (e) => {
-            if (!e.target.checked && cfg.pages.filter((x) => x.enabled !== false).length === 1) { e.target.checked = true; toast(t('s.js.keepOnePage'), true); return; }
+            if (!e.target.checked && lastMainPage(p)) { e.target.checked = true; toast(t('s.js.keepOnePage'), true); return; }
             p.enabled = e.target.checked; changed(); renderTabsOnly();
           } }), h('span')), t('s.js.shown')),
-        h('button', { class: 'btn sm' + (isHome(p) ? ' on' : ''), title: t('s.js.homePageHint'),
+        p.subPage ? null : h('button', { class: 'btn sm' + (isHome(p) ? ' on' : ''), title: t('s.js.homePageHint'),
           onclick: () => { if (!p.id) { toast(t('s.js.saveFirstForId'), true); return; } cfg.display.homePage = p.id; renderPageEditor(); changed(); } },
           icon('home', 'm'), isHome(p) ? t('s.js.homePage') : t('s.js.makeHome')),
         h('button', { type: 'button', class: 'btn sm pe-toggle', id: 'pageSettingsBtn', 'aria-expanded': String(pageSettingsOpen), 'aria-controls': 'pageSettings', title: t('s.js.pageSettingsHint'),
@@ -4556,9 +4576,9 @@ function renderPhones() {
         h('button', { type: 'button', class: 'btn sm', style: { marginLeft: 'auto' }, onclick: (e) => setPhoneBlocked(ph.id, true, e.currentTarget) }, t('s.phones.disconnect'))),
       ph.webviewProblem ? h('p', { class: 'hint', style: { margin: '6px 0 0', color: 'var(--warn)' } }, icon('warn', 'm'), ph.webviewProblem) : null,
       h('label', { class: 'check', style: { marginTop: '8px' } },
-        h('input', { type: 'checkbox', checked: all, onchange: (e) => { entry(ph.id).pages = e.target.checked ? null : cfg.pages.map((p) => p.id).filter(Boolean); changed(); renderPhones(); } }),
+        h('input', { type: 'checkbox', checked: all, onchange: (e) => { entry(ph.id).pages = e.target.checked ? null : cfg.pages.filter((p) => !p.subPage).map((p) => p.id).filter(Boolean); changed(); renderPhones(); } }),
         t('s.js.showsAllPages')),
-      all ? null : h('div', { class: 'phone-pages' }, ...cfg.pages.filter((p) => p.id).map((p) => h('label', { class: 'check' },
+      all ? null : h('div', { class: 'phone-pages' }, ...cfg.pages.filter((p) => p.id && !p.subPage).map((p) => h('label', { class: 'check' },
         h('input', { type: 'checkbox', checked: chosen.includes(p.id), 'data-phone': ph.id, 'data-page': p.id, onchange: (e) => {
           const e2 = entry(ph.id);
           const set = new Set(e2.pages || []);
@@ -4575,7 +4595,7 @@ function renderPhones() {
           h('label', { for: fid('homePage') }, t('s.pageSwitch.homePage')),
           h('select', { id: fid('homePage'), 'data-field': 'homePage', onchange: (e) => { entry(ph.id).homePage = e.target.value || null; changed(); } },
             h('option', { value: '' }, t('s.phones.homeDefault')),
-            ...cfg.pages.filter((p) => p.id && (all || chosen.includes(p.id))).map((p) =>
+            ...cfg.pages.filter((p) => p.id && !p.subPage && (all || chosen.includes(p.id))).map((p) =>
               h('option', { value: p.id, selected: p.id === conf?.homePage }, plain(`${p.icon || ''} ${p.title}`))))),
         h('div', { class: 'field', style: { flex: '1 1 180px', maxWidth: '240px' } },
           h('label', { for: fid('idleDimMin') }, t('s.phones.idleDim')),
@@ -6851,6 +6871,25 @@ function actionFields(s, upd, text, cmdIn, preset) {
     fields.push(text('stateKey', t('s.k.stateKey'), 'e.g. teams-muted',
       tc('A value pushed to /api/push/<key> (true / on / 1 = on), or <key>=<value> to be on while the key holds that value. Without it the phone shows the state after each tap.')));
     if (kind === 'run') fields.push(text('offCmd', t('s.cd.offCmdPlaceholder'), t('s.cd.offCmdHint')), text('offArgs', t('s.k.offArgs'), ''));
+  }
+  // the key opens a page on the phone; the page the key has now stays listed when it is no longer a sub page
+  const subPages = cfg.pages.filter((p) => p.id && (p.subPage || p.id === s.subPage));
+  fields.push(h('div', { class: 'field' }, h('label', { for: 'keySubPage' }, t('s.k.subPage')),
+    h('select', { id: 'keySubPage', onchange: (e) => {
+      s.subPage = e.target.value || null;
+      if (s.subPage) s.longPress = null; else s.subPageHold = false; // the page takes the long press
+      changed(); renderEditor();
+    } },
+      h('option', { value: '' }, t('s.k.subPageNone')),
+      ...subPages.map((p) => h('option', { value: p.id, selected: p.id === s.subPage }, plain(`${p.icon || ''} ${p.title}`))),
+      // a page that is gone (a new layout, an import) stays shown until the key gets another page or None
+      s.subPage && !subPages.some((p) => p.id === s.subPage) ? h('option', { value: s.subPage, selected: true }, `⚠ ${s.subPage}`) : null),
+    h('span', { class: 'hint' }, t('s.k.subPageHint'))));
+  if (s.subPage) {
+    fields.push(h('label', { class: 'check', style: { marginTop: '4px' } },
+      h('input', { type: 'checkbox', checked: !!s.subPageHold, onchange: (e) => { s.subPageHold = e.target.checked; changed(); } }),
+      t('s.k.subPageHold')));
+    return fields;
   }
   // holding the key on the phone runs another key (a key that was never saved has no id to point at yet)
   const others = cfg.shortcuts.filter((o) => o !== s && o.id);

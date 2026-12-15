@@ -651,6 +651,15 @@ section.
   A key that runs a program or opens an address can also **take a number** (a seek position, a volume, a page): tick
   *Takes a number from a Custom HTML page or a script* and give the lowest and highest number and the step. See
   [Numbers for a shortcut](#numbers-for-a-shortcut).
+  A key can also **open a sub page**, a page with the controls of its app: make a page, turn on **Sub page** for it under
+  **Page settings** in **Pages** and save, then pick it under *Opens sub page* on the key. A tap runs the key and opens the page; holding the
+  key only opens the page (or tick *Only when held*, so a tap just runs the key). A key with no command only opens its
+  page. The sub page opens only on the phone you tap; what the key runs can still reach other phones, like a macro with a
+  `page:` step, which switches them all. **Back** in the place of the page dots, Android's Back and the volume keys
+  return to the page you came from, and a sub page can have keys that open other sub pages. A sub page is left out of
+  swiping, the dots, the overview, page rotation and the pages chosen per phone under **Phones**; rules, webhooks, a
+  macro's `page:` step and a Page buttons widget that has it ticked can still open it. PhoneBox apps from before this
+  show a sub page as an ordinary page.
 - **Webhooks**: the webhook key, copy-paste examples, test buttons and the values pushed so far.
 - **General**: weather location search, the temperature unit (°C or °F) and the forecast model; calendars (ICS links from Google, Outlook or iCloud), Home Assistant, OBS, [MQTT](MQTT.md), [Bambu Lab printers](BAMBU.md), [Klipper printers](KLIPPER.md), [OctoPrint printers](OCTOPRINT.md), [Website status](WEBSITES.md), [Jellyfin](JELLYFIN.md), [Trello](TRELLO.md), [Mail](MAIL.md) and [Gitea](GITEA.md)
   connections; night mode, with an optional flashlight icon on the night screen (the phone's flash, or a white screen when

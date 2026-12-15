@@ -136,6 +136,12 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 }
 /* Widget coordinates are saved from the left edge in both the panel and the editor. */
 /* The pager scrolls by positive offsets (page i at i × width), so it stays left to right as well. */
+/* A sub page (opened by a key) lies over the pager at its full size, so its widgets measure as they do on any page. */
+.page.sub-page { position: absolute; top: 0; left: 0; width: 100%; scroll-snap-align: none; }
+.page.sub-page:not(.sub-on), #pager.sub-open > .page:not(.sub-on) {
+  visibility: hidden; opacity: 0; pointer-events: none; /* opacity: a camera picture sets its own visibility */
+}
+#pager.sub-open { overflow-x: hidden; }
 [dir="rtl"] #pager { direction: ltr; }
 [dir="rtl"] #pager > .page { direction: rtl; }
 [dir="rtl"] .grid, [dir="rtl"] .ov-map { direction: ltr; }
@@ -170,7 +176,26 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 #dots .dot:focus-visible i { box-shadow: 0 0 0 1.5px var(--accent, #fff); }
 #dots .dot.aim i { background: rgba(255, 255, 255, 0.9); transform: scale(1.5); }
 #dots i { transition: width .25s, background .25s, transform .15s; }
-body.dots-hidden #dots { display: none; }
+body.dots-hidden:not(.on-sub-page) #dots { display: none; }
+/* on a sub page the way back takes the place of the dots, also when the dots are turned off; a page bar that is always
+   shown keeps its pages beside it */
+.sub-back {
+  display: none; align-items: center; gap: 3px; flex: none; height: 30px; padding: 0 14px 0 9px; margin: 3px 0;
+  border: 1px solid var(--line); border-radius: 999px; background: rgba(14, 17, 22, 0.94); color: var(--text);
+  font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; touch-action: manipulation;
+}
+.sub-back svg { width: 14px; height: 14px; fill: currentColor; pointer-events: none; }
+.sub-back:focus-visible { outline: none; box-shadow: 0 0 0 1.5px var(--accent, #fff); }
+body.on-sub-page .sub-back { display: inline-flex; }
+body.on-sub-page:not(.pagebar-docked) #dots > :not(.sub-back) { display: none; }
+#dots.pagebar .sub-back { height: 40px; margin: 0; border-radius: 12px; }
+#dots.dots-vertical .sub-back { width: 30px; padding: 0; margin: 0 3px; justify-content: center; }
+#dots.dots-vertical .sub-back span { display: none; }
+/* room for it, on the edge where it stands; a page padding of your own (appearance.js) reads the same --sub-clear-* */
+body:not(.pagebar-docked):not(.controls-top):not(.controls-left):not(.controls-right) .page.sub-page { --sub-clear-bottom: 40px; padding-bottom: max(var(--sub-clear-bottom), var(--shift-clear-bottom, 0px)); }
+body.controls-top:not(.pagebar-docked):not(.controls-left):not(.controls-right) .page.sub-page { --sub-clear-top: 40px; padding-top: max(var(--sub-clear-top), var(--shift-clear-top, 0px)); }
+body.controls-left:not(.pagebar-docked):not(.controls-top) .page.sub-page { --sub-clear-left: calc(env(safe-area-inset-left) + 40px); padding-left: max(var(--sub-clear-left), var(--shift-clear-left, 0px)); }
+body.controls-right:not(.pagebar-docked):not(.controls-top) .page.sub-page { --sub-clear-right: calc(env(safe-area-inset-right) + 40px); padding-right: max(var(--sub-clear-right), var(--shift-clear-right, 0px)); }
 /* the page bar (Settings › Display › Page navigation): the same buttons with the page's icon and name */
 #dots .dot-ic, #dots .dot-nm { display: none; }
 #dots.pagebar {
@@ -2882,7 +2907,7 @@ body[data-theme="white"] {
   --cpupower: #4a6810;
   color-scheme: light;
 }
-body[data-theme="white"] :is(#dots.pagebar, #dots.paused, #overview, .ov-tile, #ptitle, #wake .note,
+body[data-theme="white"] :is(#dots.pagebar, #dots.paused, .sub-back, #overview, .ov-tile, #ptitle, #wake .note,
   #navCard, #navChip, .toast, .p-sheet, .ap-card, .session-panel, .session-panel-head, .ap-detail, .ap-custom input) {
   background: var(--bg);
 }

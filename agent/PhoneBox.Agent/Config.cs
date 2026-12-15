@@ -183,13 +183,14 @@ public sealed class AgentConfig
     private PhoneConfig? PhoneFor(string? deviceId) =>
         string.IsNullOrWhiteSpace(deviceId) ? null : Phones.FirstOrDefault(p => p.Id == deviceId);
 
-    /// <summary>The pages a phone shows: its own selection (Settings › Phones), or all of them.</summary>
+    /// <summary>The pages a phone shows: its own selection (Settings › Phones), or all of them. Sub pages always come
+    /// along: they only open from a key, and that key may be on any of the phone's pages.</summary>
     public IEnumerable<PageConfig> PagesFor(string? deviceId)
     {
         var ids = PhoneFor(deviceId)?.Pages;
         if (ids is not { Count: > 0 }) return Pages;
-        var chosen = Pages.Where(p => ids.Contains(p.Id)).ToList();
-        return chosen.Count > 0 ? chosen : Pages;
+        var chosen = Pages.Where(p => p.SubPage == true || ids.Contains(p.Id)).ToList();
+        return chosen.Any(p => p.Enabled && p.SubPage != true) ? chosen : Pages;
     }
 
     /// <summary>The home page a device chose for itself, if that page is enabled and among the ones it shows; null
@@ -197,7 +198,7 @@ public sealed class AgentConfig
     public string? HomePageFor(string? deviceId)
     {
         var home = PhoneFor(deviceId)?.HomePage;
-        return home is not null && PagesFor(deviceId).Any(p => p.Id == home && p.Enabled) ? home : null;
+        return home is not null && PagesFor(deviceId).Any(p => p.Id == home && p.Enabled && p.SubPage != true) ? home : null;
     }
 
     /// <summary>The part sent to the phone: commands (shortcut cmd/args/cwd, command widget scripts) are never included.</summary>
@@ -239,7 +240,7 @@ public sealed class AgentConfig
         },
         pages = PagesFor(deviceId).Select(p => new
         {
-            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
+            p.Id, p.Title, p.Icon, p.Enabled, p.SubPage, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
             // the page's own picture (photo background "A picture for this page"): its revision goes in the address
             pictureRev = p.PhotoBg is { Enabled: true, Source: PhotoBgConfig.ImageSource } && pagePicture?.Invoke(p.Id) is { } pictureRev
                 ? pictureRev.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
@@ -256,7 +257,10 @@ public sealed class AgentConfig
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
-            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, toggle = s.Toggle || s.Cmd is "builtin:mute" or PhoneDevices.MicCmd, hold = s.LongPress is not null, cycle = s.Cmd == "builtin:cycle" && s.Cycle is { Count: > 0 }, iconRev = pic?.Rev, iconUpload = pic?.Upload == true };
+            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, toggle = s.Toggle || s.Cmd is "builtin:mute" or PhoneDevices.MicCmd, hold = s.LongPress is not null,
+                // the sub page the key opens, only while this phone has it: otherwise the key is an ordinary one
+                subPage = s.SubPage is not null && PagesFor(deviceId).Any(p => p.Id == s.SubPage && p.Enabled) ? s.SubPage : null, s.SubPageHold,
+                cycle = s.Cmd == "builtin:cycle" && s.Cycle is { Count: > 0 }, iconRev = pic?.Rev, iconUpload = pic?.Upload == true };
         }),
         // names, what a rule reacts to and its action (the phone keeps a rule's page and, for the "night" action,
         // shows the night screen while the rule is active); what a rule matches on stays here. A rule with a group of
@@ -1041,6 +1045,9 @@ public sealed class PageConfig
     [JsonConverter(typeof(IconJsonConverter))]
     public string Icon { get; set; } = "";
     public bool Enabled { get; set; } = true;
+    /// <summary>True for a page that only opens from a key (<see cref="Shortcut.SubPage"/>): swipes, the page dots, the
+    /// overview and rotation leave it out, and it is never the home page. Null or false: an ordinary page.</summary>
+    public bool? SubPage { get; set; }
     /// <summary>Return home after this many idle seconds on this page; null = the display setting, 0 = stay.</summary>
     public int? IdleSec { get; set; }
     /// <summary>Widgets on a 12-column grid: 6 rows on a phone, more on a tablet (up to <see cref="Catalog.MaxRows"/>).</summary>
@@ -1502,6 +1509,11 @@ public sealed class Shortcut
     public string? OffArgs { get; set; }
     /// <summary>Id of another shortcut that a long press on this key runs instead (the phone only says "held"; the id is looked up here).</summary>
     public string? LongPress { get; set; }
+    /// <summary>Id of the page this key opens on the phone: a tap runs the key and opens the page, a long press only opens
+    /// the page (so it takes the place of <see cref="LongPress"/>). The phone switches by itself; no other phone does.</summary>
+    public string? SubPage { get; set; }
+    /// <summary>With <see cref="SubPage"/>: only a long press opens the page, and a tap just runs the key.</summary>
+    public bool SubPageHold { get; set; }
     /// <summary>builtin:cycle: ids of the shortcuts to run one after another, a tap each; the key shows the one that ran last.</summary>
     public List<string>? Cycle { get; set; }
     public const int MaxCycle = 20;
@@ -1801,7 +1813,7 @@ public sealed partial class ConfigStore(string path)
         cfg = Normalize(cfg, staleIds);
         foreach (var s in cfg.Shortcuts)
         {
-            if (string.IsNullOrWhiteSpace(s.Cmd)) return $"Shortcut '{s.Label}' has no command";
+            if (string.IsNullOrWhiteSpace(s.Cmd) && s.SubPage is null) return $"Shortcut '{s.Label}' has no command";
             if (s.Cmd == "builtin:wake" && WakeOnLan.ParseArgs(s.Args, out _, out _) is { } wakeError) return $"Shortcut '{s.Label}': {wakeError}";
             // A toggle with separate off arguments can reuse its main command.
             var offCmd = s.OffCmd ?? (s.Toggle && s.OffArgs is not null ? s.Cmd : null);
@@ -2044,6 +2056,15 @@ public sealed partial class ConfigStore(string path)
         {
             var sz = s.IconSize?.Trim().ToLowerInvariant();
             s.IconSize = sz is not null && Shortcut.IconSizes.Contains(sz) ? sz : null;
+        }
+        // a key opens a page that exists; the page takes the long press
+        foreach (var s in c.Shortcuts)
+        {
+            s.SubPage = string.IsNullOrWhiteSpace(s.SubPage) ? null : PageId(s.SubPage);
+            if (s.SubPage is not null && !c.Pages.Any(p => p.Id == s.SubPage)) s.SubPage = null;
+            if (s.SubPage is null) { s.SubPageHold = false; continue; }
+            s.LongPress = null;
+            s.Cmd ??= ""; // a key may open its page and do nothing else
         }
         // a long press runs another key: drop a blank, self-referencing or dangling target, so the phone never offers a hold that does nothing
         foreach (var s in c.Shortcuts)
@@ -2346,6 +2367,7 @@ public sealed partial class ConfigStore(string path)
                 ? reservedPage : UniqueLayoutId(LayoutId(tpl?.Id ?? p.Title, "page"), pageIds);
             if (!string.IsNullOrWhiteSpace(originalId)) originalIds.TryAdd(originalId, p.Id);
             if (p.Upright != true) p.Upright = null;
+            if (p.SubPage != true) p.SubPage = null;
             p.Template = null;
             p.Type = null;
             p.Options = null;
@@ -2383,6 +2405,8 @@ public sealed partial class ConfigStore(string path)
             pages.Add(p);
         }
         if (pages.Count > 0 && pages.All(p => !p.Enabled)) pages[0].Enabled = true;
+        // the phone needs an ordinary page to show: a sub page only opens from a key on one
+        if (pages.Count > 0 && !pages.Any(p => p.Enabled && p.SubPage != true)) pages.First(p => p.Enabled).SubPage = null;
         return pages;
     }
 

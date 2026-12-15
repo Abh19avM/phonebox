@@ -52,7 +52,7 @@ public static class Shortcuts
         if (!sc.Toggle) return Execute(sc, log, cfg, depth, push, audio, number);
         if (number is not null) return "an on / off key takes no value";
         var on = State(sc, push, audio) ?? false;
-        var target = on && (sc.OffCmd ?? sc.OffArgs) is not null ? new Shortcut { Label = sc.Label, Cmd = sc.OffCmd ?? sc.Cmd, Args = sc.OffArgs, Cwd = sc.Cwd, Steps = sc.OffCmd is null ? sc.Steps : null } : sc;
+        var target = on && (sc.OffCmd ?? sc.OffArgs) is not null ? new Shortcut { Label = sc.Label, Cmd = sc.OffCmd ?? sc.Cmd, Args = sc.OffArgs, Cwd = sc.Cwd, Steps = sc.OffCmd is null ? sc.Steps : null, SubPage = sc.SubPage } : sc;
         var err = Execute(target, log, cfg, depth, push, audio);
         if (err is null && sc.StateKey is null && sc.Cmd is not ("builtin:mute" or PhoneDevices.MicCmd)) Remembered[sc.Id] = !on;
         return err;
@@ -267,6 +267,8 @@ public static class Shortcuts
             if (number is not null && (sc.Value is null || !ShortcutValues.CanTake(sc))) throw new InvalidOperationException("this shortcut takes no value");
             switch (sc.Cmd)
             {
+                case var none when sc.SubPage is not null && string.IsNullOrWhiteSpace(none):
+                    return null; // a key that only opens a sub page: the phone has done that by itself
                 case "builtin:cycle":
                     return RunCycle(cfg, sc, log, push, audio, depth);
                 case "builtin:keys":

@@ -27,7 +27,7 @@ async function open(page, { pages = PAGES, display = {} } = {}) {
     }));
   }, { pages, display });
   await page.goto('/panel/');
-  await expect(page.locator('#dots i')).toHaveCount(pages.length);
+  await expect(page.locator('#dots i')).toHaveCount(pages.filter((p) => !p.subPage).length);
   await expect(page.locator('body')).not.toHaveClass(/night/);
 }
 
@@ -50,7 +50,7 @@ async function landed(page, id) {
   await expect.poll(() => activeDot(page)).toBe(i);
   await expect.poll(() => shown(page)).toBe(id);
   await expect.poll(() => panel(page, (m) => {
-    const p = document.getElementById('pager'), at = p.scrollLeft / p.clientWidth, n = m.pages.length;
+    const p = document.getElementById('pager'), at = p.scrollLeft / p.clientWidth, n = m.mainCount;
     const slot = m.slotOf(m.curPage);
     return Math.abs(at - Math.round(at)) < 0.02 && (!m.ringOn() || (slot > 0 && slot < n - 1));
   })).toBe(true);
@@ -181,4 +181,25 @@ test('with reduced motion, or fewer than three pages, the ring stays off', async
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page, { pages: PAGES.slice(0, 2) });
   expect(await panel(page, (m) => m.ringOn())).toBe(false);
+});
+
+test('the ring turns through the ordinary pages only: a sub page is never swiped into, and opens and closes over it', async ({ page }) => {
+  await open(page, { pages: [...PAGES, { id: 'sub', title: 'Sub', subPage: true, widgets: [note('sub')] }] });
+  await landed(page, 'one');
+  await page.evaluate(() => window.onAndroidKey('prev'));
+  await landed(page, 'four');
+  await panel(page, (m) => m.frameSwipe(1)); // past the last ordinary page: the first one, not the sub page behind it
+  await landed(page, 'one');
+  await panel(page, (m) => m.frameSwipe(-1));
+  await landed(page, 'four');
+  await panel(page, (m) => m.openSubPage('sub'));
+  await expect.poll(() => shown(page)).toBe('sub');
+  await page.waitForTimeout(400); // longer than the ring's settle: it must not turn under the open sub page
+  expect(await shown(page)).toBe('sub');
+  expect(await panel(page, (m) => m.pages[m.curPage].id)).toBe('sub');
+  await panel(page, (m) => m.leaveSubPage());
+  await landed(page, 'four');
+  await panel(page, (m) => m.frameSwipe(1));
+  await landed(page, 'one');
+  expect(await page.evaluate(() => window.__slides)).toBe(0); // every turn was an ordinary one, no wrap jump
 });
