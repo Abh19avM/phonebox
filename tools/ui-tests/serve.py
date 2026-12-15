@@ -24,6 +24,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         '.json': 'application/json',
     }
 
+    def log_request(self, code='-', size='-'):
+        # Keep errors and diagnostics visible without logging every asset load and cache hit.
+        if isinstance(code, int) and (200 <= code < 300 or code == 304):
+            return
+        super().log_request(code, size)
+
 
 class Server(http.server.ThreadingHTTPServer):
     # socketserver's default listen backlog is 5. The panel loads dozens of modules at once and the suite runs several
