@@ -3050,11 +3050,12 @@ export function frameSwipe(dir) {
   if (mainCount < 2 || curPage < 0) return;
   noteFrameTouch();
   if (curPage >= mainCount) return; // a swipe on a sub page goes nowhere
-  if (ringOn()) { ringCenter(); goPage((curPage + dir + mainCount) % mainCount); return; }
-  const i = curPage + dir;
+  const base = navBase() < mainCount ? navBase() : curPage;
+  if (ringOn()) { ringCenter(); goPage((base + dir + mainCount) % mainCount, false, true); return; }   // raw: a swipe slides, it never fades
+  const i = base + dir;
   if (i < 0) wrapTo(mainCount - 1, -1);
   else if (i >= mainCount) wrapTo(0, 1);
-  else goPage(i);
+  else goPage(i, false, true);
 }
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
@@ -3130,7 +3131,25 @@ export function ringSettle() {
 }
 
 let rotAt = Date.now(); // when automatic rotation last counted from (its own step or any page change)
-export function goPage(i, instant = false) {
+let pageJumping = false, pageJumpGen = 0, pageJumpTarget = -1, pageJumpOut = null;   // a fade/zoom jump (below) is running
+/** Where relative navigation counts from: the page a running jump is heading to, else the page showing. */
+const navBase = () => pageJumpTarget >= 0 ? pageJumpTarget : curPage;
+/** Drops a pending fade/zoom jump: its out-animation is cancelled and its landing invalidated by generation. */
+function cancelPageJump() {
+  pageJumpGen++;
+  pageJumping = false;
+  pageJumpTarget = -1;
+  const out = pageJumpOut;
+  pageJumpOut = null;
+  out?.cancel();
+}
+/** The configured animation for programmatic page changes: the smooth scroll stays the default (#1044). */
+const pageAnimation = () => {
+  const mode = cfg.display?.pageAnimation;
+  return mode === 'fade' || mode === 'zoom' ? mode : 'slide';
+};
+export function goPage(i, instant = false, raw = false, auto = false) {
+  const pausedAtStart = pagePaused;   // for an automatic move: a pause started during its fade drops it (softGo's guard)
   i = Math.max(0, Math.min(pages.length - 1, i));
   // a sub page lies over the ordinary pages instead of beside them, so there is nothing to slide past
   const sub = i >= mainCount;
@@ -3144,18 +3163,51 @@ export function goPage(i, instant = false) {
   goingTo = i !== curPage ? { page: i, until: Date.now() + 1500 } : null;
   if (i !== curPage) rotAt = Date.now(); // a rule, a webhook or /api/goto: rotation counts from the start of the move
   if (curPage >= 0 && i !== curPage && pagePaused) setPagePaused(false, { feedback: false, resume: false });
-  if (!instant && scrollBehavior() === 'smooth') { pager.scrollTo({ left: slotOf(i) * pageWidth(), behavior: 'smooth' }); return; }
-  // scroll-snap-stop: always would stop a programmatic jump at the next page, so snapping is paused for the jump.
-  pager.style.scrollSnapType = 'none';
-  subOpen = sub ? i : -1;
-  pager.classList.toggle('sub-open', sub);
-  document.body.classList.toggle('on-sub-page', sub);
-  [...pager.children].forEach((sec, n) => sec.classList.toggle('sub-on', n === subOpen));
-  pager.scrollLeft = sub ? 0 : slotOf(i) * pageWidth();
-  onScroll();
-  applyPageBar();
-  clearTimeout(snapTimer);
-  snapTimer = setTimeout(() => (pager.style.scrollSnapType = ''), 120);
+  const jump = () => {
+    // scroll-snap-stop: always would stop a programmatic jump at the next page, so snapping is paused for the jump.
+    pager.style.scrollSnapType = 'none';
+    subOpen = sub ? i : -1;
+    pager.classList.toggle('sub-open', sub);
+    document.body.classList.toggle('on-sub-page', sub);
+    [...pager.children].forEach((sec, n) => sec.classList.toggle('sub-on', n === subOpen));
+    pager.scrollLeft = sub ? 0 : slotOf(i) * pageWidth();
+    onScroll();   // turns the page, and ringSettle() inside it re-centres the ring if the page sits in an end slot
+    applyPageBar();
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(() => (pager.style.scrollSnapType = ''), 120);
+  };
+  // Fade/Zoom apply to every move a finger did not drag: a neighbouring dot tap, /api/goto, keys, rules and the
+  // idle return (softGo) all come through here, near or far. Fade or scale out, land in the page's ring slot, and
+  // come back in. A swipe's own landing (wrapTo, raw) keeps its slide, the smooth scroll below keeps slide's, and
+  // a sub page (or the way back from one) stays the instant move main gives it: it lies over the pages, not beside them.
+  const anim = pageAnimation();
+  if (!raw && !sub && curPage < mainCount && i !== curPage && curPage >= 0 && anim !== 'slide' && scrollBehavior() === 'smooth' && typeof pager.animate === 'function') {
+    cancelPageJump();   // a newer request retargets the animation instead of sliding/jumping past a running one
+    pageJumping = true;
+    pageJumpTarget = i;
+    const gen = ++pageJumpGen;
+    const fade = anim === 'fade';
+    const out = pager.animate(fade ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none', opacity: 1 }, { transform: 'scale(.96)', opacity: 0 }],
+      { duration: 120, easing: 'ease-in', fill: 'forwards' });
+    pageJumpOut = out;
+    const swap = () => {
+      if (gen !== pageJumpGen) return;   // a newer jump (or a swipe) already landed: this landing is stale
+      if (auto && !pausedAtStart && pagePaused) {   // paused during the fade-out: drop the automatic switch, keep the pause
+        pageJumping = false; pageJumpTarget = -1; pageJumpOut = null; out.cancel();
+        return;
+      }
+      jump();
+      const back = pager.animate(fade ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 180, easing: 'ease-out' });
+      out.cancel();
+      whenDone(back, () => { if (gen === pageJumpGen) { pageJumping = false; pageJumpTarget = -1; pageJumpOut = null; ringSettle(); } });
+    };
+    whenDone(out, swap);
+    return;
+  }
+  if (!instant && scrollBehavior() === 'smooth') { cancelPageJump(); pager.scrollTo({ left: slotOf(i) * pageWidth(), behavior: 'smooth' }); return; }
+  cancelPageJump();
+  jump();
 }
 
 export function gotoPageRef(ref) {
@@ -3173,7 +3225,8 @@ export function stepPage(dir) {
   if (curPage >= mainCount) { leaveSubPage(); return; }
   if (mainCount < 2) return;
   lastTouch = Date.now();
-  goPage(Math.min(mainCount - 1, curPage + (dir === 'prev' ? -1 : 1)), true);
+  const base = navBase() < mainCount ? navBase() : curPage;
+  goPage(Math.min(mainCount - 1, base + (dir === 'prev' ? -1 : 1)), true);
 }
 
 let procsSort = 'cpu';
@@ -3270,13 +3323,14 @@ function idleDue() {
 
 function softGo(i) {
   if (i === curPage) return;
-  if (scrollBehavior() === 'auto' || slotGap(i, curPage) === 1) { goPage(i); return; }
+  // with Fade/Zoom selected goPage's own animation is the transition, near or far; slide keeps the paths below
+  if (scrollBehavior() === 'auto' || pageAnimation() !== 'slide' || slotGap(i, curPage) === 1) { goPage(i, slotGap(i, curPage) > 1, false, true); return; }
   pager.classList.add('fade');
   const pausedBefore = pagePaused; // the Back key goes home through here while paused, and that must still work
   setTimeout(() => {
     pager.classList.remove('fade');
     if (pagePaused && !pausedBefore) return; // paused during the fade: this automatic switch is dropped
-    goPage(i, true);
+    goPage(i, true, true);   // softGo's own fade is the transition here: land raw at its invisible boundary
   }, document.body.dataset.theme === 'instrument' ? 180 : 320); // the length of #pager's fade in the theme's CSS
 }
 
@@ -3870,6 +3924,7 @@ pager.addEventListener('touchstart', (e) => {
   swipeStartTime = Date.now();
   swipeLastX = swipeStartX; swipeLastY = swipeStartY;
   swipeTracking = true;
+  cancelPageJump();   // a finger turning the page takes over from a fade/zoom still landing
 }, { passive: true });
 
 // the last place the finger was seen, for a swipe whose end comes as a touchcancel (#651)
@@ -3913,7 +3968,7 @@ function wrapTo(i, dir) {
   const out = pager.animate([{ transform: 'none', opacity: 1 }, { transform: at(-dir), opacity: 0 }],
     { duration: 120, easing: 'ease-in', fill: 'forwards' });
   const swap = () => {
-    goPage(i, true);
+    goPage(i, true, true);   // raw: wrapTo's own out/in slide above is the transition here
     const back = pager.animate([{ transform: at(dir), opacity: 0 }, { transform: 'none', opacity: 1 }],
       { duration: 180, easing: 'ease-out' });
     out.cancel();
@@ -4000,8 +4055,11 @@ window.onAndroidKey = (k) => {
   if (wasNight) return;
   if (!$('overview').hidden) closeOverview();
   if (curPage >= mainCount) { if (k === 'next' || k === 'prev') leaveSubPage(); }
-  else if (k === 'next') goPage(curPage + 1 >= mainCount ? 0 : curPage + 1, true);
-  else if (k === 'prev') goPage(curPage - 1 < 0 ? mainCount - 1 : curPage - 1, true);
+  else {
+    const base = navBase() < mainCount ? navBase() : curPage;
+    if (k === 'next') goPage(base + 1 >= mainCount ? 0 : base + 1, true);
+    else if (k === 'prev') goPage(base - 1 < 0 ? mainCount - 1 : base - 1, true);
+  }
 };
 // A TV remote or keyboard has no tap in AOD (#1321): an arrow, Enter (a remote's centre button) or Space shows the way
 // out and focuses it, so a second Enter ends AOD; Escape, Backspace or Back show it too and end AOD once it is showing.

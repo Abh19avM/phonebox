@@ -1544,6 +1544,34 @@ public class PageBarConfigTests
     }
 }
 
+public class PageAnimationConfigTests
+{
+    [Theory]
+    [InlineData("{}", "slide")]
+    [InlineData("""{"display":{"pageAnimation":"fade"}}""", "fade")]
+    [InlineData("""{"display":{"pageAnimation":"zoom"}}""", "zoom")]
+    [InlineData("""{"display":{"pageAnimation":"slide"}}""", "slide")]
+    [InlineData("""{"display":{"pageAnimation":"spin"}}""", "slide")]
+    [InlineData("""{"display":{"pageAnimation":null}}""", "slide")]
+    [InlineData("""{"display":{"pageAnimation":3}}""", "slide")]
+    public void APageAnimationThePanelDoesNotKnowIsSavedAsTheDefault(string inputJson, string animation)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-pageanimation-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(inputJson));
+            Assert.Equal(animation, store.Get().Display.PageAnimation);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
+        }
+    }
+}
+
 public class DisplayThemeConfigTests
 {
     private static DisplayConfig SavedDisplay(string input)

@@ -1274,6 +1274,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label data-i18n="s.pageSwitch.countdown">Countdown before switching (seconds, 0 = at once)</label><input type="number" min="0" max="30" data-bind="display.switchCountdownSec" data-type="int"></div>
           <div class="field"><label data-i18n="s.pageSwitch.grace">Don't interrupt for (seconds after I touch the panel)</label><input type="number" min="0" max="600" data-bind="display.touchGraceSec" data-type="int"></div>
           <div class="field"><label data-i18n="s.pageSwitch.minDwell">At least (seconds between two automatic switches)</label><input type="number" min="0" max="600" data-bind="display.minDwellSec" data-type="int"></div>
+          <div class="field"><label data-i18n="s.pageSwitch.animation">Page change animation</label><select data-bind="display.pageAnimation"><option value="slide" data-i18n="s.pageSwitch.animation.slide">Slide</option><option value="fade" data-i18n="s.pageSwitch.animation.fade">Fade</option><option value="zoom" data-i18n="s.pageSwitch.animation.zoom">Zoom</option></select></div>
           <div class="field"><label data-i18n="s.pageSwitch.holdMax">A rule keeps its page at most (minutes, 0 = while it lasts)</label><input type="number" min="0" max="1440" data-bind="display.holdMaxMin" data-type="int">
             <span class="hint" data-i18n="s.pageSwitch.holdMaxHint">After that the panel goes home when nobody touches it.</span></div>
           <div class="field"><label class="check"><input type="checkbox" id="rotationEnabledChk" onchange="setRotationEnabled(this.checked)"> <span data-i18n="s.pageSwitch.rotation">Rotate through the pages automatically</span></label>
@@ -1788,6 +1789,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-editor-layout.js"></script>
 <script src="../panel/locale-zz-sonix.js"></script>
 <script src="../panel/locale-zz-ring-pages.js"></script>
+<script src="../panel/locale-zz-page-animations.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>

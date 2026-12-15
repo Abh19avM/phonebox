@@ -1348,7 +1348,10 @@ between two automatic switches and lets the higher-priority rule go first; rules
 dropped, so a burst of rules never bounces the screen back and forth. Settings › General › Page switching sets the
 countdown, how long to wait after a touch, the minimum time between switches, the home page and how long a rule may
 keep its page (30 minutes by default, so a rule that never ends can't hold the panel for good; 0 keeps it for as long
-as the rule lasts). The phone's overview (and the Rules widget) pauses all rules for an hour.
+as the rule lasts). The phone's overview (and the Rules widget) pauses all rules for an hour. The same Page switching
+card's **Page change animation** picks how every change the panel makes on its own moves — a dot tap near or far, the
+volume keys, `/api/goto`, a rule and the idle return: **Slide** (the default) scrolls, **Fade** and **Zoom** fade or
+scale out and back in on the new page. A finger swipe always slides, and reduced motion or e-ink keep the slide too.
 
 **Automatic rotation** (Settings › Display › Page switching) steps through the pages on their own, for a desk panel that
 always shows something different. **Pages in the rotation** picks which pages cycle; the rest stay one swipe away and

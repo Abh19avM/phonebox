@@ -1,0 +1,28 @@
+// Page change animation setting (slide / fade / zoom) for programmatic page changes (#1044).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "s.pageSwitch.animation": "Page change animation", "s.pageSwitch.animation.slide": "Slide", "s.pageSwitch.animation.fade": "Fade", "s.pageSwitch.animation.zoom": "Zoom" } },
+  "tr": { "strings": { "s.pageSwitch.animation": "Sayfa değişimi animasyonu", "s.pageSwitch.animation.slide": "Kaydır", "s.pageSwitch.animation.fade": "Soldur", "s.pageSwitch.animation.zoom": "Yakınlaştır" } },
+  "de": { "strings": { "s.pageSwitch.animation": "Animierung beim Seitenwechsel", "s.pageSwitch.animation.slide": "Gleiten", "s.pageSwitch.animation.fade": "Überblenden", "s.pageSwitch.animation.zoom": "Zoomen" } },
+  "fr": { "strings": { "s.pageSwitch.animation": "Animation de changement de page", "s.pageSwitch.animation.slide": "Glissement", "s.pageSwitch.animation.fade": "Fondu", "s.pageSwitch.animation.zoom": "Zoom" } },
+  "es": { "strings": { "s.pageSwitch.animation": "Animación al cambiar de página", "s.pageSwitch.animation.slide": "Deslizar", "s.pageSwitch.animation.fade": "Fundido", "s.pageSwitch.animation.zoom": "Zoom" } },
+  "it": { "strings": { "s.pageSwitch.animation": "Animazione cambio pagina", "s.pageSwitch.animation.slide": "Scorrimento", "s.pageSwitch.animation.fade": "Dissolvenza", "s.pageSwitch.animation.zoom": "Zoom" } },
+  "pt": { "strings": { "s.pageSwitch.animation": "Animação de mudança de página", "s.pageSwitch.animation.slide": "Deslizar", "s.pageSwitch.animation.fade": "Esmaecer", "s.pageSwitch.animation.zoom": "Ampliar" } },
+  "pt-BR": { "strings": { "s.pageSwitch.animation": "Animação de troca de página", "s.pageSwitch.animation.slide": "Deslizar", "s.pageSwitch.animation.fade": "Esmaecer", "s.pageSwitch.animation.zoom": "Zoom" } },
+  "ro": { "strings": { "s.pageSwitch.animation": "Animația schimbării paginii", "s.pageSwitch.animation.slide": "Glisare", "s.pageSwitch.animation.fade": "Estompare", "s.pageSwitch.animation.zoom": "Zoom" } },
+  "nl": { "strings": { "s.pageSwitch.animation": "Animatie bij pagina wisselen", "s.pageSwitch.animation.slide": "Schuiven", "s.pageSwitch.animation.fade": "Vervagen", "s.pageSwitch.animation.zoom": "Zoomen" } },
+  "pl": { "strings": { "s.pageSwitch.animation": "Animacja zmiany strony", "s.pageSwitch.animation.slide": "Przesuwanie", "s.pageSwitch.animation.fade": "Zanikanie", "s.pageSwitch.animation.zoom": "Powiększenie" } },
+  "ru": { "strings": { "s.pageSwitch.animation": "Анимация смены страницы", "s.pageSwitch.animation.slide": "Слайд", "s.pageSwitch.animation.fade": "Затухание", "s.pageSwitch.animation.zoom": "Масштаб" } },
+  "el": { "strings": { "s.pageSwitch.animation": "Κίνηση εναλλαγής σελίδας", "s.pageSwitch.animation.slide": "Ολίσθηση", "s.pageSwitch.animation.fade": "Εξασθένιση", "s.pageSwitch.animation.zoom": "Ζουμ" } },
+  "vi": { "strings": { "s.pageSwitch.animation": "Hiệu ứng chuyển trang", "s.pageSwitch.animation.slide": "Trượt", "s.pageSwitch.animation.fade": "Mờ dần", "s.pageSwitch.animation.zoom": "Phóng to" } },
+  "zh": { "strings": { "s.pageSwitch.animation": "页面切换动画", "s.pageSwitch.animation.slide": "滑动", "s.pageSwitch.animation.fade": "淡入淡出", "s.pageSwitch.animation.zoom": "缩放" } },
+  "ja": { "strings": { "s.pageSwitch.animation": "ページ切り替えアニメーション", "s.pageSwitch.animation.slide": "スライド", "s.pageSwitch.animation.fade": "フェード", "s.pageSwitch.animation.zoom": "ズーム" } },
+  "ko": { "strings": { "s.pageSwitch.animation": "페이지 전환 애니메이션", "s.pageSwitch.animation.slide": "슬라이드", "s.pageSwitch.animation.fade": "페이드", "s.pageSwitch.animation.zoom": "확대" } },
+  "id": { "strings": { "s.pageSwitch.animation": "Animasi pergantian halaman", "s.pageSwitch.animation.slide": "Geser", "s.pageSwitch.animation.fade": "Memudar", "s.pageSwitch.animation.zoom": "Perbesar" } },
+  "th": { "strings": { "s.pageSwitch.animation": "แอนิเมชันเปลี่ยนหน้า", "s.pageSwitch.animation.slide": "เลื่อน", "s.pageSwitch.animation.fade": "เฟด", "s.pageSwitch.animation.zoom": "ซูม" } },
+  "uk": { "strings": { "s.pageSwitch.animation": "Анімація зміни сторінки", "s.pageSwitch.animation.slide": "Ковзання", "s.pageSwitch.animation.fade": "Згасання", "s.pageSwitch.animation.zoom": "Масштаб" } },
+  "hi": { "strings": { "s.pageSwitch.animation": "पृष्ठ परिवर्तन एनीमेशन", "s.pageSwitch.animation.slide": "स्लाइड", "s.pageSwitch.animation.fade": "फेड", "s.pageSwitch.animation.zoom": "ज़ूम" } },
+  "cs": { "strings": { "s.pageSwitch.animation": "Animace změny stránky", "s.pageSwitch.animation.slide": "Posun", "s.pageSwitch.animation.fade": "Vyblednutí", "s.pageSwitch.animation.zoom": "Přiblížení" } },
+  "ar": { "strings": { "s.pageSwitch.animation": "رسوم حركة تبديل الصفحة", "s.pageSwitch.animation.slide": "انزلاق", "s.pageSwitch.animation.fade": "تلاشٍ", "s.pageSwitch.animation.zoom": "تكبير" } },
+  "fa": { "strings": { "s.pageSwitch.animation": "انیمیشن تغییر صفحه", "s.pageSwitch.animation.slide": "لغزش", "s.pageSwitch.animation.fade": "محو شدن", "s.pageSwitch.animation.zoom": "بزرگ‌نمایی" } },
+  "zh-Hant": { "strings": { "s.pageSwitch.animation": "頁面切換動畫", "s.pageSwitch.animation.slide": "滑動", "s.pageSwitch.animation.fade": "淡入淡出", "s.pageSwitch.animation.zoom": "縮放" } }
+}));
