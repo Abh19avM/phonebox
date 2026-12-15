@@ -10,7 +10,7 @@ const path = require('path');
 const SHA = 'a'.repeat(64);
 const summary = (over = {}) => ({
   id: 'weather-station', name: 'Weather station', description: 'Readings from a home weather station.', version: '1.2.0',
-  author: 'Jane Example', license: 'MIT', homepage: 'https://example.com/ws', sha256: SHA, rev: SHA.slice(0, 16), icon: null,
+  author: 'Jane Example', license: 'MIT', homepage: 'https://example.com/ws', sha256: SHA, rev: SHA.slice(0, 16), api: 1, icon: null,
   reads: { push: ['weather-station.*', 'weather-station.garden'], state: ['pc', 'media'], personal: ['media'] },
   locales: ['en', 'tr'], files: 9, bytes: 4096,
   widgets: [{ id: 'outdoor', type: 'plugin:weather-station:outdoor', name: 'Outdoor reading', desc: '', w: 3, h: 2, minW: 2, minH: 1, options: [] }],
@@ -93,7 +93,8 @@ async function open(page, { language = 'en', pages = [], plugins = [] } = {}) {
   await page.evaluate(installFakeAgent);
   await page.evaluate((plugins) => { window.__agent.plugins = plugins; }, plugins);
   await page.click('#pluginRescan');
-  await expect(page.locator('#pluginStatus')).toHaveText(/rescanned/i);
+  if (language === 'en') await expect(page.locator('#pluginStatus')).toHaveText(/rescanned/i);
+  else await expect(page.locator('#pluginStatus')).not.toHaveText(''); // the same words, in that language
 }
 const agentState = (page) => page.evaluate(() => ({ calls: window.__agent.calls, uploads: window.__agent.uploads, plugins: window.__agent.plugins }));
 const zip = (page, name = 'weather-station.zip') => page.setInputFiles('#pluginZipFile', { name, mimeType: '', buffer: Buffer.from('PK-not-really-a-zip') });
@@ -459,7 +460,7 @@ test('DOM ids stay apart for plugin ids that look alike, and a folder name with 
   await expect(page.getByRole('button', { name: /^Remove bad folder/ })).toHaveCount(0);
 });
 
-test('a placed plugin widget is left alone by the panel while there is no plugin delivery: no error, and a Smart Stack card says unknown', async ({ page }) => {
+test('a placed plugin widget whose plugin is not announced to the phone says so, with no error and no "Unknown widget"', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -475,10 +476,11 @@ test('a placed plugin widget is left alone by the panel while there is no plugin
   });
   await page.reload();
   await expect(page.locator('.w-clock')).toBeVisible();
-  // the only element for the plugin type is the Smart Stack's card; the widget placed on the page itself is not drawn
-  await expect(page.locator('.w-plugin\\:weather-station\\:outdoor')).toHaveCount(1);
-  await expect(page.locator('.w-stack .w-plugin\\:weather-station\\:outdoor')).toHaveCount(1);
-  await expect(page.locator('.w-stack')).toContainText('Unknown widget: plugin:weather-station:outdoor');
+  // both the widget on the page and the Smart Stack's card say the plugin is off or not installed (the class has no colons)
+  await expect(page.locator('.w-plugin-weather-station-outdoor')).toHaveCount(2);
+  await expect(page.locator('.w-plugin-weather-station-outdoor').first()).toContainText('Plugin weather-station is off or not installed');
+  await expect(page.locator('.w-stack .w-plugin-weather-station-outdoor')).toContainText('Plugin weather-station is off or not installed');
+  await expect(page.locator('body')).not.toContainText('Unknown widget');
   expect(errors).toEqual([]);
 });
 
@@ -553,6 +555,33 @@ test('a plugin option named widgets stays editable on a plugin card inside a Sma
   // the card of a built-in type still does not offer the stack's own list
   await page.locator('.stack-row-name', { hasText: 'Clock' }).click();
   await expect(page.locator('.stack-sub-config')).not.toContainText('Sensor names');
+});
+
+test('the live preview is told which plugins are on, the way the agent tells a phone', async ({ page }) => {
+  await open(page, { pages: [{ id: 'p1', title: 'One', widgets: [] }], plugins: [entry('on', summary()), entry('off', summary({ id: 'other-one', name: 'Other' }))] });
+  const sent = await page.evaluate(() => previewPlugins());
+  expect(sent).toEqual([{ id: 'weather-station', rev: SHA.slice(0, 16), api: 1, widgets: ['outdoor'] }]);
+  expect(Object.keys(sent[0]).sort()).toEqual(['api', 'id', 'rev', 'widgets']);
+});
+
+test('the live preview draws the widget of a plugin that is on, and says so for one that is off', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  const bundle = { id: 'weather-station', version: '1.2.0', rev: SHA.slice(0, 16), api: 1, icon: 'data:image/png;base64,AAAA', reads: { push: [], state: [] },
+    widgets: { outdoor: { doc: '<div id="t">preview-ready</div>', options: [] } }, strings: { en: {} } };
+  await page.route('**/api/plugin?*', (route) => route.fulfill({ json: bundle }));
+  const placed = { id: 'w1', type: 'plugin:weather-station:outdoor', x: 0, y: 0, w: 6, h: 4, options: {} };
+  await open(page, { pages: [{ id: 'p1', title: 'One', widgets: [placed] }], plugins: [entry('on', summary())] });
+  await page.evaluate(() => { location.hash = '#pages'; });
+  await page.locator('#stageSeg button', { hasText: 'Live preview' }).click();
+  const preview = page.frameLocator('#previewBox iframe');
+  const inner = preview.locator('.w-plugin iframe.plugin-frame').first().contentFrame().locator('iframe').contentFrame();
+  await expect(inner.locator('#t')).toHaveText('preview-ready', { timeout: 20000 });
+  // switched off here: the preview is told so and the widget says it
+  await page.evaluate(() => { window.__agent.plugins[0].status = 'off'; });
+  await page.evaluate(() => loadPlugins());
+  await expect(preview.locator('.w-plugin .plugin-note')).toHaveText('Plugin weather-station is off or not installed', { timeout: 10000 });
+  // the preview shares this storage with the panel it frames: it keeps no hang markers or suspensions of its own
+  expect(await page.evaluate(() => ['pb-plugin-run', 'pb-plugin-unclean', 'pb-plugin-suspended', 'pb-plugin-starts'].map((k) => localStorage.getItem(k)))).toEqual([null, null, null, null]);
 });
 
 test('every problem code the agent can send has a plain-words message, and every string exists in every language', async ({ page }) => {

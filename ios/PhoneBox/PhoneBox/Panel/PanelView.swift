@@ -196,6 +196,12 @@ struct PanelView: UIViewRepresentable {
                 decisionHandler(.allow)
                 return
             }
+            // Nothing inside a frame opens anything: a framed page (a plugin's, a Custom HTML widget's) must not hand an
+            // address to the system browser by a link or a script. Only the panel's own page does that, below.
+            if navigationAction.targetFrame?.isMainFrame == false {
+                decisionHandler(.cancel)
+                return
+            }
             // Links the panel opens (widget shortcuts, Steam pages, …) belong to the system browser; the panel
             // itself stays on its own origin.
             if navigationAction.navigationType == .linkActivated {

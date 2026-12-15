@@ -2,7 +2,7 @@
 // they import what they need from here, so this module must not run code that needs them while it loads
 // (the start section at the end runs after every module has loaded).
 import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
-import { W } from './registry.js';
+import { W, widgetDef, typeClass } from './registry.js';
 import './appearance.js';
 import { depthMotion } from './theme-depth.js';
 import { startBrowserPanel } from './browser.js';
@@ -41,6 +41,7 @@ import './widgets/pet.js';
 import './widgets/phoneapps.js';
 import './widgets/phone-queue.js';
 import './widgets/ha-voice.js';
+import './widgets/plugin.js';
 
 // PhoneBox desk panel. Pages are grids of widgets, designed in the agent's settings page.
 // A phone is 12 × 6. A tablet keeps the 12 columns and adds rows, so the page holds more widgets.
@@ -89,7 +90,7 @@ export const $ = (id) => document.getElementById(id);
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setOrientation',
   'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
-  'phoneApps', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice', 'systemTheme'];
+  'phoneApps', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice', 'systemTheme', 'pluginRecovery'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -2489,7 +2490,7 @@ function pageLayout(page, viewport, designed) {
     cols: designed.cols, rows: designed.rows,
     at: (w) => landscapePlace(w) && placeWidget(w, designed.cols, designed.rows),
   };
-  if (hasUprightLayout(page, (w) => !!W[w.type])) return {
+  if (hasUprightLayout(page, (w) => !!widgetDef(w.type))) return {
     cols: UPRIGHT_COLS, rows: UPRIGHT_ROWS, at: uprightPlace,
   };
   // Automatic upright uses the landscape sizes, including widgets intentionally left off landscape.
@@ -2511,7 +2512,7 @@ export function buildLayout() {
   // Home Assistant address, which the dashboard widget reads once (of the address only the URL itself: the other
   // addresses to try, looked up again on the computer every few minutes, are read on each check), and the two
   // WorkBuddy switches that decide whether the sessions widget builds its light.
-  const key = JSON.stringify([next, cfg.display?.theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  const key = JSON.stringify([next, cfg.display?.theme, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, cfg.plugins, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
   if (key === layoutKey) { repaintWidgets(theme); return; }
   layoutKey = key;
   paintedTheme = theme;
@@ -2538,11 +2539,11 @@ export function buildLayout() {
     }
     let glass = false;
     for (const w of p.widgets) {
-      const def = W[w.type];
+      const def = widgetDef(w.type);
       if (!def) continue;
       const at = layout.at(w);
       if (!at) continue;
-      const box = h('div', `w w-${w.type}${def.bare ? ' bare' : ' card'}`);
+      const box = h('div', `w w-${typeClass(w.type)}${def.bare ? ' bare' : ' card'}`);
       const appearance = PhoneBoxAppearance.resolve(cfg.display?.appearance, p.appearance, w.appearance);
       box.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${at.h} / span ${at.w}`;
       grid.appendChild(box);

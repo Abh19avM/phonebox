@@ -612,6 +612,22 @@ class MainActivity : Activity(), SensorEventListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             panel.setDefaultFocusHighlightEnabled(false)
         }
+        // A plugin's widget (#40) that freezes the page (a busy loop) freezes the panel's own code with it. From Android 10 the
+        // system tells the app when the renderer stops answering input: end it, and onRenderProcessGone above builds the WebView
+        // again. The panel keeps a marker per running plugin in its own storage, so the plugin that was running is counted and,
+        // the second time, paused. The system notices only while it is waiting for an answer to something (a touch, a key, a
+        // page load), so a frozen panel that nobody touches stays frozen until someone does. Older Android has no such callback:
+        // the panel then runs no plugin (Bridge.pluginRecovery).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            panel.setWebViewRenderProcessClient(object : android.webkit.WebViewRenderProcessClient() {
+                override fun onRenderProcessUnresponsive(view: WebView, renderer: android.webkit.WebViewRenderProcess?) {
+                    Log.w("PhoneBox", "panel renderer unresponsive: ending it")
+                    renderer?.terminate()
+                }
+
+                override fun onRenderProcessResponsive(view: WebView, renderer: android.webkit.WebViewRenderProcess?) {}
+            })
+        }
         panel.addJavascriptInterface(Bridge(), "Android")
         // Lets you debug the panel from the computer via chrome://inspect.
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
@@ -1434,6 +1450,23 @@ class MainActivity : Activity(), SensorEventListener {
                 .put("source", source)
                 .put("usb", usb ?: JSONObject.NULL)
                 .toString()
+        }
+
+        /**
+         * Whether this app can end a panel that a plugin has frozen: the panel runs plugins only if so. Android 10 or later is
+         * not enough: on a low-memory device WebView may run in a single process, where the system reports a hung renderer with
+         * no renderer to end and nothing would recover. So this asks the panel's own WebView whether it has a renderer process
+         * of its own (getWebViewRenderProcess is null in single-process mode), on the UI thread.
+         */
+        @JavascriptInterface
+        fun pluginRecovery(key: String): Boolean {
+            if (!ok(key) || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+            val probe = { !destroyed && runCatching { web.webViewRenderProcess != null }.getOrDefault(false) }
+            if (Looper.myLooper() == Looper.getMainLooper()) return probe()
+            val answer = java.util.concurrent.atomic.AtomicBoolean(false)
+            val done = java.util.concurrent.CountDownLatch(1)
+            runOnUiThread { answer.set(probe()); done.countDown() }
+            return done.await(500, TimeUnit.MILLISECONDS) && answer.get()
         }
 
         /** "usb", "wifi" or "none": how the last agent request was delivered. */

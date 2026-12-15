@@ -92,6 +92,5 @@ public class PluginCatalogTests
         Assert.False(BrowserPanel.AllowedForBrowser("/api/catalog"));
         Assert.False(UsbLink.Allowed("GET", "/api/catalog"));
         Assert.False(Lan.AllowedOverLan("/api/plugins"));
-        Assert.False(Lan.AllowedOverLan("/api/plugin"));
     }
 }

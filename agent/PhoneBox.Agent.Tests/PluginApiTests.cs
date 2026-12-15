@@ -314,8 +314,7 @@ public class PluginApiTests
     [Theory]
     [InlineData("GET", "/api/plugins")] [InlineData("POST", "/api/plugins/install")] [InlineData("POST", "/api/plugins/rescan")]
     [InlineData("POST", "/api/plugins/weather-station/enable")] [InlineData("DELETE", "/api/plugins/weather-station")]
-    [InlineData("GET", "/api/plugin?id=weather-station&v=0123456789abcdef")]
-    public async Task EveryRouteIs404OnAnotherPort(string method, string path)
+    public async Task EveryManagementRouteIs404OnAnotherPort(string method, string path)
     {
         await using var s = new Server();
         await s.Start();
@@ -339,5 +338,20 @@ public class PluginApiTests
         using var missing = await s.Client.GetAsync(s.Url("/api/plugin?id=weather-station&v=0000000000000000"));
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         Assert.Empty(await missing.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task TheBundleRouteAlsoAnswersOnThePhonesPorts()
+    {
+        // the gate (Lan.AllowedOverLan, the key) decides who may ask; the route itself serves any port, with the same bare 404
+        await using var s = new Server();
+        await s.Start();
+        s.Env.Installed(enable: true, store: s.Store);
+        s.Env.SetPages("""[{"id":"p","title":"P","widgets":[{"id":"w","type":"plugin:weather-station:outdoor","x":0,"y":0,"w":3,"h":2}]}]""");
+        var rev = s.Store.Entries[0].Plugin!.Rev;
+        using var ok = await s.Client.GetAsync(s.Url($"/api/plugin?id=weather-station&v={rev}", other: true));
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        using var missing = await s.Client.GetAsync(s.Url("/api/plugin?id=weather-station&v=0000000000000000", other: true));
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 }

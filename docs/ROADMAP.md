@@ -64,10 +64,15 @@ people who proposed or prototyped something are credited in the [changelog](../C
   [#46](https://github.com/ersinkoc/phonebox/pull/46)). The first stage is declarative, with no `exec` or `http`; data
   from a script the plugin ships ([#974](https://github.com/ersinkoc/phonebox/issues/974)) is judged after it ships.
   Progress, by the pull requests in `docs/PLUGINS-DESIGN.md` section 11: 1 (the agent's store and routes) is in 0.11.2;
-  2 (Settings › Plugins and the layout editor's catalog) is in review; 3 (delivery to the phone, the panel widget and its
-  sandbox) and 4 (the author guide and an example) are next. Left from 2 for 3: a plugin's own translations in Settings
-  (section 8), the agent's layout checks using a plugin widget's own minimum size, and a way to remove a folder whose
-  name is not a plugin id without leaving Settings.
+  2 (Settings › Plugins and the layout editor's catalog) is in 0.11.3; 3 (delivery to the phone, the panel widget and its
+  sandbox) is in review; 4 (the author guide and an example) is next. Left from 3 (kept out to keep that pull request
+  under the size limit): a plugin's own translations in Settings (section 8: the card, the dialogs, the widget list and
+  the option editor) and the agent's layout checks using a plugin widget's own minimum size. Also left: a
+  heartbeat in the Android app that ends a frozen panel nobody touches (the system's unresponsive callback, used now on
+  Android 10 and later, needs an input to notice), plugins on older Android and on iOS (no recovery from a freeze there, so
+  they are off), a run of the sandbox self-test and the recovery on a real phone, an Android 5/6 WebView and an iPhone (only
+  Chromium 158 was tried), closing WebRTC from a frame a plugin adds, a panel window that does not count another live browser window's marker as a crash (the markers are shared by windows of one origin; it needs a per-window heartbeat), and a way to remove a folder whose name is not a
+  plugin id without leaving Settings.
 
 - **Settings redesign** (analysis and plan: [SETTINGS-REDESIGN.md](SETTINGS-REDESIGN.md)): a searchable widget
   catalog, an easier layout editor and a first-run guide, without a rewrite. Next steps, in order, each its own pull

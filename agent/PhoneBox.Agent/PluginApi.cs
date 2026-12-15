@@ -6,7 +6,8 @@ namespace PhoneBox.Agent;
 /// <summary>
 /// The plugin routes (#40). <c>/api/plugins/*</c> manage plugins for the settings page and answer on the local port only:
 /// they are not in <see cref="Lan.AllowedOverLan"/> or the USB link's list, and Program.cs adds a local-port filter on
-/// top. <c>GET /api/plugin</c> serves an enabled plugin's bundle; it is local-only too until the panel uses it.
+/// top. <c>GET /api/plugin</c> serves an enabled plugin's bundle to the phone: it is the one plugin route in
+/// <see cref="Lan.AllowedOverLan"/> (an exact path, so nothing under it or beside it is).
 /// Errors carry a code for the settings page to translate and, at most, a name from inside the plugin: never an
 /// exception message or a path on this computer.
 /// </summary>
@@ -27,11 +28,9 @@ public static class PluginApi
         routes.MapPost("/{id}/enable", (string id, string? sha256, PluginStore store, ConfigStore config) => Enable(id, sha256, store, config));
         routes.MapPost("/{id}/disable", (string id, PluginStore store, ConfigStore config) => Disable(id, store, config));
         routes.MapDelete("/{id}", (string id, PluginStore store, ConfigStore config) => Remove(id, store, config));
-        app.MapGet("/api/plugin", async (HttpContext ctx, PluginStore store, ConfigStore config) =>
-        {
-            if (ctx.Connection.LocalPort == localPort) await WriteBundle(ctx, store, config);
-            else ctx.Response.StatusCode = StatusCodes.Status404NotFound;
-        });
+        // the phone's route: on every port the request gate lets it through (RequestGate and Lan.AllowedOverLan decide who may
+        // ask; the store decides what is served)
+        app.MapGet("/api/plugin", (HttpContext ctx, PluginStore store, ConfigStore config) => WriteBundle(ctx, store, config));
     }
 
     /// <summary>The settings page's list: each plugin, its status and what it reads.</summary>
@@ -232,7 +231,8 @@ public static class PluginApi
     {
         var q = ctx.Request.Query;
         var bytes = q["id"].Count == 1 && q["v"].Count == 1 && q["lang"].Count <= 1
-            ? store.Bundle(q["id"].ToString(), q["v"].ToString(), q["lang"].Count == 1 ? q["lang"].ToString() : null, config.Get())
+            ? store.Bundle(q["id"].ToString(), q["v"].ToString(), q["lang"].Count == 1 ? q["lang"].ToString() : null, config.Get(),
+                ctx.Request.Headers["X-PhoneBox-Device"].ToString())
             : null;
         ctx.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
         if (bytes is null)

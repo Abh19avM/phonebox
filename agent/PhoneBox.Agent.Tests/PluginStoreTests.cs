@@ -532,8 +532,9 @@ public class PluginStoreTests
 
     [Theory]
     [InlineData("/api/plugins")] [InlineData("/api/plugins/install")] [InlineData("/api/plugins/weather-station/enable")]
-    [InlineData("/api/plugins/rescan")] [InlineData("/api/plugin")]
-    public void NoPluginRouteIsReachableFromThePhoneOrTheNetwork(string path)
+    [InlineData("/api/plugins/rescan")] [InlineData("/api/plugins/")] [InlineData("/api/plugin/")] [InlineData("/api/plugin/weather-station")]
+    [InlineData("/api/plugin2")] [InlineData("/api/Plugins")]
+    public void NoPluginManagementRouteIsReachableFromThePhoneOrTheNetwork(string path)
     {
         Assert.False(Lan.AllowedOverLan(path));
         Assert.False(Lan.IsWebhook(path));
@@ -542,12 +543,34 @@ public class PluginStoreTests
     }
 
     [Fact]
+    public void OnlyTheBundleRouteIsOnThePhonesList()
+    {
+        // GET /api/plugin is the one plugin route the phone's ports serve (an exact path); the USB link and a paired browser
+        // use the same list. Everything that installs, approves or switches a plugin stays local.
+        Assert.True(Lan.AllowedOverLan("/api/plugin"));
+        Assert.True(UsbLink.Allowed("GET", "/api/plugin"));
+        Assert.True(BrowserPanel.AllowedForBrowser("/api/plugin"));
+        Assert.False(Lan.IsWebhook("/api/plugin"));
+        Assert.False(Lan.AllowedOverLan("/api/plugins"));
+        Assert.False(Lan.AllowedOverLan("/api/plugins/install"));
+        Assert.False(BrowserPanel.AllowedForBrowser("/api/plugins"));
+    }
+
+    [Fact]
     public void TheApprovalsNeverReachThePhone()
     {
         using var env = new Env();
-        Served(env);
-        var json = JsonSerializer.Serialize(env.Config.Get().ToPublic(), ConfigStore.WriteOpts);
+        var store = Served(env);
+        // what the phone is told is the id, the revision, the API and the widgets in use: no hash, name, author, path or read list
+        var json = JsonSerializer.Serialize(env.Config.Get().ToPublic(plugins: store.Announce(env.Config.Get(), null)), ConfigStore.WriteOpts);
         Assert.DoesNotContain("sha256", json);
-        Assert.DoesNotContain("\"plugins\"", json);
+        Assert.DoesNotContain("Jane Example", json);
+        Assert.DoesNotContain("Weather station", json);
+        Assert.DoesNotContain("weather-station.*", json);
+        Assert.DoesNotContain("\"reads\"", json);
+        Assert.DoesNotContain("\"enabled\":true,\"version\"", json);
+        using var doc = JsonDocument.Parse(json);
+        var plugin = Assert.Single(doc.RootElement.GetProperty("plugins").EnumerateArray());
+        Assert.Equal(["api", "id", "rev", "widgets"], plugin.EnumerateObject().Select(p => p.Name).Order().ToArray());
     }
 }

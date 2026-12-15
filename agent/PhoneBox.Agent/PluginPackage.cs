@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
@@ -295,7 +296,7 @@ public sealed record LoadedPlugin(PluginManifest Manifest, string Hash, IReadOnl
 }
 
 /// <summary>Builds what the phone gets for one plugin: one JSON object with each widget's document (its CSS and JS inlined,
-/// pbasset: references turned into data: URIs from the in-memory files), the icon and the strings.</summary>
+/// pbasset: references turned into data: URIs from the in-memory files) and the strings.</summary>
 public static partial class PluginBundle
 {
     public const int MaxDocumentBytes = 512 * 1024;
@@ -382,24 +383,58 @@ public static partial class PluginBundle
     public static string IconUri(LoadedPlugin p) =>
         "data:" + PluginPackage.MediaType(p.Manifest.Icon) + ";base64," + Convert.ToBase64String(p.Files[p.Manifest.Icon]);
 
-    /// <summary>The bundle JSON in <paramref name="lang"/> (English and that language's strings; English alone for a
-    /// language the plugin does not ship or PhoneBox does not know).</summary>
+    /// <summary>The languages the bundle holds for <paramref name="lang"/>, in the lookup order of docs/PLUGINS-DESIGN.md
+    /// section 8 as far as the plugin ships them: the exact code (<c>pt-BR</c>), its base (<c>pt</c>) and English. A
+    /// language PhoneBox does not have, or one the plugin does not ship, falls back to English alone.</summary>
+    public static IReadOnlyList<string> Chain(LoadedPlugin p, string? lang)
+    {
+        var chain = new List<string>(3);
+        if (lang is not null && PluginIds.Languages.Contains(lang))
+        {
+            if (lang != "en" && p.Strings.ContainsKey(lang)) chain.Add(lang);
+            var dash = lang.IndexOf('-');
+            if (dash > 0 && lang[..dash] is var baseCode && baseCode != "en" && p.Strings.ContainsKey(baseCode)) chain.Add(baseCode);
+        }
+        if (p.Strings.ContainsKey("en")) chain.Add("en");
+        return chain;
+    }
+
+    /// <summary>The key a built bundle is kept under: the same for every language that resolves to the same chain.</summary>
+    public static string ChainKey(LoadedPlugin p, string? lang) => string.Join(',', Chain(p, lang));
+
+    /// <summary>
+    /// The bundle JSON for <paramref name="lang"/>. Only what the frame needs goes in it: the widgets' documents, the
+    /// declared reads (the same as the user approved, since the files are what the approval's hash covers), each option's
+    /// type and default so the panel can check the values saved for it, and the plugin's own <c>ui.*</c> strings.
+    /// Its name, description and settings texts are for the settings page and never reach the phone.
+    /// </summary>
     public static byte[] Build(LoadedPlugin p, string? lang)
     {
         var strings = new SortedDictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
-        if (p.Strings.TryGetValue("en", out var en)) strings["en"] = en;
-        if (lang is not null && lang != "en" && p.Strings.TryGetValue(lang, out var other)) strings[lang] = other;
+        foreach (var code in Chain(p, lang))
+            strings[code] = p.Strings[code].Where(s => s.Key.StartsWith("ui.", StringComparison.Ordinal)).ToDictionary(s => s.Key, s => s.Value);
         var bundle = new
         {
             id = p.Manifest.Id,
             version = p.Manifest.Version,
             rev = p.Rev,
             api = p.Manifest.Api,
-            icon = IconUri(p),
-            widgets = p.Manifest.Widgets.ToDictionary(w => w.Id, w => new { doc = p.Documents[w.Id] }),
+            reads = new { push = p.Manifest.ReadsPush, state = p.Manifest.ReadsState },
+            widgets = p.Manifest.Widgets.ToDictionary(w => w.Id, w => new { doc = p.Documents[w.Id], options = w.Options.Select(OptionSchema) }),
             strings,
         };
         return JsonSerializer.SerializeToUtf8Bytes(bundle);
+    }
+
+    /// <summary>What the panel needs to check a saved option value: its key, type, default, range and allowed choices.</summary>
+    private static JsonObject OptionSchema(PluginOption o)
+    {
+        var schema = new JsonObject { ["key"] = o.Key, ["type"] = o.Type, ["default"] = JsonNode.Parse(o.Raw.GetProperty("default").GetRawText()) };
+        foreach (var name in (string[])["min", "max"])
+            if (o.Raw.TryGetProperty(name, out var n) && n.ValueKind == JsonValueKind.Number) schema[name] = JsonNode.Parse(n.GetRawText());
+        if (o.Raw.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array)
+            schema["choices"] = new JsonArray(choices.EnumerateArray().Select(c => (JsonNode?)c[0].GetString()).ToArray());
+        return schema;
     }
 
     /// <summary>Refuses a plugin whose bundle, in its largest language, would pass <see cref="MaxBundleBytes"/>.</summary>

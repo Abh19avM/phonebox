@@ -2618,6 +2618,10 @@ function sendPreview() {
   config.wallpaperRev = wallpaperShown;
   // and the custom font the same way (the agent adds it for the phone)
   config.customFont = customFontShown;
+  // and the plugins the agent announces to the phone: the ones that are on, with the widgets they bring (the settings file
+  // holds the approvals instead, which never go to the panel)
+  config.plugins = previewPlugins();
+  config.pluginApi = [1];
   // and each page's own picture the same way (the agent adds pictureRev for the phone)
   const known = savedPageIds();
   for (const page of config.pages || []) {
@@ -4094,6 +4098,7 @@ async function loadPlugins(refresh = true) {
   if (!body || !Array.isArray(body.plugins)) {
     pluginData = null;
     $('pluginList').replaceChildren(h('p', { class: 'hint' }, t('s.plugins.unavailable')));
+    queuePreview(); // the preview must not keep announcing plugins the list can no longer vouch for
     return;
   }
   pluginData = body;
@@ -4115,6 +4120,13 @@ function renderPlugins() {
   if (!host || !pluginData) return;
   const list = pluginData.plugins;
   host.replaceChildren(...(list.length ? list.map(pluginBlock) : [h('p', { class: 'hint' }, t('s.plugins.none'))]));
+  queuePreview(); // the live preview announces the plugins that are on
+}
+
+// what the agent tells a phone about plugins (id, revision, API, widgets), for the live preview: the plugins that are on
+function previewPlugins() {
+  return (pluginData?.plugins || []).filter((e) => e.status === 'on' && e.plugin)
+    .map((e) => ({ id: e.id, rev: e.plugin.rev, api: e.plugin.api, widgets: (e.plugin.widgets || []).map((w) => w.id) }));
 }
 
 // the block's and its name's DOM ids: different prefixes, so no plugin id can make one equal the other; a folder whose name is

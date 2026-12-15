@@ -1295,6 +1295,9 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cam-cap { position: absolute; left: 8px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; max-width: calc(100% - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; }
 .html-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+/* a plugin widget (#40): its frame fills the card, and the start-up self-test frame is one invisible pixel (old Chromium: no shorthand for the offsets) */
+.w-plugin { overflow: hidden; }
+.plugin-selftest { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 .w-batteries { padding: 6px 12px; display: flex; flex-direction: column; gap: 4px; }
 .w-batteries .w-title { color: #4ade80; }
 .bt-list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; touch-action: pan-x pan-y; overscroll-behavior-y: contain; scrollbar-width: thin; display: flex; flex-direction: column; justify-content: space-evenly; gap: 2px; }

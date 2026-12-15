@@ -221,7 +221,7 @@ public class PluginPackageTests
         Assert.Equal(["en", "tr"], strings.EnumerateObject().Select(x => x.Name).ToArray());
         using var de = JsonDocument.Parse(PluginBundle.Build(p, "de"));
         Assert.Equal(["en"], de.RootElement.GetProperty("strings").EnumerateObject().Select(x => x.Name).ToArray());
-        Assert.StartsWith("data:image/png;base64,", tr.RootElement.GetProperty("icon").GetString());
+        Assert.False(tr.RootElement.TryGetProperty("icon", out _)); // the panel never draws it: Settings gets the icon with the summary
         Assert.Equal(p.Rev, tr.RootElement.GetProperty("rev").GetString());
         Assert.True(tr.RootElement.GetProperty("widgets").GetProperty("outdoor").TryGetProperty("doc", out _));
     }

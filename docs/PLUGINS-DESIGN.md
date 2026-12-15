@@ -1,11 +1,10 @@
 # Plugin system, stage 1: design
 
 Status: design accepted with the decisions in section 13. PR 1 of 4 (the agent's store, local API and bundle route,
-[#1655](https://github.com/ersinkoc/phonebox/pull/1655)) is merged. PR 2 of 4 (Settings › Plugins and the catalog) is in
-review: the card, the review dialogs, the update and approve flows, remove, the Plugins category in the layout editor
-with its mark, and the strings in 25 languages. Left for PR 3: the panel's placeholders, the plugin's own translations
-in Settings (section 8, the lookup chain), and plugin widgets' own minimum sizes in the agent's layout checks. PR 3 and 4
-are not built yet. Tracking: [#40](https://github.com/ersinkoc/phonebox/issues/40);
+[#1655](https://github.com/ersinkoc/phonebox/pull/1655)) is in 0.11.2, PR 2 of 4 (Settings › Plugins and the catalog,
+[#1669](https://github.com/ersinkoc/phonebox/pull/1669)) in 0.11.3. PR 3 of 4 (delivery to the phone and the panel
+widget) is built and in review: section 14 says what it does and where it differs from the text above. PR 4 (the author
+guide and an example) is not built yet. Tracking: [#40](https://github.com/ersinkoc/phonebox/issues/40);
 reference implementation and review: [#46](https://github.com/ersinkoc/phonebox/pull/46) (closed, credited when this ships).
 
 A plugin is a folder that adds one or more widgets to the catalog. Stage 1 is **declarative**: a plugin brings HTML, CSS,
@@ -184,7 +183,7 @@ cookies, no popups, no top-level navigation, no forms. It uses a **plugin prelud
    font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none';
    form-action 'none'; base-uri 'none'; manifest-src 'none'`. No `'unsafe-eval'`, so pushed text is not turned into code
    by `eval`. `frame-ancestors` does nothing in a meta CSP and is not relied on.
-2. Removes `RTCPeerConnection` and its relatives from `window`, because `connect-src` does not cover WebRTC on older
+2. Hides `RTCPeerConnection` and its relatives from the plugin's own `window` (a courtesy, not a control: see section 14), because `connect-src` does not cover WebRTC on older
    Chromium. This is best effort.
 3. Creates a `MessageChannel`, keeps `port1`, and sends `port2` to the parent in a `hello` message carrying the frame's
    random token. It then removes its own `<script>` element.
@@ -195,7 +194,7 @@ before plugin code. From then on, every message in either direction goes over th
 `frame.contentWindow.postMessage`. If the frame navigates away, the new page has no port and receives nothing. This
 closes the window in #46 where the `load` handler posted data to a page that had already replaced the plugin.
 
-**Blocking navigation: a wrapper frame (to verify in PR 3).** A sandboxed frame can still navigate itself with
+**Blocking navigation: a wrapper frame (verified in PR 3 on current Chromium, see section 14).** A sandboxed frame can still navigate itself with
 `location.href` or `<meta http-equiv="refresh">`, and Chromium has no `navigate-to`. The proposal is to make the plugin
 frame a child of a small panel-written wrapper. The wrapper is itself a `srcdoc` frame with
 `sandbox="allow-scripts"`, has the CSP `frame-src 'none'; child-src 'none'`, and contains no plugin bytes. A nested
@@ -271,7 +270,7 @@ nested frames. That leaves three channels:
 - **Self-navigation**, which the wrapper frame (section 5) blocks. Without it a plugin could send its declared values
   in a URL, repeatedly, unseen when the target answers `204`. So on an engine where the wrapper does not hold, plugins
   are off (D4): on the Android app, the desktop preview and the kiosk browser alike.
-- **WebRTC**, where removing it in the prelude can be got around.
+- **WebRTC**, which the prelude's hiding does not stop: a script in an `about:srcdoc` child frame has the real one (section 14).
 - **DNS prefetch hints.** The lint and the CSP make these harder; they do not make them impossible.
 
 The residual worst case (WebRTC or DNS hints) is that **a plugin can send off the device the values it declared, its
@@ -290,8 +289,8 @@ and the install-dialog warning cover it. Plugin cards get a small plugin mark in
 
 **Resource exhaustion.** On Android a sandboxed frame shares the panel's renderer and main thread, so a busy loop
 freezes the panel and a memory bomb kills the renderer. The renderer case is already recovered by
-`onRenderProcessGone`. New in PR 3: the Android app treats a panel that does not answer `evaluateJavascript` for 15
-seconds as hung and reloads it. Recovery state lives in the panel's own storage, per plugin and per device:
+`onRenderProcessGone`. In PR 3 the Android app (10 and later) ends a renderer that the system reports as
+unresponsive; the 15-second `evaluateJavascript` check proposed here is not built (see section 14). Recovery state lives in the panel's own storage, per plugin and per device:
 
 - When a plugin's frame is created, the panel writes `running <id>@<rev> since <time>`. The marker stays for the
   frame's whole life, not only its warm-up, and is cleared only on a clean unload (the page or layout is rebuilt, the
@@ -451,3 +450,88 @@ phonebox.on('push', (items) => {
 - **D4** Where the navigation-blocking wrapper does not hold on a WebView, plugins are off on that device, with a short
   reason shown in place of each plugin widget.
 - **D5** The plugin mark appears in the layout editor only, not on the panel.
+
+## 14. Stage 3 as built (PR 3)
+
+What changed from sections 4 to 8 while building it, with the stricter reading chosen where the text was open:
+
+- **Announcement.** `/api/config` carries `plugins: [{ id, rev, api, widgets }]` and `pluginApi: [1]`. A phone is told only
+  about plugins that are on, whose files still match the approval, and that a widget on an enabled page *of that phone's own
+  pages* uses (a Smart Stack's enabled cards included). The bundle route applies the same test over all enabled pages.
+  Nothing from the settings side (name, author, hash, path, reads) is in it.
+- **Bundle.** It gained `reads { push, state }` (the files are what the approval's hash covers, so these are the approved
+  reads), and for each widget the type, default, range and choices of its options, so the panel can check a saved value. It
+  lost the settings text: only the `ui.*` strings go to the phone, along the chain exact code, base code, English (the cache is
+  keyed by what the bundle holds). `GET /api/plugin` is an exact path on the phone's allow-list, with the same uniform 404 as before.
+- **Wrapper frame, as verified.** In Chromium 158 the wrapper's `frame-src 'none'` lets its own `about:srcdoc` child load and
+  refuses the child's navigation to a `http:` address (answering 200 or 204), a `data:` address, a script-made meta refresh
+  or a clicked link before any request leaves. A refused navigation still commits an error page in the child (a second
+  `load`), and the wrapper sees a `securitypolicyviolation`. So the guard is: a second `load` of the child, a second hello,
+  or a frame-src/child-src violation of a child that says hello (the two messages can reach the panel in either order). The
+  panel removes the frame and pauses the plugin on that phone until its revision changes or it is switched off and on.
+  `about:blank` is not an address that leaves the phone: set while the document is still loading, Chromium refuses it and
+  tells the panel nothing (the plugin simply stays), set later it commits (a second load) and the plugin is taken off.
+- **Self-test.** At the first plugin widget the panel builds a hidden test pair whose child sets its location to a `data:`
+  address. It passes only if the child said hello first and then the wrapper reports a frame-src or child-src violation
+  (stricter than "no second load": a wrapper that cannot make the child at all proves nothing), within 5 s, and once more
+  within 10 s. Otherwise plugins are off on the device for the session, nothing is fetched, and each plugin widget says so.
+- **Messages.** Everything goes over the child's own port, as designed. `data` carries the complete matching set each time
+  (not only the changed keys), in messages of at most 256 KB with a `more` flag, at most one a second per kind, and nothing
+  when it equals the last one. A state field outside `pc`, `audio`, `ping` and `media` is never passed whatever the bundle
+  says. `phonebox.has('state.pc')` tells whether a field was declared. A `goto` to a page that does not exist does not use
+  the three seconds.
+- **Placeholders** name the plugin id from the widget's own type, not a name: a phone must not learn the name of a plugin
+  that is off. One message covers off, changed, not approved, not installed and not used by this phone.
+- **Hang and crash recovery** is the panel's marker logic in its own storage: a marker per live frame, cleared while the page
+  is in the background (a panel killed there is not a hang), two unclean starts in a row pause a plugin, a third start in a row
+  with a marker set is safe mode. A run counts as clean only if the frame lived a minute. What restarts a frozen panel is
+  the client's own recovery, below.
+- **Platforms and a frozen panel.** A plugin that loops forever freezes the panel's own code, so the way out has to be the
+  client's. **Android 10 and later**: the app sets a `WebViewRenderProcessClient` and ends a renderer the system reports as
+  unresponsive; the existing `onRenderProcessGone` then rebuilds the WebView and the panel's markers count the plugin that was
+  running (two in a row pause it). The system reports a hang only while it waits for an answer to something (a touch, a key,
+  a page load), so a frozen panel that nobody touches stays frozen until someone does; a heartbeat from the app is not built.
+  `Bridge.pluginRecovery` tells the panel, and on Android it asks the panel's own WebView whether it has a renderer process of
+  its own (`getWebViewRenderProcess` is null where a low-memory device runs WebView in a single process, and the system then
+  reports a hang with no renderer to end). An Android app without it, an Android 10 in single-process mode, **older Android**
+  and the **iOS app** have no such recovery, so there no plugin runs and nothing is fetched ("Plugins are off on this device: it cannot restart a panel that a
+  plugin freezes"). **Browser panels, the Settings preview and the web demo** run plugins and leave a freeze to the person
+  at the screen (close or reload the tab; the markers then count it). Power loss and a kill in the foreground also leave a
+  marker, so two of them in a row pause a plugin; there is no heartbeat to tell them from a hang. A pause is lifted by the
+  phone seeing the plugin missing from the announcement, so to lift it with off/on the panel must be connected: switch the
+  plugin off, wait for its off message on the phone, then on (a stale placement of a widget id the plugin lacks does not
+  lift it). The markers are shared by browser windows of one origin; a second window can count the first one's live marker as
+  a crash (not fixed: it needs a per-window heartbeat). The agent reads the plugin folders at start, on Rescan and on
+  install, switch and remove: a file edited by hand after the last of those is not noticed, and the approved copy keeps being
+  announced and served, until the next.
+- **iOS.** The navigation delegate now cancels every navigation of a subframe before it can open a link in the system browser
+  (a change that also stops links tapped inside Custom HTML widgets from opening Safari there). Plugins do not run on iOS at all
+  for now (no recovery from a freeze, see above); they would still be stopped by the wrapper where WKWebView honours it.
+- **Messages from the plugin are not trusted.** A plugin can take hold of its own port, so the panel checks everything it
+  hears: `touch` and `swipe` count only while the browser's user activation is on (a real tap, never script), from the page on
+  screen, at most one in three seconds; the prelude reports a tap when it ends; a `goto` to the page already shown does nothing
+  (it would restart the idle timer), and one to another page is the usual once in three seconds.
+- **WebRTC is not closed.** The prelude hides `RTCPeerConnection` from the plugin's own window, but a plugin can add an
+  `<iframe srcdoc>` with a script of its own: `about:srcdoc` children are exempt from `frame-src`, a sandboxed child gets an
+  origin of its own so the plugin cannot script into it, but the script inside has the real WebRTC and can post back. No
+  mitigation was found that is not trivially bypassed, so none is claimed (a test records the finding). Probing
+  `<link rel=prefetch|preload|prerender>`, `sendBeacon`, `EventSource`, media, `import()`, `<object>`, `<embed>`, workers, CSS
+  `@import`/`url()`/`@font-face` and `<a ping>` from a plugin reached a local probe server in none of the cases in Chromium 158;
+  `preconnect` and `dns-prefetch` could not be observed (the test browser does not preconnect even without the policy, and
+  the CSP does not govern them), so they are documented as open.
+- **Other frames.** A Custom HTML widget's frame listened for `{phonebox:'data'}` from any window, so a plugin could post state
+  into a user's own widgets (which can run shortcuts); it now accepts only its parent.
+- **What is passed.** A declared state field is passed whole as the panel has it: `media` is the playing app, title, artist,
+  album, length, position and play state; `pc` is every CPU, GPU, memory, disk, network and uptime reading, with the device
+  names. The install dialog's wording is shorter than that. Paired browser panels get bundles too (they use the phone's list),
+  and the Settings preview runs plugin code in the browser on the computer, with the same limits. A tap on a plain `<a href>`
+  in a plugin is a navigation the wrapper refuses, so it pauses the plugin on that phone. The bundle no longer carries the icon.
+- **Per phone.** `GET /api/plugin` answers with the phone's own pages, like the announcement (`X-PhoneBox-Device`); a request
+  with no device (the Settings preview) sees all pages. Built bundles are kept in a table of at most 48.
+- **Only Chromium 158 was run.** Older engines rely on the start-up self-test (nothing runs where the wrapper does not refuse a
+  navigation) and on the recovery above.
+- **Left for a follow-up** (to keep PR 3 under the size limit): the plugin's own translations in Settings (section 8: the
+  catalog would carry the settings strings, local only, and the card, the dialogs, the widget list and the option editor
+  would use the chain) and the agent's layout checks using a plugin widget's own minimum size.
+- **Not tried:** Android 5/6 WebView, WKWebView and a phone. Only Chromium (Playwright) was run; an engine where the self-test
+  fails shows the reason instead of running plugins.

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Plugins: the widget on the phone and the panel (#40)**: a plugin you switched on now shows up on the phone. The
+  agent tells each phone which plugins it may fetch (only those that are on, whose files still match what you approved and
+  that a page of that phone uses) and serves a plugin's files to the paired phone over USB or Wi-Fi (and to a paired browser).
+  The widget runs in a sandboxed frame inside a second frame the panel writes: no network, no storage, no popups and no way
+  to navigate, so a plugin that sets its own address (also to one that answers with nothing) is stopped before a request
+  leaves. It is given its own options, the pushed values whose keys it declared and the readings it declared (each whole),
+  and nothing else, at most once a second. When the plugin is off, removed, changed or not installed, the widget (and a
+  Smart Stack card) says so instead of "Unknown widget". A plugin that tries to leave its frame, or that was running at two
+  panel restarts in a row, stays paused on that phone until its files change. Where the engine cannot hold a plugin in its
+  frame, or the app cannot restart a panel that a plugin freezes, plugins are off on that device with a reason: the Android
+  app (10 and later) ends a renderer the system reports as unresponsive (it notices when you touch the screen) and the panel
+  loads again; older Android, an Android 10 whose WebView runs in a single process, and the iOS app run no plugin for now; a browser panel leaves a frozen tab to you. WebRTC from a
+  frame a plugin adds itself is not closed. A plugin's touch and swipe reports count only after a real touch, one in three
+  seconds. The live preview in the layout editor draws the widget of a plugin that is on once it is saved on a page. Also:
+  iOS no longer opens links tapped inside a framed widget in Safari (Custom HTML included), and a Custom HTML widget only
+  takes data from the panel itself. Not in this step: a plugin's own translations in Settings and its own minimum size in the
+  layout checks. Translated into all 25 languages.
 ## 0.11.4 — 2026-12-14
 
 - **Turn pages with the mouse wheel (#966)**: over the panel (in a browser, or on a desktop next to the desk) the wheel

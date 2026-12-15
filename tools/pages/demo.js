@@ -193,6 +193,10 @@
       // customFont: the agent sets it while a custom font is uploaded; the demo serves no font, so a config that
       // sets it also needs /agent/api/font mocked (see custom-font.spec.js)
       customFont: c.customFont ?? null,
+      // plugins / pluginApi: the agent announces the plugins a phone may fetch (id, rev, api, widgets); the demo has no plugin
+      // store, so a config that sets them also needs /agent/api/plugin mocked (see plugin-widget.spec.js)
+      plugins: Array.isArray(c.plugins) ? c.plugins.map(({ id, rev, api, widgets }) => ({ id, rev, api, widgets })) : [],
+      pluginApi: [1],
       pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
         // like AgentConfig.ToPublic: the page's photo background options, without the folder (that stays with the agent)
         photoBg: photoBgFor(p.photoBg),
@@ -1759,6 +1763,8 @@
     // the demo has no custom font: a config that sets customFont asks the network, where a test answers
     // (custom-font.spec.js) and the site has nothing, so the panel keeps the original font
     if (url.pathname.slice(i) === '/api/font') return realFetch(input, init);
+    // a plugin's bundle comes from the agent's plugin store, which the demo does not have: a test answers
+    if (url.pathname.slice(i) === '/api/plugin') return realFetch(input, init);
     // the Pet widget's characters are PNG frames on the computer: the demo has none, and the tests serve their own
     if (url.pathname.slice(i).startsWith('/api/pets')) return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));
@@ -1797,6 +1803,8 @@
     ['Late Ferry', 'Hollow Pines'], ['Copper Skies', 'Neon Harbor'], ['Small Hours', 'Low Tide Lights']].map(([title, artist], i) => ({ id: String(7001 + i), title, artist })) };
   if (!window.Android && document.currentScript.dataset.panel !== undefined)
     window.Android = { battery: () => JSON.stringify({ level: 82, plugged: true, temp: 29.5 }), transport: () => 'usb', version: () => VERSION,
+      // the app (Android 10 and later) can end a panel that a plugin froze: plugins run; a test turns it off (plugin-sandbox.spec.js)
+      pluginRecovery: () => !window.__demoNoPluginRecovery,
       is24Hour: () => !new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12,
       haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {},
       // the Apps (this device) widget: made-up apps without icons (the widget shows their first letters); opening does nothing
