@@ -605,6 +605,10 @@ body.night #navCard, body.night #navChip { display: none; }
 .vol-val { font-size: 11px; color: var(--muted); width: 22px; text-align: right; }
 /* the slider is reached through a cover that waits for a held press (#881), so a swipe across it turns the page */
 .vol-slide { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
+.m-skips { display: flex; gap: 4px; justify-content: center; margin-top: 2px; }
+.m-skip { flex: 0 0 auto; min-width: 44px; padding: 4px 8px; border-radius: 999px; border: 1px solid #ffffff20; background: #ffffff0d; color: inherit; font: inherit; font-size: 11px; cursor: pointer; touch-action: manipulation; }
+.m-skip:active { background: var(--accent,#60a5fa); color: #111827; }
+.m-skip:disabled { opacity: .35; cursor: default; }
 .vol-slide .volr { pointer-events: none; }
 .vol-guard { position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; touch-action: pan-x pan-y; cursor: pointer; }
 .volume-unavailable .vol-guard { pointer-events: none; }
@@ -621,7 +625,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 .offline-msg b { font-size: 15px; color: var(--text); font-weight: 600; }
 body.offline .offline-msg { display: flex; }
 body.offline .w-media.phone-song .offline-msg { display: none; }
-@container (max-height: 150px) { .w-media .m-progress { display: none; } }
+@container (max-height: 150px) { .w-media .m-progress { display: none; } .w-media .m-skips { display: none; } }
 @container (max-height: 110px) { .w-media .m-top { display: none; } .w-media { justify-content: center; } }
 /* These widths are the widget's content box, so its inner padding counts against them. The transport buttons take
    150px and the volume row 68px plus the slider: a narrow widget drops the number first and keeps a 32px slider (#858). */
