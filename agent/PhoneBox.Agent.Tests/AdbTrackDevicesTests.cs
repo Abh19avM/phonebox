@@ -631,7 +631,8 @@ public sealed class AdbTrackDevicesTests : IDisposable
         }));
         var hang = Path.Combine(_dir, "hang-restore-FAKE1");
         File.WriteAllText(hang, "");
-        using var adb = Agent(fake, Endpoint(listener), deviceSerial: "UNPLUGGED");
+        var log = new ListLogger<AdbReverse>();
+        using var adb = Agent(fake, Endpoint(listener), deviceSerial: "UNPLUGGED", log: log);
         using var stopping = new CancellationTokenSource();
         await adb.StartAsync(stopping.Token);
         using var first = await AcceptTrackerAsync(listener);
@@ -645,15 +646,8 @@ public sealed class AdbTrackDevicesTests : IDisposable
         File.Delete(hang);
         using var second = await AcceptTrackerAsync(listener);
         await SendHandshakeAsync(second, "FAKE1\tdevice\nFAKE2\tdevice\n");
-        await WaitUntilAsync(() =>
-        {
-            try
-            {
-                return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(originals)) is { } saved
-                    && !saved.ContainsKey("FAKE1");
-            }
-            catch (Exception ex) when (ex is IOException or JsonException) { return false; }
-        }, TimeSpan.FromSeconds(20));
+        // Polling the file can block the agent's exclusive write on Windows. The restore log follows the save attempt.
+        await WaitUntilAsync(() => log.Lines.Contains("FAKE1: stay_on_while_plugged_in restored"), TimeSpan.FromSeconds(20));
         Assert.True(Calls().Count(call =>
             call == "-s FAKE1 shell settings put global stay_on_while_plugged_in 3") >= 2);
         Assert.Empty(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(originals))!);
