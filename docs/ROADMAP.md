@@ -6,6 +6,12 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Being built in-house
 
+- **Integration guide and consolidation of split families** ([docs/INTEGRATION-GUIDE.md](INTEGRATION-GUIDE.md)): the guide
+  says where a new feature goes; its section 3 lists the families that are split today (quotas and AI sessions, Now
+  playing and its queue and playlist widgets per vendor, the 25 Control Deck lists that are one list with a kind, OBS
+  and Discord across categories, metrics and batteries, printers, code hosts, clocks and timers) with a target for
+  each. Consolidate one family at a time, with a migration of saved layouts, after the Settings redesign stages that
+  carry the catalog `needs` and `group` fields.
 - **Camera tap to enlarge, review notes** ([#1631](https://github.com/ersinkoc/phonebox/pull/1631)): keep the page-switch
   countdown above the enlarged camera (or hold queued switches until it closes); restore it when a config change
   doesn't rebuild the layout (an FPS change leaves the other cameras paused); Enter/Space to enlarge with focus
