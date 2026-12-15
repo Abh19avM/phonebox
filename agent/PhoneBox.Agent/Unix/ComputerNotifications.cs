@@ -31,6 +31,10 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
     private readonly HashSet<string> _dedupKeys = [];
     private readonly Queue<PendingNotification> _queue = new();
     private readonly List<string> _lineBuffer = [];
+    /// <summary>A call read up to its actions array, held until its hints have gone by (see <see cref="OnDbusLine"/>).</summary>
+    private NotificationData? _held;
+    private string _heldIndent = "";
+    private bool _heldAfterDictEntry;
     private CancellationTokenSource? _stop;
     private Task? _worker;
     private long _droppedCount;
@@ -116,6 +120,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         {
             _queue.Clear();
             _lineBuffer.Clear();
+            _held = null;
             // a held burst count is a notification read before the switch-off too
             _burstWindows.Clear();
         }
@@ -263,9 +268,23 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                 // Check if this is a Notify call start or continuation
                 if (line.Contains("member=Notify") && line.Contains("interface=org.freedesktop.Notifications"))
                 {
+                    // a held call whose last line never came is sent as it is
+                    ReleaseHeld();
                     // Start of a new Notify call - clear buffer and add header
                     _lineBuffer.Clear();
                     _lineBuffer.Add(line);
+                }
+                else if (_held is not null)
+                {
+                    // GNOME's notification service (gjs) passes every call on to gnome-shell as a Notify call of its own,
+                    // naming the app's connection in an x-shell-sender hint: that copy was read already, as the app sent it.
+                    // Only the key of a top-level hint counts: it follows a dict entry one level in, and dbus-monitor
+                    // indents each level by three spaces. An action of that name or a key inside a hint's value is not it.
+                    line = line.TrimEnd();
+                    if (_heldAfterDictEntry && line == _heldIndent + "      string \"x-shell-sender\"") _held = null;
+                    // the expire timeout is the last argument; the hints before it are not kept (image-data runs long)
+                    else if (line.StartsWith(_heldIndent + "int32 ", StringComparison.Ordinal)) ReleaseHeld();
+                    _heldAfterDictEntry = line == _heldIndent + "   dict entry(";
                 }
                 else if (_lineBuffer.Count > 0)
                 {
@@ -276,8 +295,10 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                     var data = DesktopNotifications.ParseNotifyCall(_lineBuffer);
                     if (data is not null)
                     {
+                        _held = data;
+                        _heldAfterDictEntry = false;
+                        _heldIndent = _lineBuffer[1][..(_lineBuffer[1].Length - _lineBuffer[1].TrimStart().Length)];
                         _lineBuffer.Clear();
-                        ProcessNotification(data);
                     }
                     // If we have too many lines without a complete call, clear buffer to avoid memory issues
                     else if (_lineBuffer.Count > MaxCallLines)
@@ -292,6 +313,13 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             _log.LogWarning("Failed to process dbus line: {Type}", ex.GetType().Name);
             lock (_gate) { _lineBuffer.Clear(); }
         }
+    }
+
+    private void ReleaseHeld()
+    {
+        if (_held is not { } data) return;
+        _held = null;
+        ProcessNotification(data);
     }
 
     private void ProcessNotification(NotificationData data)

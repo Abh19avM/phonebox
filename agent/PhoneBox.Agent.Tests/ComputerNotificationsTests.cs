@@ -653,6 +653,7 @@ public class ComputerNotificationsTests
             {
                 "method call time=123.456 sender=:1.234 -> destination=org.freedesktop.Notifications serial=123 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
                 "   string \"TestApp\"", "   uint32 0", $"   string \"{fifo}\"", "   string \"Title\"", "   string \"Body\"", "   array [", "   ]",
+                "   array [", "   ]", "   int32 -1",
             }) cn.OnDbusLine(line);
 
             // no writer ever opens the FIFO: a blocking open would never return
@@ -731,6 +732,78 @@ public class ComputerNotificationsTests
         // the host disposes it as the singleton and again as the hosted service
         cn.Dispose();
         cn.Dispose();
+    }
+
+    // GNOME's notification service (gjs, the org.freedesktop.Notifications owner) passes each call on to gnome-shell as
+    // a Notify call of its own with an x-shell-sender hint, so dbus-monitor sees one notify-send twice (captured on GNOME 50)
+    [Theory]
+    [InlineData(true, false, 1)] // the copy the service passes on: shown once
+    [InlineData(false, false, 2)] // the same notification sent twice (two notify-send runs): both shown
+    [InlineData(false, true, 2)] // an action named x-shell-sender is not the hint
+    [InlineData(false, false, 2, true)] // nor is a key of that name inside another hint's value
+    public void ACallPassedOnByGnomeIsShownOnce(bool passedOn, bool actionNamedLikeTheHint, int expected, bool nestedKey = false)
+    {
+        var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
+        File.WriteAllText(configPath, "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"U4Allowed\"]}}");
+        var push = new PushStore(new MockLogger<PushStore>(), Path.Combine(Path.GetTempPath(), $"phonebox-push-{Guid.NewGuid():N}.json"));
+        var cn = new ComputerNotifications(new ConfigStore(configPath), push, _logMock);
+
+        string[] Call(string sender, string destination, params string[] hints) =>
+        [
+            $"method call time=1797300189.731379 sender={sender} -> destination={destination} serial=3 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
+            "   string \"U4Allowed\"",
+            "   uint32 0",
+            "   string \"\"",
+            "   string \"probe title\"",
+            "   string \"probe body\"",
+            "   array [",
+            .. actionNamedLikeTheHint ? new[] { "      string \"x-shell-sender\"", "      string \"Open\"" } : [],
+            "   ]",
+            "   array [",
+            .. hints,
+            "   ]",
+            "   int32 -1",
+        ];
+        string[] Hint(string key, string value) =>
+            ["      dict entry(", $"         string \"{key}\"", $"         variant             {value}", "      )"];
+
+        foreach (var line in Call(":1.142108", "org.freedesktop.Notifications")) cn.OnDbusLine(line);
+        var second = passedOn
+            ? Call(":1.96", ":1.88", [.. Hint("x-shell-sender-pid", "uint32 3184474"), .. Hint("x-shell-sender", "string \":1.142108\"")])
+            : nestedKey
+                ? Call(":1.142109", "org.freedesktop.Notifications",
+                    ["      dict entry(", "         string \"x-vendor-metadata\"", "         variant             array [",
+                    .. Hint("x-shell-sender", "string \":1.5\"").Select(l => "         " + l), "            ]", "      )"])
+                : Call(":1.142109", "org.freedesktop.Notifications");
+        foreach (var line in second) cn.OnDbusLine(line);
+        cn.GetType().GetMethod("ProcessQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.Invoke(cn, null);
+
+        var events = push.Since(0);
+        Assert.Equal(expected, events.Count);
+        Assert.All(events, e => Assert.Equal("probe title", e.Data!.Value.GetProperty("title").GetString()));
+    }
+
+    [Fact]
+    public void ACallWithLongHintsIsStillSent()
+    {
+        var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
+        File.WriteAllText(configPath, "{\"computerNotifications\": {\"enabled\": true, \"apps\": [\"U4Allowed\"]}}");
+        var push = new PushStore(new MockLogger<PushStore>(), Path.Combine(Path.GetTempPath(), $"phonebox-push-{Guid.NewGuid():N}.json"));
+        var cn = new ComputerNotifications(new ConfigStore(configPath), push, _logMock);
+
+        // an image-data hint is printed as a byte dump of hundreds of lines, more than one call may buffer
+        string[] lines =
+        [
+            "method call time=1 sender=:1.5 -> destination=:1.96 serial=3 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify",
+            "   string \"U4Allowed\"", "   uint32 0", "   string \"\"", "   string \"T\"", "   string \"B\"",
+            "   array [", "   ]", "   array [", "      dict entry(", "         string \"image-data\"", "         variant             struct {",
+            .. Enumerable.Repeat("                  00 11 22 33 44 55 66 77 88 99 aa bb cc dd ee ff", 600),
+            "         }", "      )", "   ]", "   int32 -1",
+        ];
+        foreach (var line in lines) cn.OnDbusLine(line);
+        cn.GetType().GetMethod("ProcessQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.Invoke(cn, null);
+
+        Assert.Equal("T", Assert.Single(push.Since(0)).Data!.Value.GetProperty("title").GetString());
     }
 
     private static byte[] CreateSmallPng()
