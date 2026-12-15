@@ -12,7 +12,15 @@ using Xunit;
 /// </summary>
 public sealed class ClaudeQuotaScheduleTests : IDisposable
 {
+    private sealed class Clock : TimeProvider
+    {
+        public long Milliseconds;
+        public override long TimestampFrequency => 1_000;
+        public override long GetTimestamp() => Milliseconds;
+    }
+
     private const long Minute = 60_000;
+    private readonly Clock _clock = new();
     private readonly string _dir = Directory.CreateTempSubdirectory("phonebox-claude-schedule-").FullName;
     private readonly FakeAnthropic _api = new();
     private readonly long _t0 = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -31,6 +39,7 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
         ClaudeCachePath = Path.Combine(_dir, "claude-quota.json"),
         CredentialsPath = Creds,
         HttpHandler = _api,
+        ClaudeClock = _clock,
         ReadKeychain = () => _keychain,
     };
 
@@ -487,12 +496,15 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
         SignIn("token-1", _t0 + 7_200_000);
         _api.Respond(HttpStatusCode.TooManyRequests, "{}", retryAfterSeconds: 120);
         var agent = Agent();
-        _api.OnSend = () => Thread.Sleep(2_000); // a slow answer
+        const long responseMs = 2_000;
+        _api.OnSend = () => _clock.Milliseconds += responseMs;
         await agent.ClaudeTickAsync(_t0, default);
         _api.OnSend = null;
-        await agent.ClaudeTickAsync(_t0 + 125_500, default); // 120 + 5 s after the request went out, not after the answer
+
+        var retryAt = _t0 + responseMs + 120_000 + 5_000; // Retry-After plus the safety margin
+        await agent.ClaudeTickAsync(retryAt - 1, default);
         Assert.Equal(1, _api.Calls);
-        await agent.ClaudeTickAsync(_t0 + 128_000, default);
+        await agent.ClaudeTickAsync(retryAt, default);
         Assert.Equal(2, _api.Calls);
     }
 
@@ -527,7 +539,7 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
         {
             // a second into this pass another agent is told to wait an hour (+5 s); this answer then takes 2 s
             File.WriteAllText(agent.ClaudeSchedulePath, $$"""{"nextAt":{{_t0 + 1_000 + 3_605_000}},"failures":1}""");
-            Thread.Sleep(2_000);
+            _clock.Milliseconds += 2_000;
         };
         await agent.ClaudeTickAsync(_t0, default);
         _api.OnSend = null;

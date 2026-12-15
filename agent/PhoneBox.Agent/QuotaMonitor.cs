@@ -629,6 +629,8 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private const long ClaudeTokenRecheckMs = 60_000;
     private const long ClaudeRefusedRetryMs = 1_800_000; // a refusal may be a passing one (a proxy, an outage)
 
+    internal TimeProvider ClaudeClock { get; init; } = TimeProvider.System;
+
     private int _claudeOffline;         // consecutive requests that could not reach the server
     private string? _claudeRefused;     // fingerprint of the token the server refused (never the token itself)
     private long _claudeRefusedAt;
@@ -662,7 +664,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         if (_claudeCredsReadAt > nowMs) _claudeCredsReadAt = 0;
         if (_claudeAwaitingToken ? nowMs - _claudeCredsReadAt < ClaudeTokenRecheckMs : nowMs < _claudeNextAt) return;
         _claudeCredsReadAt = nowMs;
-        var clock = System.Diagnostics.Stopwatch.StartNew(); // the reads below (the Keychain, the shared files) take time too
+        var started = ClaudeClock.GetTimestamp(); // the reads below (the Keychain, the shared files) take time too
 
         // Claude Code may be rewriting the file right now: try again on the next pass
         string? json = null;
@@ -757,7 +759,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         if (AdoptShared(plan, print, nowMs) || nowMs < _claudeNextAt) return;
 
         var (result, retryAfter) = await FetchClaude(plan, token, nowMs, ct);
-        var answeredMs = nowMs + clock.ElapsedMilliseconds;
+        var answeredMs = nowMs + (long)ClaudeClock.GetElapsedTime(started).TotalMilliseconds;
         long next;
         switch (result)
         {
