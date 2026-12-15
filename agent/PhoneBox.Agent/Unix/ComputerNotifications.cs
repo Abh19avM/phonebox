@@ -398,8 +398,11 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
 
     public void Dispose()
     {
-        _stop?.Cancel();
-        _stop?.Dispose();
+        // the host disposes this twice, as the singleton and as the hosted service it is also registered as: a second
+        // Cancel on the disposed source would throw on the way out
+        var stop = Interlocked.Exchange(ref _stop, null);
+        stop?.Cancel();
+        stop?.Dispose();
         _listener?.Dispose();
     }
 

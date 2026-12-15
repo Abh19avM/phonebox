@@ -719,6 +719,20 @@ public class ComputerNotificationsTests
     public void ListensOnlyWhileOnWithAnAllowedApp(bool enabled, string[] apps, bool listens) =>
         Assert.Equal(listens, ComputerNotifications.ShouldListen(new ComputerNotificationsConfig { Enabled = enabled, Apps = [.. apps] }));
 
+    [Fact]
+    public async Task ASecondDisposeAfterAStartDoesNotThrow()
+    {
+        var configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
+        File.WriteAllText(configPath, "{}");
+        var push = new PushStore(new MockLogger<PushStore>(), Path.Combine(Path.GetTempPath(), $"phonebox-push-{Guid.NewGuid():N}.json"));
+        var cn = new ComputerNotifications(new ConfigStore(configPath), push, _logMock);
+        await cn.StartAsync(CancellationToken.None);
+        await cn.StopAsync(CancellationToken.None);
+        // the host disposes it as the singleton and again as the hosted service
+        cn.Dispose();
+        cn.Dispose();
+    }
+
     private static byte[] CreateSmallPng()
     {
         // Minimal valid 1x1 PNG
