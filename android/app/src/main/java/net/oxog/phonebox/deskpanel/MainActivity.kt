@@ -1082,6 +1082,7 @@ class MainActivity : Activity(), SensorEventListener {
         stream.start()
         // the phone's own music for the Now playing widget: told about every change while the panel is on screen, and
         // handed what is playing now (the page also asks once when it starts)
+        PhoneMediaMonitor.clearReturnWatch()
         PhoneMediaMonitor.onChange = { json -> pushPhoneMedia(json) }
         // always, whatever the switch says: turning it off on the Phone bridge screen (this activity paused, so no onChange) published
         // "null" to nobody, and the panel would keep showing the song. The page ignores a null after a null, so it costs no redraw.
@@ -1323,7 +1324,27 @@ class MainActivity : Activity(), SensorEventListener {
         /** A button of the Now playing widget pressed while the phone's song is shown: playpause, next, prev or seek (to [ms]). */
         @JavascriptInterface
         fun phoneMediaControl(key: String, action: String, ms: Double): Boolean =
-            ok(key) && phoneMediaOn() && PhoneMediaMonitor.control(action, if (ms.isFinite()) ms.toLong() else 0L)
+            ok(key) && phoneMediaOn() && PhoneMediaMonitor.control(applicationContext, action, if (ms.isFinite()) ms.toLong() else 0L)
+
+        /** Installed media players discovered on the phone, as a JSON array (empty when phone music is off). */
+        @JavascriptInterface
+        fun phoneMediaPlayers(key: String): String =
+            if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.playersJson(applicationContext) else "[]"
+
+        /** Launcher icon for one discovered phone media player as a PNG data URL, or "". */
+        @JavascriptInterface
+        fun phoneMediaPlayerIcon(key: String, pkg: String): String =
+            if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.playerIcon(applicationContext, pkg) else ""
+
+        /** Toggles pinning [pkg] as the chosen phone media player (pinning starts playback; tapping again returns to Auto). */
+        @JavascriptInterface
+        fun selectPhoneMediaPlayer(key: String, pkg: String): Boolean =
+            ok(key) && phoneMediaOn() && PhoneMediaMonitor.selectPlayer(applicationContext, pkg)
+
+        /** Opens [pkg] (or the active/pinned phone player) to browse playlists, returning to PhoneBox when a new track starts playing. */
+        @JavascriptInterface
+        fun openPhoneMediaPlayer(key: String, pkg: String): Boolean =
+            ok(key) && phoneMediaOn() && PhoneMediaMonitor.openPlayer(applicationContext, pkg)
 
         /** The play queue the phone's music app publishes for the shown song (the Phone queue widget), or "null" with the switch off. */
         @JavascriptInterface

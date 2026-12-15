@@ -912,6 +912,13 @@ Share what you copy between the Mac and the phone. It starts with the clipboard.
   only**, so the phone's song can show while the computer plays too. When the phone has a song a small computer | phone
   switch sits top right of an Auto widget to pick which side to follow. The song stays on the phone: it is
   not sent to the computer and Custom HTML widgets never see it. It also works while the computer is off.
+  - **Switching phone players:** while the widget is on the phone side, icons for the media players installed on the phone
+    appear beside the switch (music apps alphabetically, video apps after them). Tap an icon to pin that player, pause
+    any other phone app that is playing, and start playback—PhoneBox resumes it in the background and only opens the app
+    briefly if it does not respond within a couple of seconds, returning to the panel once music starts. Tap the pinned
+    icon again to unpin it and go back to following whichever phone player is active automatically. Tap the album cover
+    to open the active player and browse playlists; PhoneBox returns to the panel as soon as a new track starts playing
+    (returning automatically from another app may need a tap on Android 10 and later).
 - **The phone's play queue (Android):** with the same switch on, the **Phone queue** widget (Control Deck) lists the
   queue the phone's music app publishes on its media session (Symfonium does, for one), with the playing track marked;
   tap a track to play it. At most 100 tracks around the playing one are shown. Some apps publish no queue, and the

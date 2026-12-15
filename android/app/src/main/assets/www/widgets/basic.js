@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState, deckState, listenToggleButton } from './controls.js';
@@ -245,18 +245,22 @@ W.media = {
     // a cover that finishes loading after the media went idle (empty artKey) stays hidden, under the placeholder
     img.addEventListener('load', () => { if (!artKey) return; img.classList.add('on'); setArtColor(averageColor(img)); });
     img.addEventListener('error', () => img.classList.remove('on'));
+    const onPhoneSide = (sw = resolved(), m = sw.media) => !!m?.phone || source === 'phone' || sw.swapPhone;
     box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
       haptic();
       const action = btn.dataset.media;
-      const m = current();
+      const sw = resolved(), m = sw.media;
       let hold = 0;
-      if (action === 'playpause' && m) {
+      if (action === 'playpause' && m && !m.idle) {
         // optimistic update: the player can report its old state for a moment after the toggle (Windows hears from
         // Spotify or a browser a little later), and the readings until then must not switch the button back
         hold = tapPlayPause(m);
         box.classList.toggle('playing', m.playing);
       }
-      if (m?.phone || source === 'phone') { if (m?.phone) phoneMediaControl(action); return; } // the phone's own song: its buttons drive the phone, and it tells the panel back
+      if (onPhoneSide(sw, m)) {
+        if (m?.phone || action === 'playpause') phoneMediaControl(action);
+        return;
+      } // the phone's own song (or phone side with standby/discovered players): never send to the computer
       try {
         const res = await api('/media/' + action, 'POST');
         if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
@@ -334,6 +338,68 @@ W.media = {
     top.addEventListener('pointercancel', () => { swipe = null; setTop(0, 1, 220); });
     // both the computer and the phone play: a two-sided switch shows which one the widget follows
     q('.m-swap').addEventListener('click', () => { haptic(); setMediaChoice(resolved().swapPhone ? 'mac' : 'phone', widgetKey); });
+    // tapping the album cover while showing a phone player opens that player so the user can change playlists
+    const artWrap = q('.art-wrap');
+    let artTap = null;
+    artWrap.addEventListener('pointerdown', (e) => { artTap = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+    artWrap.addEventListener('pointercancel', () => { artTap = null; });
+    artWrap.addEventListener('pointerup', (e) => {
+      if (!artTap || artTap.id !== e.pointerId) return;
+      const dx = Math.abs(e.clientX - artTap.x), dy = Math.abs(e.clientY - artTap.y);
+      artTap = null;
+      if (dx > 10 || dy > 10) return;
+      const sw = resolved(), m = sw.media;
+      if (!(m?.phone || source === 'phone' || sw.swapPhone)) return;
+      const pkg = m?.phone ? (m.pkg || '') : (phoneMediaPlayers().find((p) => p.selected)?.pkg || '');
+      if (!pkg) return;
+      e.stopPropagation();
+      haptic();
+      openPhoneMediaPlayer(pkg);
+    });
+    const playersBar = q('.m-phone-players');
+    let playersSig = '';
+    const renderPhonePlayers = (sw, m) => {
+      const players = source === 'pc' ? [] : phoneMediaPlayers();
+      const show = players.length > 0 && (source === 'phone' || sw.swapPhone);
+      playersBar.hidden = !show;
+      if (!show) return;
+      const activePkg = m?.phone && m.pkg ? m.pkg : (players.find((p) => p.selected)?.pkg || '');
+      const sig = players.map((p) => `${p.pkg}:${p.pkg === activePkg ? 1 : 0}:${p.pinned ? 1 : 0}:${p.playing ? 1 : 0}`).join('|');
+      if (sig === playersSig) return;
+      playersSig = sig;
+      playersBar.replaceChildren(...players.map((p) => {
+        const b = h('button', 'm-pbtn');
+        b.type = 'button';
+        b.dataset.pkg = p.pkg;
+        b.setAttribute('aria-label', p.name);
+        b.title = p.name;
+        const isSelected = p.pkg === activePkg;
+        b.classList.toggle('active', isSelected);
+        b.classList.toggle('pinned', !!p.pinned);
+        b.classList.toggle('playing', !!p.playing);
+        b.setAttribute('aria-pressed', String(isSelected));
+        const ico = phoneMediaPlayerIcon(p.pkg);
+        if (ico) {
+          const im = h('img', 'm-pbtn-img');
+          im.src = ico;
+          im.alt = '';
+          im.draggable = false;
+          b.append(im);
+        } else {
+          const tx = h('span', 'm-pbtn-txt');
+          tx.textContent = (p.name || '?').slice(0, 1).toUpperCase();
+          b.append(tx);
+        }
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          haptic();
+          selectPhoneMediaPlayer(p.pkg);
+          if (source === 'auto' || source === 'auto-phone') setMediaChoice('phone', widgetKey);
+          else emit('state');
+        });
+        return b;
+      }));
+    };
     // The position bar is a slider. Holding it (touch, mouse) or moving it with the arrow keys shows a bubble with the time
     // the song will continue from; it seeks on release, not while moving. Meanwhile the once-a-second state and the 250 ms
     // refresh leave the bar alone (see update()).
@@ -438,12 +504,12 @@ W.media = {
       setVolDragging(vol, true);
       paintVol(vol.value);
       clearTimeout(volTimer);
-      const m = current();
-      const toPhone = !!m?.phone || source === 'phone', level = vol.value, player = m?.app ?? ''; // bound to what the slider showed when it moved
+      const sw = resolved(), m = sw.media;
+      const toPhone = onPhoneSide(sw, m), level = vol.value, player = m?.app ?? ''; // bound to what the slider showed when it moved
       volSend = () => {
         volSend = null;
-        const cur = current();
-        const curPhone = !!cur?.phone || source === 'phone';
+        const curSw = resolved(), cur = curSw.media;
+        const curPhone = onPhoneSide(curSw, cur);
         if (curPhone !== toPhone) return; // the source changed meanwhile: this level was not meant for the other device
         // the computer player changed meanwhile (Chrome -> Spotify): this level was meant for the one shown, not the new one
         if (perApp && !toPhone && (cur?.app ?? '') !== player) return; // only an app-volume write is tied to the player; a master write is not
@@ -483,8 +549,7 @@ W.media = {
     });
     q('.mute').addEventListener('click', async () => {
       haptic();
-      const m = current();
-      if (m?.phone || source === 'phone') { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
+      if (onPhoneSide()) { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
       const cur = D.state?.mediaAudio || D.state?.audio;
       if (!cur || cur.canControl === false) return;
       try {
@@ -519,7 +584,7 @@ W.media = {
         }
         if (kind === 'state') stateGen++;
         if (listenParts) deckState().then((data) => listenParts.render(data)).catch(() => {});
-        const usePhoneAudio = !!m?.phone || source === 'phone';
+        const usePhoneAudio = onPhoneSide(sw, m);
         const a = usePhoneAudio ? phoneAudio() : (perApp ? (D.state?.mediaAudio || D.state?.audio) : D.state?.audio); // the row follows the song shown: the app's own volume only when opted in
         vol.disabled = (!a || a.canControl === false);
         box.classList.toggle('volume-unavailable', (!a || a.canControl === false));
@@ -529,13 +594,16 @@ W.media = {
         if (a) {
           if (!volDragging) { vol.value = a.volume; paintVol(a.volume); }
         } else q('.vol-val').textContent = 'n/a';
-        box.classList.toggle('idle', !m);
+        box.classList.toggle('idle', !m || !!m.idle);
         // a player that gives no length (Firefox's own MPRIS player on Linux, #932): an empty bar and no times, not a
         // "0:00 / 0:00" that reads as the start of the video; a radio stream keeps its LIVE
         box.classList.toggle('no-length', !!m && !(m.durMs > 0) && m.app !== 'Internet Radio');
-        box.classList.toggle('phone-song', !!m?.phone || source === 'phone'); // phone-only / phone tracks need no computer: the offline message stays off
+        box.classList.toggle('phone-song', !!m?.phone || source === 'phone' || sw.swapPhone); // phone-only / phone tracks need no computer: the offline message stays off
         q('.m-swap').hidden = !sw.swapOn; // while the phone has a song in an Auto mode, also when the computer shows nothing
         q('.m-swap').classList.toggle('phone', sw.swapPhone);
+        renderPhonePlayers(sw, m);
+        const canOpenArt = !!(m?.phone && m.pkg) || ((source === 'phone' || sw.swapPhone) && phoneMediaPlayers().some((p) => p.selected));
+        artWrap.classList.toggle('art-openable', canOpenArt);
         if (!m) {
           endScrub(false);
           box.classList.remove('playing');
@@ -559,8 +627,8 @@ W.media = {
         counter.hidden = !canSwitch;
         top.style.touchAction = canSwitch ? 'pan-y' : '';
         sourceIcon.innerHTML = sourceIcons[m.app] || '';
-        q('.m-title').textContent = m.title || tp('Unknown track');
-        q('.m-artist').textContent = [m.artist, m.album].filter(Boolean).join(' · ') || '—';
+        q('.m-title').textContent = m.idle ? t('w.nothingPlaying') : (m.title || tp('Unknown track'));
+        q('.m-artist').textContent = m.idle ? t('w.pressToResume') : ([m.artist, m.album].filter(Boolean).join(' · ') || '—');
         if (m.app === 'Internet Radio' && !(m.durMs > 0)) {
           q('.fill').style.width = m.playing ? '100%' : '0';
           q('.m-pos').textContent = fmtTime(m.posMs || 0);

@@ -2,9 +2,11 @@ package net.oxog.phonebox.deskpanel
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
+import android.media.browse.MediaBrowser
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
@@ -14,7 +16,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
+import android.view.KeyEvent
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
@@ -34,10 +38,10 @@ object PhoneMediaMonitor {
 
     /** One active session with what Android last told us about it (from the callbacks, so it is never asked again). */
     private class Held(val controller: MediaController) {
-        var state: PlaybackState? = null
-        var metadata: MediaMetadata? = null
-        var queue: List<QueueEntry> = emptyList() // the app's play queue, turned into plain entries once per change
-        var queueTitle = ""
+        @Volatile var state: PlaybackState? = null
+        @Volatile var metadata: MediaMetadata? = null
+        @Volatile var queue: List<QueueEntry> = emptyList() // the app's play queue, turned into plain entries once per change
+        @Volatile var queueTitle = ""
         lateinit var callback: MediaController.Callback
     }
 
@@ -45,10 +49,10 @@ object PhoneMediaMonitor {
     private var context: Context? = null
     private var manager: MediaSessionManager? = null
     private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
-    private var held: List<Held> = emptyList()
+    @Volatile private var held: List<Held> = emptyList()
     private class Reading(val track: PhoneTrack?, val at: Long)
     @Volatile private var reading = Reading(null, 0)
-    private val labels = HashMap<String, String>()
+    private val labels = ConcurrentHashMap<String, String>()
     private var artKey = ""
     private var artHadBitmap = false
     private var artSeq = 0
@@ -60,6 +64,27 @@ object PhoneMediaMonitor {
     /** The shown session's queue for the Phone queue widget, with its controller so a tap goes to the queue it saw. */
     private class QueueReading(val controller: MediaController, val entries: List<QueueEntry>, val title: String, val activeId: Long)
     @Volatile private var queueReading: QueueReading? = null
+
+    // player discovery cache, background resume sequence, and auto-return watch after launching a player
+    private const val PLAYERS_CACHE_MS = 60_000L
+    private const val FALLBACK_LAUNCH_MS = 2_000L
+    private const val PLAY_RETURN_WINDOW_MS = 25_000L
+    private const val BROWSE_RETURN_WINDOW_MS = 180_000L
+    private val playerCacheGate = Any()
+    @Volatile private var cachedPlayerPkgs: List<String> = emptyList()
+    @Volatile private var playersCachedAt = 0L
+    private var playSeq = 0
+    private var activeBrowser: MediaBrowser? = null
+    private var pendingReturn: Runnable? = null
+
+    private class ReturnWatch(
+        val pkg: String,
+        val mode: String,
+        val baselineKey: String,
+        val expiresAt: Long,
+        var sentPlayAfterLaunch: Boolean = false,
+    )
+    private var returnWatch: ReturnWatch? = null
 
     /**
      * Called on the main thread with the song as JSON ("null" for none) whenever the panel should update. Set only while the
@@ -113,6 +138,9 @@ object PhoneMediaMonitor {
         manager = null
         context = null
         release()
+        disconnectBrowser()
+        playSeq++
+        cancelReturnWatchLocked()
         chosen = null
         queueReading = null
         val hadSong = reading.track != null
@@ -120,6 +148,15 @@ object PhoneMediaMonitor {
         coverGen++ // a cover still being encoded is dropped
         artKey = ""; artHadBitmap = false; artData = null; artId = 0
         if (hadSong) publish("null") // the page is told only when it had a song to forget
+    }
+
+    /** Clears any pending automatic return to the panel (called when the panel resumes on screen). */
+    fun clearReturnWatch() = onMain { cancelReturnWatchLocked() }
+
+    private fun cancelReturnWatchLocked() {
+        returnWatch = null
+        pendingReturn?.let { main.removeCallbacks(it) }
+        pendingReturn = null
     }
 
     private fun release() {
@@ -156,25 +193,93 @@ object PhoneMediaMonitor {
     private fun titleOf(md: MediaMetadata?): String =
         PhoneMediaModel.cut(md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE))
 
+    private fun artistOf(md: MediaMetadata?): String =
+        PhoneMediaModel.cut(md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE))
+
+    private fun albumOf(md: MediaMetadata?): String =
+        PhoneMediaModel.cut(md?.getString(MediaMetadata.METADATA_KEY_ALBUM))
+
+    private fun trackKeyOf(pkg: String, md: MediaMetadata?): String {
+        val title = titleOf(md)
+        if (title.isEmpty()) return ""
+        return "$pkg|$title|${artistOf(md)}|${albumOf(md)}"
+    }
+
     private fun refresh() {
         val app = context ?: return
+        // Check auto-return even while the panel is paused (onChange == null) so PhoneBox can return once the player starts.
+        checkReturnWatch(app)
         if (onChange == null) return // the panel is not on screen: nothing is worked out (it catches up when it comes back)
+        val pinned = BridgePrefs.phoneMediaPlayer(app)
         val facts = held.map { h ->
             val state = h.state?.state ?: 0
-            SessionFacts(h.controller.packageName, PhoneMediaModel.isPlaying(state), PhoneMediaModel.isPaused(state), titleOf(h.metadata).isNotEmpty())
+            SessionFacts(
+                h.controller.packageName,
+                PhoneMediaModel.isPlaying(state),
+                PhoneMediaModel.isPaused(state),
+                titleOf(h.metadata).isNotEmpty(),
+                PhoneMediaModel.isStopped(state),
+            )
         }
-        val at = PhoneMediaModel.pick(app.packageName, facts)
+        val at = PhoneMediaModel.pick(app.packageName, facts, pinned)
         val picked = if (at < 0) null else held[at]
         chosen = picked?.controller
         // kept before the check below: a new active track arrives with a playback state that may say nothing new otherwise
         queueReading = picked?.let { QueueReading(it.controller, it.queue, it.queueTitle,
             it.state?.activeQueueItemId ?: MediaSession.QueueItem.UNKNOWN_ID.toLong()) }
         val track = picked?.let { try { build(app, it) } catch (_: Exception) { null } }
+            ?: standbyForPinned(app, pinned)
         val now = SystemClock.elapsedRealtime()
         val before = reading
         if (!PhoneMediaModel.worthSending(before.track, before.at, track, now)) return
         reading = Reading(track, now)
         publish(PhoneMediaModel.json(track))
+    }
+
+    private fun standbyForPinned(app: Context, pinned: String): PhoneTrack? {
+        if (pinned.isEmpty() || !PhoneAppRules.isPackageName(pinned) || pinned == app.packageName) return null
+        val launchable = try { app.packageManager.getLaunchIntentForPackage(pinned) != null } catch (_: Exception) { false }
+        if (!launchable) {
+            BridgePrefs.setPhoneMediaPlayer(app, "")
+            return null
+        }
+        return PhoneMediaModel.standbyTrack(pinned, label(app, pinned))
+    }
+
+    private fun checkReturnWatch(app: Context) {
+        val watch = returnWatch ?: return
+        if (SystemClock.elapsedRealtime() > watch.expiresAt) {
+            returnWatch = null
+            return
+        }
+        val h = preferredHeld(app, watch.pkg, null)
+        val state = h?.state?.state ?: 0
+        val playing = PhoneMediaModel.isPlaying(state)
+        // If we launched the app as a play fallback and its session appeared paused/stopped, poke play once automatically.
+        if (PhoneMediaModel.shouldPokePlayAfterLaunch(watch.mode, h != null, state, watch.sentPlayAfterLaunch)) {
+            watch.sentPlayAfterLaunch = true
+            try { h!!.controller.transportControls.play() } catch (_: Exception) {}
+        }
+        val trackKey = if (h != null) trackKeyOf(watch.pkg, h.metadata) else ""
+        if (PhoneMediaModel.shouldReturnToPanel(watch.mode, watch.baselineKey, playing, trackKey)) {
+            cancelReturnWatchLocked()
+            val task = Runnable {
+                pendingReturn = null
+                bringPanelToFront(app)
+            }
+            pendingReturn = task
+            main.postDelayed(task, 350L)
+        }
+    }
+
+    private fun bringPanelToFront(app: Context) {
+        try {
+            val intent = Intent(app, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            app.startActivity(intent)
+        } catch (_: Exception) {}
     }
 
     private fun publish(next: String) {
@@ -185,9 +290,8 @@ object PhoneMediaMonitor {
         val md = h.metadata
         val st = h.state
         val title = titleOf(md)
-        val artist = PhoneMediaModel.cut(md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-            ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE))
-        val album = PhoneMediaModel.cut(md?.getString(MediaMetadata.METADATA_KEY_ALBUM))
+        val artist = artistOf(md)
+        val album = albumOf(md)
         val state = st?.state ?: 0
         val playing = PhoneMediaModel.isPlaying(state)
         val dur = PhoneMediaModel.duration(md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0)
@@ -254,8 +358,10 @@ object PhoneMediaMonitor {
     }
 
     /** The app's name, asked of the package manager once per app. */
-    private fun label(app: Context, pkg: String): String = labels.getOrPut(pkg) {
-        try { app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
+    private fun label(app: Context, pkg: String): String {
+        labels[pkg]?.let { return it }
+        val name = try { app.packageManager.getApplicationLabel(app.packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
+        return labels.putIfAbsent(pkg, name) ?: name
     }
 
     private fun audio(app: Context) = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -299,14 +405,260 @@ object PhoneMediaMonitor {
         return try { q.controller.transportControls.skipToQueueItem(id); true } catch (_: Exception) { false }
     }
 
+    /** Installed media players discovered dynamically (MediaBrowserService + ACTION_MEDIA_BUTTON + active sessions). */
+    fun playersJson(app: Context): String {
+        val ctx = app.applicationContext
+        val pkgs = discoverPackages(ctx)
+        val pinned = BridgePrefs.phoneMediaPlayer(ctx)
+        val currentPkg = reading.track?.pkg.orEmpty()
+        val sessionStates = PhoneMediaModel.aggregatePlayerStates(held.map { it.controller.packageName to (it.state?.state ?: 0) })
+        val players = pkgs.map { pkg ->
+            val (playing, paused) = sessionStates[pkg] ?: (false to false)
+            val isPinned = pinned.isNotEmpty() && pkg == pinned
+            val selected = if (pinned.isNotEmpty()) isPinned else pkg == currentPkg
+            PhonePlayer(
+                pkg = pkg,
+                name = label(ctx, pkg),
+                playing = playing,
+                paused = paused,
+                selected = selected,
+                pinned = isPinned,
+            )
+        }
+        return PhoneMediaModel.playersJson(players)
+    }
+
+    /** Launcher icon for one discovered media player package as a PNG data URL, or "". */
+    fun playerIcon(app: Context, pkg: String): String {
+        val ctx = app.applicationContext
+        if (!PhoneAppRules.isPackageName(pkg) || pkg !in discoverPackages(ctx)) return ""
+        val b64 = AppIcons.base64(ctx, pkg) ?: return ""
+        return "data:image/png;base64,$b64"
+    }
+
+    /**
+     * Toggles pinning [pkg] from the player bar. Tapping an unpinned player pins it, pauses any other playing phone
+     * app, and starts playback in background (launching only if needed). Tapping the already-pinned player unpins it
+     * and returns to Auto mode. Only players listed by the bar (or the currently pinned player, to unpin) are accepted.
+     */
+    fun selectPlayer(app: Context, pkg: String): Boolean {
+        val ctx = app.applicationContext
+        val currentPinned = BridgePrefs.phoneMediaPlayer(ctx)
+        if (pkg.isEmpty() || (pkg != currentPinned && pkg !in discoverPackages(ctx))) return false
+        onMain {
+            playSeq++
+            disconnectBrowser()
+            cancelReturnWatchLocked()
+            val nextPinned = PhoneMediaModel.nextPinnedPlayer(BridgePrefs.phoneMediaPlayer(ctx), pkg)
+            BridgePrefs.setPhoneMediaPlayer(ctx, nextPinned)
+            if (nextPinned.isEmpty()) {
+                refresh()
+                return@onMain
+            }
+            for (h in held) {
+                if (h.controller.packageName != nextPinned && PhoneMediaModel.isPlaying(h.state?.state ?: 0)) {
+                    try { h.controller.transportControls.pause() } catch (_: Exception) {}
+                }
+            }
+            refresh()
+            startPlayback(ctx, nextPinned, explicitPick = true)
+        }
+        return true
+    }
+
+    /** Opens [pkg] (or the currently selected phone player) so the user can pick a playlist, returning to PhoneBox once a new track starts playing. */
+    fun openPlayer(app: Context, pkg: String): Boolean {
+        val ctx = app.applicationContext
+        val target = pkg.ifEmpty { reading.track?.pkg ?: BridgePrefs.phoneMediaPlayer(ctx) }
+        if (target.isEmpty() || target !in discoverPackages(ctx)) return false
+        onMain {
+            playSeq++
+            disconnectBrowser()
+            cancelReturnWatchLocked()
+            val h = preferredHeld(ctx, target)
+            val baseline = if (h != null) trackKeyOf(target, h.metadata) else ""
+            returnWatch = ReturnWatch(
+                pkg = target,
+                mode = "on_new_track",
+                baselineKey = baseline,
+                expiresAt = SystemClock.elapsedRealtime() + BROWSE_RETURN_WINDOW_MS,
+                sentPlayAfterLaunch = true,
+            )
+            launchPackage(ctx, target)
+        }
+        return true
+    }
+
+    private fun isLaunchablePlayer(app: Context, pkg: String): Boolean {
+        if (!PhoneAppRules.isPackageName(pkg) || pkg == app.packageName) return false
+        return try { app.packageManager.getLaunchIntentForPackage(pkg) != null } catch (_: Exception) { false }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun discoverPackages(app: Context): List<String> {
+        val now = SystemClock.elapsedRealtime()
+        val sessionPkgs = held.map { it.controller.packageName }.filter { isLaunchablePlayer(app, it) }
+        val pinned = BridgePrefs.phoneMediaPlayer(app).takeIf { isLaunchablePlayer(app, it) }
+        val cached = synchronized(playerCacheGate) {
+            val needsRefresh = cachedPlayerPkgs.isEmpty() || now - playersCachedAt > PLAYERS_CACHE_MS ||
+                sessionPkgs.any { it !in cachedPlayerPkgs } || (pinned != null && pinned !in cachedPlayerPkgs)
+            if (needsRefresh) null else cachedPlayerPkgs
+        }
+        if (cached != null) return cached
+        val pm = app.packageManager
+        val found = LinkedHashSet<String>()
+        try {
+            pm.queryIntentServices(Intent("android.media.browse.MediaBrowserService"), 0)
+                .mapNotNull { it.serviceInfo?.packageName }
+                .forEach { if (isLaunchablePlayer(app, it)) found.add(it) }
+        } catch (_: Exception) {}
+        try {
+            pm.queryBroadcastReceivers(Intent(Intent.ACTION_MEDIA_BUTTON), 0)
+                .mapNotNull { it.activityInfo?.packageName }
+                .forEach { if (isLaunchablePlayer(app, it)) found.add(it) }
+        } catch (_: Exception) {}
+        found.addAll(sessionPkgs)
+        if (pinned != null) found.add(pinned)
+        val labelMap = found.associateWith { label(app, it) }
+        val sorted = PhoneMediaModel.sortPackages(found, labelMap)
+        synchronized(playerCacheGate) {
+            cachedPlayerPkgs = sorted
+            playersCachedAt = now
+        }
+        return sorted
+    }
+
+    /** Picks the controller for [pkg] matching the displayed track first, avoiding unrelated secondary sessions of the same package. */
+    private fun preferredHeld(app: Context, pkg: String, target: MediaController? = chosen): Held? {
+        if (target != null && target.packageName == pkg) {
+            held.firstOrNull { it.controller === target }?.let { return it }
+        }
+        val facts = held.map { h ->
+            val st = h.state?.state ?: 0
+            SessionFacts(
+                h.controller.packageName,
+                PhoneMediaModel.isPlaying(st),
+                PhoneMediaModel.isPaused(st),
+                titleOf(h.metadata).isNotEmpty(),
+                PhoneMediaModel.isStopped(st),
+            )
+        }
+        val idx = PhoneMediaModel.pick(app.packageName, facts, pkg)
+        if (idx in held.indices) return held[idx]
+        return held.firstOrNull { it.controller.packageName == pkg }
+    }
+
+    private fun startPlayback(app: Context, pkg: String, preferred: MediaController? = chosen, explicitPick: Boolean = false) {
+        val seq = ++playSeq
+        disconnectBrowser()
+        cancelReturnWatchLocked()
+        val existing = preferredHeld(app, pkg, preferred)
+        val hasExisting = existing != null
+        if (existing != null) {
+            if (PhoneMediaModel.isPendingPlayback(existing.state?.state ?: 0)) return
+            try { existing.controller.transportControls.play() } catch (_: Exception) {}
+        } else {
+            // Session was destroyed (e.g. after long pause or playlist end): try waking it in background first.
+            sendMediaButtonPlay(app, pkg)
+            resumeViaMediaBrowser(app, pkg, seq)
+        }
+        if (hasExisting && !explicitPick) return
+        // Only open the player app if background playback did not start within FALLBACK_LAUNCH_MS.
+        main.postDelayed({
+            if (seq != playSeq) return@postDelayed
+            disconnectBrowser()
+            val cur = preferredHeld(app, pkg, preferred)
+            val st = cur?.state?.state ?: 0
+            if (!PhoneMediaModel.shouldFallbackLaunch(hasExisting, explicitPick, st)) return@postDelayed
+            returnWatch = ReturnWatch(
+                pkg = pkg,
+                mode = "on_playing",
+                baselineKey = "",
+                expiresAt = SystemClock.elapsedRealtime() + PLAY_RETURN_WINDOW_MS,
+                sentPlayAfterLaunch = false,
+            )
+            launchPackage(app, pkg)
+        }, FALLBACK_LAUNCH_MS)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sendMediaButtonPlay(app: Context, pkg: String) {
+        try {
+            val receivers = app.packageManager.queryBroadcastReceivers(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg), 0)
+            val comp = receivers.firstOrNull()?.activityInfo?.let { ComponentName(it.packageName, it.name) } ?: return
+            val down = Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(comp)
+                .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
+            val up = Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(comp)
+                .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
+            app.sendBroadcast(down)
+            app.sendBroadcast(up)
+        } catch (_: Exception) {}
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resumeViaMediaBrowser(app: Context, pkg: String, seq: Int) {
+        try {
+            val services = app.packageManager.queryIntentServices(Intent("android.media.browse.MediaBrowserService").setPackage(pkg), 0)
+            val comp = services.firstOrNull()?.serviceInfo?.let { ComponentName(it.packageName, it.name) } ?: return
+            var browser: MediaBrowser? = null
+            val cb = object : MediaBrowser.ConnectionCallback() {
+                override fun onConnected() {
+                    if (seq != playSeq) { try { browser?.disconnect() } catch (_: Exception) {}; return }
+                    try {
+                        val token = browser?.sessionToken ?: return
+                        MediaController(app, token).transportControls.play()
+                    } catch (_: Exception) {}
+                    main.postDelayed({ if (activeBrowser === browser) disconnectBrowser() }, 600L)
+                }
+                override fun onConnectionFailed() { if (activeBrowser === browser) disconnectBrowser() }
+                override fun onConnectionSuspended() { if (activeBrowser === browser) disconnectBrowser() }
+            }
+            browser = MediaBrowser(app, comp, cb, null)
+            activeBrowser = browser
+            browser.connect()
+        } catch (_: Exception) {}
+    }
+
+    private fun disconnectBrowser() {
+        try { activeBrowser?.disconnect() } catch (_: Exception) {}
+        activeBrowser = null
+    }
+
+    private fun launchPackage(app: Context, pkg: String): Boolean = try {
+        val intent = app.packageManager.getLaunchIntentForPackage(pkg)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        }
+        if (intent != null) { app.startActivity(intent); true } else false
+    } catch (_: Exception) { false }
+
     /** A button of the Now playing widget pressed while the phone's song is shown. False when nothing is there to control. */
-    fun control(action: String, ms: Long): Boolean {
+    fun control(app: Context, action: String, ms: Long): Boolean {
         if (!PhoneMediaModel.validAction(action)) return false
-        val c = chosen ?: return false
+        val ctx = app.applicationContext
+        val c = chosen
+        if (c == null) {
+            if (action != "playpause") return false
+            val pinned = BridgePrefs.phoneMediaPlayer(ctx)
+            if (pinned.isEmpty() || !isLaunchablePlayer(ctx, pinned)) return false
+            onMain { startPlayback(ctx, pinned, preferred = null, explicitPick = false) }
+            return true
+        }
         return try {
             val t = c.transportControls
             when (action) {
-                "playpause" -> if (PhoneMediaModel.isPlaying(c.playbackState?.state ?: 0)) t.pause() else t.play()
+                "playpause" -> {
+                    if (PhoneMediaModel.isPlaying(c.playbackState?.state ?: 0)) {
+                        // Cancel any pending fallback launch / return watch so pausing right after Play cannot relaunch the player.
+                        onMain {
+                            playSeq++
+                            disconnectBrowser()
+                            cancelReturnWatchLocked()
+                            try { c.transportControls.pause() } catch (_: Exception) {}
+                        }
+                    } else {
+                        onMain { startPlayback(ctx, c.packageName, c, explicitPick = false) }
+                    }
+                }
                 "next" -> t.skipToNext()
                 "prev" -> t.skipToPrevious()
                 "seek" -> t.seekTo(PhoneMediaModel.seekTarget(ms, reading.track?.durMs ?: 0))

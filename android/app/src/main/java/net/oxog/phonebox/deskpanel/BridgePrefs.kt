@@ -48,6 +48,13 @@ object BridgePrefs {
         PhoneMediaMonitor.sync(context)
     }
 
+    /** The user-selected phone media player package (stays pinned until unpinned or another is picked), or "". */
+    fun phoneMediaPlayer(context: Context): String = prefs(context).getString("phoneMediaPlayer", "").orEmpty()
+
+    fun setPhoneMediaPlayer(context: Context, pkg: String) {
+        prefs(context).edit().putString("phoneMediaPlayer", pkg).apply()
+    }
+
     /** Whether the phone has asked for Contacts already: it asks once, and the owner can still allow it in Android's settings. */
     fun askedContacts(context: Context): Boolean = prefs(context).getBoolean("askedContacts", false)
 

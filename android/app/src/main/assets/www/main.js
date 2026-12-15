@@ -89,7 +89,7 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
+  'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
   'phoneApps', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice', 'systemTheme', 'pluginRecovery'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
@@ -1478,9 +1478,10 @@ export function resolveMedia(source = 'auto', widgetKey = '') {
   if (mode === 'pc') return { media: agentTrack, swapOn: false, swapPhone: false };
   if (mode === 'phone') return { media: phoneTrack, swapOn: false, swapPhone: false };
   const choice = readMediaChoice(widgetKey) || (widgetKey ? null : mediaChoice);
+  const hasPhoneSide = !!(phoneTrack || phoneMediaPlayers().length);
   const both = !!(phoneTrack && agentTrack);
   let out;
-  if (phoneTrack && choice) out = choice === 'phone' ? phoneTrack : agentTrack;
+  if (hasPhoneSide && choice) out = choice === 'phone' ? phoneTrack : agentTrack;
   else if (mode === 'auto-phone') {
     if (reportedPlaying(phoneTrack)) out = phoneTrack;
     else if (reportedPlaying(agentTrack)) out = agentTrack;
@@ -1493,7 +1494,7 @@ export function resolveMedia(source = 'auto', widgetKey = '') {
     else out = phoneTrack || agentTrack;
   }
   if (out) lastShownByKey.set(widgetKey, out.phone ? 'phone' : 'mac');
-  return { media: out || null, swapOn: !!phoneTrack, swapPhone: !!out?.phone };
+  return { media: out || null, swapOn: hasPhoneSide, swapPhone: !!(out ? out.phone : (hasPhoneSide && choice === 'phone')) };
 }
 /** Updates the agent's track when [fresh] is true and returns the default resolved track for module-level consumers. */
 export function effectiveMedia(fromAgentState, fresh = true) {
@@ -1507,6 +1508,34 @@ export function effectiveMedia(fromAgentState, fresh = true) {
   return r.media;
 }
 export const phoneMediaControl = (action, ms) => { try { return !!bridge?.phoneMediaControl?.(action, ms || 0); } catch (_) { return false; } };
+let phonePlayersAt = -1e9, phonePlayersNow = [];
+const phonePlayerIcons = new Map();
+export const phoneMediaPlayers = () => {
+  const now = performance.now();
+  if (now - phonePlayersAt < 3000 && now >= phonePlayersAt) return phonePlayersNow;
+  try {
+    const j = bridge?.phoneMediaPlayers?.();
+    const parsed = j ? JSON.parse(j) : [];
+    phonePlayersNow = Array.isArray(parsed) ? parsed : [];
+  } catch (_) { phonePlayersNow = []; }
+  phonePlayersAt = now;
+  return phonePlayersNow;
+};
+export const phoneMediaPlayerIcon = (pkg) => {
+  if (!pkg) return '';
+  if (phonePlayerIcons.has(pkg)) return phonePlayerIcons.get(pkg);
+  let src = '';
+  try { src = bridge?.phoneMediaPlayerIcon?.(pkg) || ''; } catch (_) {}
+  phonePlayerIcons.set(pkg, src);
+  return src;
+};
+export const selectPhoneMediaPlayer = (pkg) => {
+  phonePlayersAt = -1e9;
+  try { return !!bridge?.selectPhoneMediaPlayer?.(pkg); } catch (_) { return false; }
+};
+export const openPhoneMediaPlayer = (pkg = '') => {
+  try { return !!bridge?.openPhoneMediaPlayer?.(pkg || ''); } catch (_) { return false; }
+};
 // the volume row follows the song shown: the phone's own media volume for the phone's song, the computer's otherwise
 // a bridge call every second the widget redraws would be wasteful: the reading is kept for a few seconds, and dropped when the panel changes it
 let audioAt = -1e9, audioNow = null;
@@ -1521,6 +1550,7 @@ export const phoneVolume = (percent) => { audioAt = -1e9; try { return !!bridge?
 export const phoneMute = () => { audioAt = -1e9; try { return !!bridge?.phoneMute?.(); } catch (_) { return false; } };
 export const phoneMediaArt = (id) => { try { return bridge?.phoneMediaArt?.(id) || ''; } catch (_) { return ''; } };
 window.onPhoneMedia = (json) => {
+  phonePlayersAt = -1e9;
   const next = json && json !== 'null' ? json : 'null';
   if (phoneMediaRead && next === phoneJson) return; // the same message again (null after null, with the switch off): nothing to do
   phoneJson = next;
@@ -1613,7 +1643,10 @@ export const setAmbient = (rgb) => document.documentElement.style.setProperty('-
 
 /** The empty media card. A function, not a constant: its texts are translated when the widget is built. */
 export const mediaHtml = () => `
-  <button class="m-swap" hidden aria-label="${t('w.mediaSwitch')}" title="${t('w.mediaSwitch')}" data-i18n-aria="w.mediaSwitch" data-i18n-title="w.mediaSwitch"><svg class="sw-pc" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zm5 13h8v2H8z"/></svg><svg class="sw-ph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm4 17a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg></button>
+  <div class="m-head-actions">
+    <div class="m-phone-players" hidden></div>
+    <button class="m-swap" hidden aria-label="${t('w.mediaSwitch')}" title="${t('w.mediaSwitch')}" data-i18n-aria="w.mediaSwitch" data-i18n-title="w.mediaSwitch"><svg class="sw-pc" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zm5 13h8v2H8z"/></svg><svg class="sw-ph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm4 17a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg></button>
+  </div>
   <div class="m-top">
     <div class="art-wrap"><img class="art" alt=""><div class="art-ph">♪</div></div>
     <div class="m-text"><div class="m-app"><span class="m-source-icon" aria-hidden="true"></span><span class="m-app-name">Media</span></div><div class="m-title">${t('w.nothingPlaying')}</div><div class="m-artist">${t('w.startOnPc')}</div></div>
