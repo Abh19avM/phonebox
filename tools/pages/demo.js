@@ -1723,6 +1723,10 @@
     // the Pet widget's own Claude Code hook (Settings › AI), off until installed
     if (path === '/api/pet/hook') return json({ installed: false, path: '' });
     if (path === '/api/codex/mcp/copy' && method === 'POST') return new Response(null, { status: 204 });
+    if (path === '/api/codex/mcp/registration' || path === '/api/codex/mcp/registration/status') {
+      if (path.endsWith('/registration') && (method === 'POST' || method === 'DELETE')) store.set('pb-demo-codex-mcp', method === 'POST');
+      return json({ state: store.get('pb-demo-codex-mcp', false) ? 'installed' : 'absent' });
+    }
     // what WorkBuddy's Allow always remembered (WorkBuddyAlways.ForSettings), with Forget (?key=) and Forget all
     if (path === '/api/workbuddy/always') {
       let list = store.get('pb-demo-wb-always', null) ?? [

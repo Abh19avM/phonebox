@@ -16,7 +16,7 @@ internal static class CodexQuota
     /// On Windows, npm writes a POSIX shell script named `codex` next to `codex.cmd`.
     /// Accept only `.exe` first and then `.cmd` on Windows so the shell script is never selected. A `codex.cmd` counts
     /// only when it is npm's, with `node_modules\@openai\codex` beside it: that is the only kind
-    /// <see cref="StartInfo(string)"/> can start without cmd.exe. A wrapper of the user's own (one that forwards to the
+    /// <see cref="StartInfo(string, string[])"/> can start without cmd.exe. A wrapper of the user's own (one that forwards to the
     /// desktop app's CLI, whose folder changes with every update) is passed over, so the desktop app is found (#709).
     /// </summary>
     internal static string? Find(string? pathEnv, bool isWindows, Func<string?>? findStoreCli = null)
@@ -58,9 +58,10 @@ internal static class CodexQuota
 
     public static Task<QuotaProvider> ReadAsync(string path, CancellationToken ct) => ReadAsync(StartInfo(path), Timeout, ct);
 
-    internal static ProcessStartInfo StartInfo(string path) => StartInfo(path, OperatingSystem.IsWindows(), RuntimeInformation.ProcessArchitecture);
+    internal static ProcessStartInfo StartInfo(string path, params string[] args) =>
+        StartInfo(path, OperatingSystem.IsWindows(), RuntimeInformation.ProcessArchitecture, args);
 
-    internal static ProcessStartInfo StartInfo(string path, bool isWindows, Architecture arch)
+    internal static ProcessStartInfo StartInfo(string path, bool isWindows, Architecture arch, params string[] args)
     {
         // npm's Windows shim sits beside node_modules/@openai/codex. Prefer the bundled native codex.exe
         // so Node isn't needed; fall back to Node + bin/codex.js without invoking cmd.exe.
@@ -86,8 +87,9 @@ internal static class CodexQuota
             }
         }
         else start = new ProcessStartInfo(path);
-        start.ArgumentList.Add("app-server");
         // Stdio is the default transport, including CLI versions before --stdio was added.
+        if (args.Length == 0) start.ArgumentList.Add("app-server");
+        else foreach (var arg in args) start.ArgumentList.Add(arg);
         return start;
     }
 

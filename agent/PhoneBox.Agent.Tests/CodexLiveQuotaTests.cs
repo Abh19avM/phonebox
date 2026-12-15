@@ -145,6 +145,10 @@ public sealed class CodexLiveQuotaTests
             Assert.Equal(node, fallback.FileName);
             Assert.Equal(new[] { script, "app-server" }, fallback.ArgumentList);
             Assert.Empty(fallback.Arguments);
+            var mcp = CodexQuota.StartInfo(cmd, true, System.Runtime.InteropServices.Architecture.X64, "mcp", "get", "phonebox", "--json");
+            Assert.Equal(node, mcp.FileName);
+            Assert.Equal(new[] { script, "mcp", "get", "phonebox", "--json" }, mcp.ArgumentList);
+            Assert.False(mcp.UseShellExecute);
 
             // Prefer bundled native codex.exe when present (no Node needed)
             var native = Path.Combine(root, "node_modules", "@openai", "codex", "vendor", "x86_64-pc-windows-msvc", "codex", "codex.exe");

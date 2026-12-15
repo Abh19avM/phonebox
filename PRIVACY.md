@@ -229,6 +229,12 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   text. The paired phone clears the question when the card closes and the answer after the confirmation
   fades. PhoneBox never logs or saves question or answer text. The client may keep the URL and send
   answers to a model provider or save them in chat history.
+  Expanding **Manage Codex MCP** checks the local Codex CLI version, then runs
+  `codex mcp get phonebox --json` on supported versions. **Install MCP** creates
+  the key if needed and uses `codex mcp add` to save the loopback URL and the name `PHONEBOX_MCP_KEY`
+  in the CLI profile. You supply the key when starting Codex. PhoneBox never sets a Windows environment
+  variable or includes the key in the command line. **Remove MCP** removes the matching profile entry
+  after confirmation. The key file and permission hooks stay in place.
   No new external service is contacted by PhoneBox. Turn off MCP questions in Settings to stop requests.
 - **Answer Claude Code's questions** (off by default): with Settings › General › "Answer Claude Code's questions on
   the phone" on, a Claude Code question (the `AskUserQuestion` tool, through the permission hook) that has one question

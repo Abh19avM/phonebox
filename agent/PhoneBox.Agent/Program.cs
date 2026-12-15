@@ -1566,6 +1566,12 @@ app.MapPost(PhoneQuestions.Endpoint, (HttpRequest req, ConfigStore cfg, Approval
     phoneQuestions.HandleAsync(req, Port, cfg, approvals));
 app.MapPost(PhoneQuestions.Endpoint + "/copy", (HttpRequest req, ConfigStore cfg) =>
     PhoneQuestions.CopyAddress(req, Port, cfg, PhoneBox.Agent.Clipboard.SetText));
+// Even checking registration starts the CLI. Require a same-origin Settings POST for that, too.
+var codexRegistration = new CodexMcpRegistration(CodexQuota.Find);
+app.MapPost(CodexMcpRegistration.Route + "/status", (HttpRequest req, ConfigStore cfg) =>
+    codexRegistration.HandleAsync(req, Port, cfg, checkOnly: true));
+app.MapMethods(CodexMcpRegistration.Route, ["POST", "DELETE"], (HttpRequest req, ConfigStore cfg) =>
+    codexRegistration.HandleAsync(req, Port, cfg, checkOnly: false));
 #endif
 app.MapPost("/api/codex/hook", (ConfigStore cfg) => CodexHook.Configure(true, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/codex/hook", (ConfigStore cfg) => CodexHook.Configure(false, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());

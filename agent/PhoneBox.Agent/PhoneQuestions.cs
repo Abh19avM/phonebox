@@ -71,13 +71,17 @@ internal sealed class PhoneQuestions(TimeProvider clock)
         SettingsSecrets.IsSettingsPage(request.HttpContext.Connection.LocalPort == port, request.Headers)
         && request.Headers.Origin == $"http://{request.Host}";
 
+    internal static string? SetupKey(ConfigStore cfg)
+    {
+        using var file = OpenKey(cfg, create: true);
+        return ReadKey(file);
+    }
+
     internal static IResult CopyAddress(HttpRequest request, int port, ConfigStore cfg, Action<string, bool> copy)
     {
         if (!FromSettings(request, port) || cfg.Get().Claude is not { PhoneApprovals: true, CodexQuestions: true })
             return Results.NotFound();
-        string? key;
-        using (var file = OpenKey(cfg, create: true)) key = ReadKey(file);
-        if (key is null) return Results.StatusCode(500);
+        if (SetupKey(cfg) is not { } key) return Results.StatusCode(500);
         try
         {
             // Windows' sensitive clipboard formats also keep this out of PhoneBox clipboard history.

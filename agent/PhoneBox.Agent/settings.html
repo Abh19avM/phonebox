@@ -1436,6 +1436,19 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             </div>
             <p class="hint" data-i18n="s.codex.private">The address contains a secret. Paste it only into a trusted MCP client.</p>
           </div>
+          <details id="codexMcpRegistration" style="margin-bottom:12px">
+            <summary style="cursor:pointer" data-i18n="s.codex.setup">Manage Codex MCP</summary>
+            <div class="row" style="margin:8px 0">
+              <button type="button" class="btn" id="codexMcpBtn" hidden></button>
+              <span class="hint" id="codexMcpCliState" role="status"></span>
+            </div>
+            <p class="hint" data-i18n="s.codex.cli">Install adds phonebox to your Codex CLI profile. Codex reads the key from PHONEBOX_MCP_KEY.</p>
+            <div id="codexMcpLaunch" hidden>
+              <p class="hint" data-i18n="s.codex.launch">With the default PhoneBox config, start Codex in a new PowerShell window.</p>
+              <pre dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:all">$env:PHONEBOX_MCP_KEY = Get-Content -Raw -LiteralPath "$env:APPDATA\PhoneBox\codex-mcp.key"
+codex</pre>
+            </div>
+          </details>
         </div>
         <div class="row" style="margin-bottom:12px"><b style="min-width:92px" data-i18n="s.approvals.claude">Claude Code</b><button class="btn" id="claudeHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="claudeHookState"></span></div>
         <div class="hint" id="claudeHookTargets" style="margin:-6px 0 12px" hidden></div>
@@ -6442,6 +6455,7 @@ function renderClaudeAnswers() {
   $('codexQuestionDetails').hidden = !cfg.claude?.codexQuestions;
   $('codexMcpCopy').disabled = !cfg.claude?.phoneApprovals;
   $('codexMcpState').textContent = '';
+  renderCodexMcp();
   $('claudeTypedAnswers').hidden = !cfg.claude?.answerQuestions;
 }
 $('codexMcpCopy').onclick = async () => {
@@ -6452,6 +6466,39 @@ $('codexMcpCopy').onclick = async () => {
     const r = await fetch('/api/codex/mcp/copy', { method: 'POST' });
     state.textContent = t(r.ok ? 's.plugins.copied' : 's.plugins.copyFailed');
   } catch (_) { state.textContent = t('s.plugins.copyFailed'); }
+};
+function renderCodexMcp() {
+  const btn = $('codexMcpBtn'), state = btn.dataset.state, installed = state === 'installed';
+  const enabled = cfg.claude?.phoneApprovals && cfg.claude?.codexQuestions;
+  $('codexMcpLaunch').hidden = !installed || !enabled;
+  btn.hidden = !installed && state !== 'absent';
+  btn.disabled = !installed && !enabled;
+  btn.textContent = t(installed ? 's.codex.remove' : 's.codex.install');
+  const labels = { installed: 's.codex.installed', absent: 's.claude.notInstalled',
+    conflict: 's.codex.conflict', missing: 's.codex.missing', disabled: 's.js.saveFirst' };
+  $('codexMcpCliState').textContent = t(!state ? 'w.loading' : labels[state] || 's.codex.failed');
+}
+// Check on expansion or after saving opt-ins that blocked installation, never in the five-second poll.
+async function codexMcp(method) {
+  const btn = $('codexMcpBtn');
+  if (btn.dataset.busy) return;
+  btn.dataset.busy = '1';
+  btn.dataset.state = '';
+  renderCodexMcp();
+  try {
+    const url = '/api/codex/mcp/registration';
+    const r = method === 'status' ? await fetch(url + '/status', { method: 'POST' }) : await fetch(url, { method });
+    btn.dataset.state = r.ok ? (await r.json()).state || 'failed' : 'failed';
+  } catch (_) { btn.dataset.state = 'failed'; }
+  delete btn.dataset.busy;
+  renderCodexMcp();
+}
+$('codexMcpRegistration').ontoggle = () => { if ($('codexMcpRegistration').open) codexMcp('status'); };
+$('codexMcpBtn').onclick = () => {
+  if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
+  const state = $('codexMcpBtn').dataset.state;
+  if (state === 'installed' && confirm(t('s.codex.removeConfirm'))) codexMcp('DELETE');
+  if (state === 'absent') codexMcp('POST');
 };
 // the code switch and the test button only mean something while the notification switch is on
 function renderBridge() {
@@ -7933,6 +7980,9 @@ async function doSave() {
   if (!r.ok) { toast(j.error || t('s.couldNotSave'), true); return false; }
   picsBefore.clear(); // only a save keeps the new pictures: Phone mic's Set up reads the settings again too
   await load({ keepView: true }); // the settings were just read again: the same field stays under the pointer
+  // Another tab may have disabled an opt-in during installation. Refresh status only, never retry the write.
+  if ($('codexMcpRegistration').open && $('codexMcpBtn').dataset.state === 'disabled'
+      && cfg.claude?.phoneApprovals && cfg.claude?.codexQuestions) codexMcp('status');
   toast(t('s.savedToast'));
   return true;
 }
