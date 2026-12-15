@@ -1028,6 +1028,7 @@ public sealed class AdbReverseTests : IDisposable
         {
             // fake adb script has no TCP server; never reach the host's real adb on 5037
             UseTrackDevices = false,
+            PollInterval = TimeSpan.FromMilliseconds(200), // these tests count rounds, so skip the four-second wait
         };
         using var cts = new CancellationTokenSource();
         await adb.StartAsync(cts.Token);
@@ -1148,6 +1149,7 @@ public sealed class AdbReverseTests : IDisposable
         var calls = await RunUntil(fake, new { adbPath = fake, deviceSerial = "FAKE1",
                 display = new { homeScreen = false, keepAwake = false, followComputerLock = false, openOnConnect = true } },
             null, c => c.Count(x => x == "devices") >= 3);
+        Assert.True(calls.Count(c => c == "devices") >= 3, "the loop did not run three times");
         Assert.Equal(1, calls.Count(x => x == "-s FAKE1 shell am start -n net.oxog.phonebox.deskpanel/.MainActivity"));
         // and the rule is set once: setting it again drops the panel's open connection
         Assert.Equal(1, calls.Count(x => x == "-s FAKE1 reverse tcp:8765 tcp:8765"));

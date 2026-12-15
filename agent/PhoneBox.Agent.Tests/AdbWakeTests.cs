@@ -100,6 +100,7 @@ public sealed class AdbWakeTests : IDisposable
         {
             // fake adb script has no TCP server; never reach the host's real adb on 5037
             UseTrackDevices = false,
+            PollInterval = TimeSpan.FromMilliseconds(200), // these tests count rounds, so skip the four-second wait
         };
         using var cts = new CancellationTokenSource();
         await adb.StartAsync(cts.Token);
@@ -283,6 +284,7 @@ public sealed class AdbWakeTests : IDisposable
         var fake = FakeAdb(MiuiLocked);
         var calls = await RunUntil(fake, Settings(fake, true, openOnConnect: false),
             c => c.Count(x => x == "devices") >= 3);
+        Assert.True(calls.Count(c => c == "devices") >= 3, "the loop did not run three times");
 
         Assert.DoesNotContain("-s FAKE1 shell input keyevent KEYCODE_WAKEUP", calls);
         Assert.DoesNotContain("-s FAKE1 shell wm dismiss-keyguard", calls);
