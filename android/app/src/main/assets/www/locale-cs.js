@@ -1474,6 +1474,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Currency": "Měna",
       "Current conditions for the configured location.": "Aktuální podmínky pro nakonfigurované umístění.",
       "Current weather": "Aktuální počasí",
+      "Blinking colon": "Blikající dvojtečka",
       "Cursor": "Kurzor",
       "Custom HTML": "Vlastní HTML",
       "Cycle through multiple widgets in a single slot like iOS Smart Stack.": "Cyklus přes více widgetů v jednom slotu jako iOS Smart Stack.",

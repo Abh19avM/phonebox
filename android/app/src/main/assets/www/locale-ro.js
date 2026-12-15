@@ -1458,6 +1458,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Currency": "Valută",
       "Current conditions for the configured location.": "Condițiile curente pentru locația configurată.",
       "Current weather": "Vremea curentă",
+      "Blinking colon": "Două puncte care clipesc",
       "Cursor": "Cursor",
       "Custom HTML": "HTML personalizat",
       "Cycle through multiple widgets in a single slot like iOS Smart Stack.": "Trece prin mai multe widgeturi într-un singur loc, ca Smart Stack din iOS.",

@@ -144,6 +144,9 @@ html[data-theme="terminal"] .clock .hh,
 html[data-theme="terminal"] .clock .mm { font-weight: 400; }
 html[data-theme="terminal"] .clock .colon,
 html[data-theme="terminal"] .clock .colon.dim { opacity: 1; animation: pb-term-blink 1s steps(1) infinite; }
+/* Blinking colon off: the class is on the widget, so this beats the blink above */
+html[data-theme="terminal"] .no-colon-blink .clock .colon,
+html[data-theme="terminal"] .no-colon-blink .clock .colon.dim { opacity: 1; animation: none; }
 html[data-theme="terminal"] .clock .sec,
 html[data-theme="terminal"] .clock .ap { font-family: "PB CRT", monospace; color: var(--muted); }
 html[data-theme="terminal"] .date { color: var(--muted); text-transform: uppercase; }

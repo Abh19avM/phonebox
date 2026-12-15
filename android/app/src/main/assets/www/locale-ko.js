@@ -1474,6 +1474,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Currency": "통화",
       "Current conditions for the configured location.": "구성된 위치의 현재 조건.",
       "Current weather": "현재 날씨",
+      "Blinking colon": "깜빡이는 콜론",
       "Cursor": "커서",
       "Custom HTML": "사용자 정의 HTML",
       "Cycle through multiple widgets in a single slot like iOS Smart Stack.": "iOS Smart Stack과 같이 단일 슬롯에서 여러 위젯을 사이클링합니다.",

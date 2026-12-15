@@ -1474,6 +1474,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Currency": "通貨",
       "Current conditions for the configured location.": "設定された場所の現在の条件。",
       "Current weather": "現在の天気",
+      "Blinking colon": "点滅するコロン",
       "Cursor": "カーソル",
       "Custom HTML": "カスタム HTML",
       "Cycle through multiple widgets in a single slot like iOS Smart Stack.": "iOS Smart Stack のように、単一スロットで複数のウィジェットをサイクルします。",

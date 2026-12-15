@@ -776,6 +776,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Currency": "Para birimi",
       "Current conditions for the configured location.": "Ayarlanan konumdaki güncel hava durumu.",
       "Current weather": "Güncel hava durumu",
+      "Blinking colon": "Yanıp sönen iki nokta",
       "Cursor": "Cursor",
       "Custom HTML": "Özel HTML",
       "Cycle through multiple widgets in a single slot like iOS Smart Stack.": "iOS Akıllı Yığın gibi, tek bir alanda birden fazla widget arasında döner.",

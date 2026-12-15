@@ -1474,6 +1474,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Currency": "貨幣",
       "Current conditions for the configured location.": "配置位置的目前條件。",
       "Current weather": "目前的天氣",
+      "Blinking colon": "閃爍的冒號",
       "Cursor": "游標",
       "Custom HTML": "自定義HTML",
       "Cycle through multiple widgets in a single slot like iOS Smart Stack.": "像 iOS Smart Stack 一樣,在單一插槽中循環多個小工具。",
