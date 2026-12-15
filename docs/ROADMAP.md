@@ -517,6 +517,23 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   change, read the volume once `pactl` is subscribed so no event is lost at start, and not answer 400 when mute fails
   after a toggle.
 
+- **FPS meter for the gameplay you choose** ([#1779](https://github.com/ersinkoc/phonebox/issues/1779)): a new Windows
+  widget that reads RivaTuner Statistics Server's shared memory (only while the widget is on a shown page, read only,
+  nothing started in RTSS) and shows the live FPS, the average, 1% low and 0.1% low of the measured stretches only, a
+  60-second chart and Measure / Pause / New buttons. The session lives in the agent's memory. The reader sits next to
+  `AfterburnerSensors.cs` (parser tested on recorded samples, source named on `/api/info`), the widget says what is
+  missing (RTSS not installed, not running, no game, game not detected) and Settings shows the same state.
+- **Custom HTML widgets: cached assets and a warning when the config cannot be stored**
+  ([#1777](https://github.com/ersinkoc/phonebox/issues/1777)): images uploaded once from Settings and served from a
+  per-widget route with `immutable` cache headers, readable from the sandboxed frame like the existing image routes, so
+  a cold start does not download them again through `/api/push`. No persistent origin storage for the frame. Also a
+  visible warning when `store.set('cfg')` fails with `QuotaExceededError` (the panel keeps starting from a stale
+  config) and a longer deadline for `/config` over slow links.
+- **Phone mic and phone volume from the Control Deck** ([#1780](https://github.com/ersinkoc/phonebox/issues/1780)): a
+  *Phone mic on / off / toggle* action for Audio Profiles and Shortcuts that sets `phoneMic.enabled` like the Settings
+  switch (so Android's microphone indicator goes off), and plus/minus or a slider in the Listen widget that sets the
+  phone's media volume, working with `display.volumeKeys` on.
+
 ## Waiting on someone else
 
 - **Antigravity IDE quota from 2.39 on** ([#1535](https://github.com/ersinkoc/phonebox/issues/1535)): the IDE now hands its CSRF token over stdin, which PhoneBox
