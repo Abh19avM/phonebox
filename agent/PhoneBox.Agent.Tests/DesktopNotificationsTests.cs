@@ -234,4 +234,17 @@ public class DesktopNotificationsTests
         var result = DesktopNotifications.ParseNotifyCall(lines);
         Assert.Null(result);
     }
+
+    [Fact]
+    public void WatchLinesHandsOverEachLineInTheCLocaleThenReportsTheEnd()
+    {
+        if (OperatingSystem.IsWindows()) return; // a Unix shell
+        var lines = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var ended = new ManualResetEventSlim(false);
+        using var watch = DesktopNotifications.WatchLines("/bin/sh", ["-c", "echo \"$LC_ALL\"; echo second"], lines.Enqueue, ended.Set,
+            "PhoneBox test watch", cLocale: true);
+        Assert.NotNull(watch);
+        Assert.True(ended.Wait(TimeSpan.FromSeconds(10)));
+        Assert.Equal(["C", "second"], lines);
+    }
 }

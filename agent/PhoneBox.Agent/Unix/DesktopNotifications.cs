@@ -97,27 +97,42 @@ internal sealed partial class DesktopNotifications : IDisposable
     public void Dispose() => Stop();
 
     /// <summary>dbus-monitor on the session bus with the Notify match; lines to <paramref name="line"/>.</summary>
-    private static IDisposable? Watch(string tool, Action<string> line, Action ended)
+    private static IDisposable? Watch(string tool, Action<string> line, Action ended) =>
+        WatchLines(tool, ["--session", NotifyMatch], line, ended, "PhoneBox DesktopNotifications");
+
+    /// <summary>
+    /// Starts a tool that reports changes one line at a time (dbus-monitor here, <c>pactl subscribe</c> for the volume):
+    /// lines to <paramref name="line"/> on a thread of its own, <paramref name="ended"/> once its output ends. Disposing
+    /// the result stops it. Null when it could not be started. <paramref name="cLocale"/> keeps a translated tool's lines
+    /// in English.
+    /// </summary>
+    internal static IDisposable? WatchLines(string tool, IReadOnlyList<string> args, Action<string> line, Action ended, string threadName,
+        bool cLocale = false)
     {
         var psi = new ProcessStartInfo(tool)
         {
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
             WorkingDirectory = AppPaths.NeutralCwd,
-            ArgumentList = { "--session", NotifyMatch }
         };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        if (cLocale) psi.Environment["LC_ALL"] = "C";
         Process? process = null;
         try
         {
             process = Process.Start(psi);
             if (process is null) return null;
             var p = process;
-            _ = p.StandardError.ReadToEndAsync();
+            // Process.Dispose leaves the redirected readers open until they are collected (see ToolProcess): each is
+            // closed once its output ended, as a watcher is stopped and started again with every panel
+            var stderr = p.StandardError;
+            _ = stderr.ReadToEndAsync().ContinueWith(_ => stderr.Dispose(), TaskScheduler.Default);
+            var stdout = p.StandardOutput;
             new Thread(() =>
             {
-                try { while (p.StandardOutput.ReadLine() is { } l) line(l); }
+                try { while (stdout.ReadLine() is { } l) line(l); }
                 catch { }
-                finally { ended(); }
-            }) { IsBackground = true, Name = "PhoneBox DesktopNotifications" }.Start();
+                finally { try { stdout.Dispose(); } catch { } ended(); }
+            }) { IsBackground = true, Name = threadName }.Start();
             return new Stopper(p);
         }
         catch
