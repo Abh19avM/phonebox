@@ -912,6 +912,24 @@ public sealed class AntigravityTests
     public void OnlyAnUnlockedSecretServiceItemCountsAsASignIn(string output, bool? signedIn) =>
         Assert.Equal(signedIn, QuotaMonitor.UnlockedSecretServiceItem(output));
 
+    [Theory]
+    // GNOME Keyring can name its unlocked default collection Default_5fkeyring instead of login (#1823)
+    [InlineData("([objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring/14'], @ao [])", "/org/freedesktop/secrets/collection/Default_5fkeyring", true)]
+    [InlineData("([objectpath '/org/freedesktop/secrets/collection/other/2'], @ao [])", "/org/freedesktop/secrets/collection/Default_5fkeyring", null)]
+    [InlineData("(@ao [], [objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring/14'])", "/org/freedesktop/secrets/collection/Default_5fkeyring", null)]
+    [InlineData("([objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring2/14'], @ao [])", "/org/freedesktop/secrets/collection/Default_5fkeyring", null)]
+    public void TheDefaultCollectionCountsAsWellAsLogin(string output, string defaultCollection, bool? signedIn) =>
+        Assert.Equal(signedIn, QuotaMonitor.UnlockedSecretServiceItem(output, defaultCollection));
+
+    [Theory]
+    [InlineData("(objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring',)\n", "/org/freedesktop/secrets/collection/Default_5fkeyring")]
+    [InlineData("(objectpath '/org/freedesktop/secrets/collection/login',)", "/org/freedesktop/secrets/collection/login")]
+    [InlineData("(objectpath '/',)", null)]                                                     // alias unset
+    [InlineData("Error: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown", null)]
+    [InlineData("", null)]
+    public void TheDefaultAliasAnswerGivesTheCollectionPath(string output, string? path) =>
+        Assert.Equal(path, QuotaMonitor.SecretServiceCollectionPath(output));
+
     [Fact]
     public void TheSecretServiceQueryMatchesTheWindowsTarget()
     {

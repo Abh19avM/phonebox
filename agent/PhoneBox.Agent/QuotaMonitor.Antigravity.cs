@@ -349,34 +349,68 @@ public sealed partial class QuotaMonitor
     {
         var gdbus = ToolProcess.Find("gdbus");
         if (gdbus is null) return null;
+        string? defaultCollection = null;
+        var defaultResolved = false;
         foreach (var query in new[] { AntigravitySecretServiceQuery, AntigravityUnifiedSecretServiceQuery })
         {
-            var start = new ProcessStartInfo(gdbus);
-            foreach (var arg in new[] { "call", "--session", "--dest", "org.freedesktop.secrets",
-                         "--object-path", "/org/freedesktop/secrets",
-                         "--method", "org.freedesktop.Secret.Service.SearchItems", query })
-                start.ArgumentList.Add(arg);
             try
             {
-                var result = await ToolProcess.RunAsync(start, TimeSpan.FromSeconds(3), ct, stdin: "");
-                if (result.ExitCode == 0 && UnlockedSecretServiceItem(result.Output) == true) return true;
+                var result = await RunGdbusAsync(gdbus, "SearchItems", query, ct);
+                if (result.ExitCode != 0) continue;
+                if (UnlockedSecretServiceItem(result.Output) == true) return true;
+                // Not in the login collection: the default one counts too (GNOME Keyring may name it Default_5fkeyring, #1823).
+                if (!defaultResolved)
+                {
+                    defaultResolved = true;
+                    var alias = await RunGdbusAsync(gdbus, "ReadAlias", "default", ct);
+                    if (alias.ExitCode == 0) defaultCollection = SecretServiceCollectionPath(alias.Output);
+                }
+                if (defaultCollection is not null && UnlockedSecretServiceItem(result.Output, defaultCollection) == true) return true;
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { }
         }
         return null;
     }
 
+    private static Task<ToolProcess.Result> RunGdbusAsync(string gdbus, string method, string argument, CancellationToken ct)
+    {
+        var start = new ProcessStartInfo(gdbus);
+        foreach (var arg in new[] { "call", "--session", "--dest", "org.freedesktop.secrets",
+                     "--object-path", "/org/freedesktop/secrets",
+                     "--method", "org.freedesktop.Secret.Service." + method, argument })
+            start.ArgumentList.Add(arg);
+        return ToolProcess.RunAsync(start, TimeSpan.FromSeconds(3), ct, stdin: "");
+    }
+
     /// <summary>
     /// Reads <c>gdbus</c>'s answer to <c>SearchItems</c>, <c>([objectpath '/…/1'], @ao [])</c>: true when the first
-    /// list (the unlocked items) has one in the <c>login</c> collection, the one agy reads, else null.
+    /// list (the unlocked items) has one in the <c>login</c> collection, the one agy reads, or in
+    /// <paramref name="defaultCollection"/> (the collection the Secret Service's <c>default</c> alias points at), else null.
     /// </summary>
-    internal static bool? UnlockedSecretServiceItem(string output)
+    internal static bool? UnlockedSecretServiceItem(string output, string? defaultCollection = null)
     {
         var text = output.Trim();
         if (!text.StartsWith('(')) return null;
         var end = text.IndexOf(']');
         if (end < 0) return null;
-        return text[..end].Contains("'/org/freedesktop/secrets/collection/login/", StringComparison.Ordinal) ? true : null;
+        var unlocked = text[..end];
+        if (unlocked.Contains("'/org/freedesktop/secrets/collection/login/", StringComparison.Ordinal)) return true;
+        return defaultCollection is not null && unlocked.Contains("'" + defaultCollection + "/", StringComparison.Ordinal) ? true : null;
+    }
+
+    /// <summary>
+    /// Reads <c>gdbus</c>'s answer to <c>ReadAlias</c>, <c>(objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring',)</c>,
+    /// as the collection's path, or null when the alias is unset (<c>'/'</c>) or the answer is not a collection.
+    /// </summary>
+    internal static string? SecretServiceCollectionPath(string output)
+    {
+        const string prefix = "'/org/freedesktop/secrets/collection/";
+        var at = output.IndexOf(prefix, StringComparison.Ordinal);
+        if (at < 0) return null;
+        var close = output.IndexOf('\'', at + 1);
+        if (close < 0) return null;
+        var path = output[(at + 1)..close].TrimEnd('/');
+        return path.Length > prefix.Length - 1 ? path : null;
     }
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

@@ -8,6 +8,8 @@
 
 - **Antigravity quota with the newer sign-in (#1799)**: newer `agy` versions keep their sign-in in Windows Credential Manager (or the Linux Secret Service) as `gemini:antigravity-unified`. The agent only looked for `gemini:antigravity`, so a signed-in `agy` was started the cautious way, without its keyring, and the card showed "Could not read local Antigravity quotas". Both names are checked now (presence only, the secret is never read), and the agent log says why a read gave no quota.
 
+- **Antigravity quota on Linux with a keyring named Default_5fkeyring (#1823)**: the sign-in check also accepts an unlocked item in the collection the Secret Service's `default` alias points at, not only one in `login`, so GNOME Keyring setups that name it differently no longer show "CLI gave no quota (not signed in?)".
+
 - **Metric tile: Show the model and more sensors (#1736)**: a new option on the CPU and GPU Metric tiles, off by default, so saved dashboards look as before. With it on, the label names the processor or the graphics card ("CPU · Ryzen 9 7950X", "GPU · RTX 4080"); the CPU tile's line shows the temperature and power, and the GPU tile shows temperature, power and fan with a second line for memory and clock (dropped on a one-row tile). Intel processor names are shortened to the model ("Core i7-12700K"). Translated into all 25 languages. Thanks @PatrickSantoZZ.
 
 ## 0.11.6 — 2026-12-16
