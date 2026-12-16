@@ -332,7 +332,7 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
 - **Agenda: hide the countdown** ([#1697](https://github.com/ersinkoc/phonebox/issues/1697)): a per-widget option *Show time until next event*, on by default; off shows the day and start time and keeps the title, all-day label and the end time of an ongoing event, in the standalone widget and in a Smart Stack.
 - **Power standby for a directly paired Android panel** ([#1690](https://github.com/ersinkoc/phonebox/issues/1690)): the existing *Sleep when the agent stops answering* for a panel that connects only over Wi-Fi: opt-in, with the same reachability checks and grace period, releasing the app's own screen hold so Android's display timeout takes over. Waking the device without adb stays out of scope.
 - **Processes: group by app** ([#1659](https://github.com/ersinkoc/phonebox/issues/1659)): an off-by-default widget option that puts every process of one app in a single row (summed CPU and memory, the process count, the app's icon); macOS by the outermost `.app` bundle, Windows by the program folder or product name, Linux unchanged at first. Ending processes stays per process from the detail sheet.
-- **CI: flaky tests** ([#1653](https://github.com/ersinkoc/phonebox/issues/1653)): the browser-test shards and the quieter web demo logs shipped; `ClaudeQuotaScheduleTests` no longer depends on the wall clock (#1766). Left: the other timing-bound tests as they fail (a Home Assistant voice-deadline test failed once on macOS), and external rate limits (a 429 from a public API fails any test that asserts no console errors).
+- **CI: flaky tests** ([#1653](https://github.com/ersinkoc/phonebox/issues/1653)): the browser-test shards and the quieter web demo logs shipped; `ClaudeQuotaScheduleTests` no longer depends on the wall clock (#1766). Left: the other timing-bound tests as they fail (a Home Assistant voice-deadline test failed once on macOS; `UpdateBundleTests.ADiskImageWithoutTheAppIsRefused` once on osx-arm64; `BrowserPanelTests.AClaimFromAnotherOriginIsRefusedAndKeepsTheCode` with a socket error once on win-x64 in the 0.11.6 release run), and external rate limits (a 429 from a public API fails any test that asserts no console errors).
 - **Lazy-load the language packs** (from [#1652](https://github.com/ersinkoc/phonebox/issues/1652)): the panel parses about 8.7 MB of JavaScript and 70 locale scripts at every cold start; loading only the active language would shorten a slow phone's boot.
 - **Disk temperature and read/write speed as metrics** ([#1630](https://github.com/ersinkoc/phonebox/issues/1630)): from
   LibreHardwareMonitor on Windows and `/proc/diskstats` plus hwmon (`nvme`, `drivetemp`) on Linux, offered to the
@@ -536,6 +536,12 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
 - **LlamaSwap monitor test: wait for the request** ([#1653](https://github.com/ersinkoc/phonebox/issues/1653)): the
   pending-headers test sleeps 200 ms and so cannot tell that the request really reached the fake router before the
   refresh. Give `FakeLlamaSwap` a request counter and wait for it.
+- **Custom HTML: only the changed push key into a frame** ([#1793](https://github.com/ersinkoc/phonebox/issues/1793)):
+  every push change posts the whole push store to every Custom HTML frame, so a 15 fps value next to a 40 KB data URI
+  clones about 70 KB per frame and per change and redraws widgets for keys they do not use. Post `{ key, item }` with the
+  event and keep `phonebox.data.push` up to date inside the frame (and, if it is cheap, `phonebox.on('push:<key>')`).
+  Add the `item.at` comparison for widget authors to the Custom HTML section of docs/GUIDE.md meanwhile. A pull request
+  from the reporter is welcome.
 - **Output icons: a picture chosen during Save** ([#1622](https://github.com/ersinkoc/phonebox/issues/1622)): a
   picture picked in the moment a Save is running is dropped without a message. Either keep the picker disabled during
   Save or ask the user to pick it again.
