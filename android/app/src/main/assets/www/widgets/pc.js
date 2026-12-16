@@ -1,6 +1,6 @@
 import { $, API, BROWSER, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
-import { canKillAnywhere, dialEl, every } from './helpers.js';
+import { canKillAnywhere, dialEl, emptyHider, every } from './helpers.js';
 import { sameOriginFrame } from '../browser.js';
 
 // ---------------------------------------------------------------- phone & PC
@@ -2295,7 +2295,9 @@ W.apps = {
 // list grouped by day, with the event that is happening now highlighted.
 W.agenda = {
   needs: ['calendar', 'tick'],
-  create(box, { o }) {
+  create(box, ctx) {
+    const { o } = ctx;
+    const hideWhenEmpty = emptyHider(ctx);
     const days = Math.max(1, Math.min(14, +o.days || 7));
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     let lastKey = '';
@@ -2319,6 +2321,7 @@ W.agenda = {
       const wholeDays = Math.floor(days);
       const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + wholeDays).getTime() + (days - wholeDays) * 864e5;
       const list = (cal?.events || []).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
+      hideWhenEmpty(!!cal?.updated && !list.length);
       const small = box.clientHeight < 110;
       const key = JSON.stringify([list.map((e) => e.start + e.title), Math.floor(now / 30000), small, box.clientHeight]);
       if (key === lastKey) return;
@@ -2630,7 +2633,9 @@ W.chargecare = {
 // The next calendar event, big, with a countdown (or how much of the current one is left).
 W.nextup = {
   needs: ['calendar', 'tick'],
-  create(box, { o }) {
+  create(box, ctx) {
+    const { o } = ctx;
+    const hideWhenEmpty = emptyHider(ctx);
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     const when = h('div', 'nu-when'), title = h('div', 'nu-title'), meta = h('div', 'nu-meta'), bar = h('i'), track = h('div', 'track nu-track', bar);
     box.append(h('div', 'w-title', o.title || en('Next up')), when, title, meta, track);
@@ -2642,6 +2647,7 @@ W.nextup = {
         const evs = (cal?.events || []).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
         const cur = evs.find((e) => e.start <= now), next = evs.find((e) => e.start > now);
         const ev = cur || next;
+        hideWhenEmpty(!ev && !!(cal?.updated || evs.length));
         const k = JSON.stringify([ev?.start, ev?.title, Math.floor(now / 15000), !!cal]);
         if (k === key) return;
         key = k;

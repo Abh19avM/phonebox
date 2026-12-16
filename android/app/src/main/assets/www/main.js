@@ -3065,7 +3065,9 @@ export function buildDots() {
 
 /** A widget that hides itself (box.hidden, like the Discord bar outside a voice channel) gives its cells away: the
  *  widgets right below it whose columns lie within its own grow up into its rows; with none below, the ones right above
- *  grow down. Shown again, all go back to their own cells (every call starts again from each widget's own place). */
+ *  grow down. A widget with a "Give its space to" option (Lyrics, Notifications, Agenda, Next up) can name a side instead:
+ *  the widgets right beside it whose rows lie within its own then grow sideways into its columns. Shown again, all go
+ *  back to their own cells (every call starts again from each widget's own place). */
 export function reflowPage(pi) {
   const items = mounted.filter((m) => m.pi === pi);
   const area = new Map(items.map((m) => [m, { ...m.ctx.at }]));
@@ -3078,15 +3080,29 @@ export function reflowPage(pi) {
     left = left.filter((gone) => {
       const g = gone.ctx.at;
       const inside = (a) => a.x >= g.x && a.x + a.w <= g.x + g.w;
-      const below = shown.filter((m) => inside(area.get(m)) && area.get(m).y === g.y + g.h);
-      const above = shown.filter((m) => inside(area.get(m)) && area.get(m).y + area.get(m).h === g.y);
-      for (const m of below.length ? below : above) {
-        const a = area.get(m);
-        if (below.length) a.y = g.y;
-        a.h += g.h;
+      const rowsInside = (a) => a.y >= g.y && a.y + a.h <= g.y + g.h;
+      const at = (m) => area.get(m);
+      const sides = {
+        below: shown.filter((m) => inside(at(m)) && at(m).y === g.y + g.h),
+        above: shown.filter((m) => inside(at(m)) && at(m).y + at(m).h === g.y),
+        before: shown.filter((m) => rowsInside(at(m)) && at(m).x + at(m).w === g.x), // the grid is left to right in every language
+        after: shown.filter((m) => rowsInside(at(m)) && at(m).x === g.x + g.w),
+      };
+      const give = gone.ctx.o?.giveTo;
+      const order = give === 'left' || give === 'right'
+        ? [give === 'left' ? 'before' : 'after', 'below', 'above']
+        : ['below', 'above'];
+      const side = order.find((k) => sides[k].length);
+      if (!side) return true;
+      for (const m of sides[side]) {
+        const a = at(m);
+        if (side === 'below') { a.y = g.y; a.h += g.h; }
+        else if (side === 'above') a.h += g.h;
+        else if (side === 'after') { a.x = g.x; a.w += g.w; }
+        else a.w += g.w;
       }
-      if (below.length || above.length) { moved = true; return false; }
-      return true;
+      moved = true;
+      return false;
     });
   }
   for (const m of items) { const a = area.get(m); m.ctx.box.style.gridArea = `${a.y + 1} / ${a.x + 1} / span ${a.h} / span ${a.w}`; }

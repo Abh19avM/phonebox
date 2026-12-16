@@ -1,6 +1,22 @@
-import { $, LOCALE, cfg, h, ringSvg, safeFetch, sizeCanvas, store } from '../main.js';
+import { $, LOCALE, PREVIEW, cfg, h, ringSvg, safeFetch, sizeCanvas, store } from '../main.js';
 
 // ---------------------------------------------------------------- more widgets: helpers
+/** The widget's "Hide when ..." option (autoHide) (off by default): a widget with nothing to show hides itself, the way the Discord
+ *  bar does, and the page gives its cells to a neighbour (reflowPage; the widget's "Give its space to" picks which one).
+ *  The settings preview keeps it in place so the layout can still be arranged. Returns a function: call it with
+ *  true when there is nothing to show and with false when there is something. */
+export function emptyHider({ o, box, reflow }) {
+  const can = o.autoHide === true && !!reflow && !PREVIEW;
+  return (empty) => {
+    if (!can) return;
+    const on = !!empty;
+    if (box.hidden === on) return;
+    box.hidden = on;
+    // later: the first call can come while the widget is being created, before the page knows it is there
+    queueMicrotask(reflow);
+  };
+}
+
 export const inflight = {};
 // The old copies cached() handed back because the refresh failed. A widget that shows one returns fresh(d) from its
 // every() load, so a panel that started before its network was up retries within a minute instead of showing stale

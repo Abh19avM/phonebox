@@ -1,5 +1,6 @@
 import { D, api, h, haptic, icon, media, mediaPosMs, scrollBehavior, seekMedia, t } from '../main.js';
 import { W } from '../registry.js';
+import { emptyHider } from './helpers.js';
 
 // ---------------------------------------------------------------- lyrics (LRCLIB, asked by the agent)
 
@@ -53,7 +54,9 @@ export function offsetFor(perPlayer, app, general) {
 // lyrics on LRCLIB" is turned on (off by default): the phone names the widget, and the agent checks that widget's option.
 W.lyrics = {
   needs: ['state', 'fast', 'media'],
-  create(box, { o, page, w }) {
+  create(box, ctx) {
+    const { o, page, w } = ctx;
+    const hideWhenEmpty = emptyHider(ctx);
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
     const list = h('div', 'ly-list');
     const note = h('div', 'ly-note');
@@ -67,7 +70,14 @@ W.lyrics = {
     const hasPosition = () => Number(media?.durMs) > 0;
     const say = (text) => { note.textContent = text; note.hidden = !text; };
     const asPage = (texts) => texts.map((l) => h('div', 'ly-line' + (l.trim() ? '' : ' gap'), l.trim() || ' '));
-    const paint = () => {
+    // no words to show (nothing playing, no lyrics found, instrumental, lookup off): settled answers only, so a song that is
+    // still being looked up keeps the card as it was
+    const settle = () => {
+      if (track && (loading || !result)) return;
+      const words = !!track && result?.status === 'ok' && (lines.length > 0 || (plainToo && !!result.plain));
+      hideWhenEmpty(!words);
+    };
+    const paintWords = () => {
       rows = []; shown = -2; timedShown = null; seekable = null;
       box.classList.remove('timed', 'plain');
       if (!track) { list.replaceChildren(); say(t('w.lyrics.idle')); return; }
@@ -103,6 +113,9 @@ W.lyrics = {
       }
       list.scrollTop = 0;
     };
+    // settle() first: a hidden widget has no layout, so the lines would be scrolled to the current one before it is on screen
+    // and follow() would then remember that line as already shown
+    const paint = () => { settle(); paintWords(); };
     // a tap on a line plays the song from that line (#744), when the computer's player lets the agent move its position
     const canSeek = () => !!(media && !media.phone && media.canSeek && Number(media.durMs) > 0 && trackKey(media) === track);
     const seekTo = (row) => {

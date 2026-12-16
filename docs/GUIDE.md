@@ -590,6 +590,16 @@ count per day, so the widget shows the change since yesterday (**+12 today**) an
 days**) once it has those counts; a repository read for the first time shows only its count. A private or mistyped
 repository shows *Not found, or not public*.
 
+### Widgets that hide when they have nothing to show
+
+**Synced lyrics**, **Notifications**, **Agenda** and **Next up** have **Hide when there is nothing to show** (off by
+default). While it is on, the widget hides itself when it has nothing to show (a song without lyrics or nothing playing,
+no notification, no event) and comes back by itself, like the Discord bar does outside a voice channel. Its cells go to
+a neighbour, which grows into them and goes back when the widget returns. **When hidden, give its space to** picks
+which: the widget above or below it (the default), or the widget right beside it on its left or on its right, which
+has to lie within the hidden widget's rows. So a Now playing card next to a Lyrics card is half the width with lyrics
+and fills the pair without them. The settings preview keeps the widget in place, so the layout can still be arranged.
+
 ## Synced lyrics
 
 The **Synced lyrics** widget shows the words of the song playing on the computer, the sung line lit and kept in the

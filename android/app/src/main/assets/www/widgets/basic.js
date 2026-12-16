@@ -3,7 +3,7 @@ import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState, deckState, listenToggleButton, isSilencingSpeakers } from './controls.js';
 import { parseWidgets } from './stack.js';
-import { every } from './helpers.js';
+import { every, emptyHider } from './helpers.js';
 
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
@@ -2797,7 +2797,8 @@ W.mqtt = {
 
 W.inbox = {
   needs: ['notes', 'tick'],
-  create(box) {
+  create(box, ctx) {
+    const hideWhenEmpty = emptyHider(ctx);
     const list = h('div', 'inbox');
     const clear = h('button', 'mini-btn', tp('Clear'));
     clear.addEventListener('click', () => { haptic(); D.notes = []; store.set('notes', []); emit('notes'); });
@@ -2808,6 +2809,7 @@ W.inbox = {
         const key = D.notes.length + ':' + (D.notes[0]?.at || 0) + ':' + Math.floor(Date.now() / 60000);
         if (key === shown && kind === 'tick') return;
         shown = key;
+        hideWhenEmpty(!D.notes.length);
         list.replaceChildren(...(D.notes.length ? D.notes.map((n) => {
           const e = h('div', 'ib-i', h('div', 'ib-h', h('b', null, n.title || n.text), h('span', null, ago(n.at))), n.title && n.text ? h('div', 'ib-t', n.text) : null);
           e.style.setProperty('--lc', LEVEL_COLOR[n.level] || 'var(--dim)');
