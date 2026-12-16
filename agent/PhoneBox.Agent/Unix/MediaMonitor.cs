@@ -637,9 +637,12 @@ public sealed class MediaMonitor : BackgroundService
             // Chrome does the same every second or two while a video plays (Chrome 158 on macOS 27: checked), at times
             // without the artwork in that update, so the cover was dropped and its artId moved on about once a second
             // and the phone kept reloading it. Deezer (8.0.10, Electron 38, on macOS 27: checked) publishes a new one about
-            // once a second, each first without the artwork. The artist and album (with the title in sourceKey) still tell
-            // apart two tracks of the same name.
-            if (bundle is "com.spotify.client" or "com.google.Chrome" or "com.deezer.deezer-desktop" && uniqueId.Length == 0)
+            // once a second, each first without the artwork. Arc (1.173.1) and Brave (1.101.63), which are built on
+            // Chromium like Chrome, publish one on every play and pause and again a moment after a track starts, each
+            // first without the artwork (Chromium 159, YouTube Music, on macOS 27: checked). The artist and album (with the
+            // title in sourceKey) still tell apart two tracks of the same name.
+            if (uniqueId.Length == 0 && bundle is "com.spotify.client" or "com.google.Chrome" or "com.deezer.deezer-desktop"
+                    or "company.thebrowser.Browser" or "com.brave.Browser")
                 itemId = Str("Artist", "artist") + "\n" + Str("Album", "album");
             var positionKey = sourceKey + "\n" + itemId;
             var now = sampledAt ?? DateTimeOffset.UtcNow;
