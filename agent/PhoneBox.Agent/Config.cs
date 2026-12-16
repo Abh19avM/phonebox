@@ -264,7 +264,7 @@ public sealed class AgentConfig
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
-            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, toggle = s.Toggle || s.Cmd is "builtin:mute" or PhoneDevices.MicCmd, hold = s.LongPress is not null,
+            return new { s.Id, s.Label, s.Icon, s.Color, iconSize = s.IconSize, iconStyle = s.IconStyle, toggle = s.Toggle || s.Cmd is "builtin:mute" or PhoneDevices.MicCmd, hold = s.LongPress is not null,
                 // the sub page the key opens, only while this phone has it: otherwise the key is an ordinary one
                 subPage = s.SubPage is not null && PagesFor(deviceId).Any(p => p.Id == s.SubPage && p.Enabled) ? s.SubPage : null, s.SubPageHold,
                 cycle = s.Cmd == "builtin:cycle" && s.Cycle is { Count: > 0 }, iconRev = pic?.Rev, iconUpload = pic?.Upload == true };
@@ -1603,6 +1603,10 @@ public sealed class Shortcut
     [JsonConverter(typeof(IconSizeJsonConverter))]
     public string? IconSize { get; set; }
     public static readonly string[] IconSizes = ["m", "l", "max"];
+    /// <summary>How the phone draws an emoji icon: empty = as a plain glyph, "tile" = a white glyph on a rounded tile in the key's colour.</summary>
+    [JsonConverter(typeof(IconSizeJsonConverter))]
+    public string? IconStyle { get; set; }
+    public static readonly string[] IconStyles = ["tile"];
     /// <summary>A program, address or file; or builtin:lock / monitor-off / mute / keys / text / macro, or the phone
     /// mic command (builtin:phone-mic, see PhoneDevices).</summary>
     public string Cmd { get; set; } = "";
@@ -2224,6 +2228,8 @@ public sealed partial class ConfigStore(string path)
         {
             var sz = s.IconSize?.Trim().ToLowerInvariant();
             s.IconSize = sz is not null && Shortcut.IconSizes.Contains(sz) ? sz : null;
+            var st = s.IconStyle?.Trim().ToLowerInvariant();
+            s.IconStyle = st is not null && Shortcut.IconStyles.Contains(st) ? st : null;
         }
         // a key opens a page that exists; the page takes the long press
         foreach (var s in c.Shortcuts)

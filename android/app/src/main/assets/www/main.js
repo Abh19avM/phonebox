@@ -1176,14 +1176,28 @@ export async function runShortcut(btn, id, hold = false) {
   setTimeout(() => btn.classList.remove('ok', 'err'), 900);
 }
 
+/** What goes in a key's icon box. With iconStyle "tile" a single emoji we have a line icon for becomes that icon on a
+ *  rounded tile in the key's colour (drawn here, so every platform shows the same); anything else (text, an emoji with no
+ *  line icon, several emoji) stays as `rich` draws it. */
+export function keyGlyph(s) {
+  const name = s.iconStyle === 'tile' ? emojiIcon(s.icon) : undefined;
+  if (!name) return s.icon ? rich(s.icon) : '•';
+  const tile = h('span', 'k-tilebg', icon(name));
+  tile.style.setProperty('--k', s.color || '#6b7280'); // the tile's own, so a cycle key's tile follows the face it shows
+  tile.style.setProperty('--k-fg', window.PhoneBoxTileFg ? window.PhoneBoxTileFg(s.color) : '#fff');
+  return tile;
+}
+const isTile = (g) => g instanceof Element && g.classList.contains('k-tilebg');
+
 const ICON_SIZES = new Set(['m', 'l', 'max']); // the agent only sends these; anything else is ignored, never a bad class token
 const ICON_SIZE_CLASSES = [...ICON_SIZES].map((z) => 'k-isz-' + z);
 
 /** A shortcut key. The Big button's options: with `cover`, a picture the user uploaded becomes the key's background
  *  instead of the centred icon; without `label`, the key shows no name (screen readers still get it). */
 export function keyButton(s, { cover = false, label = true } = {}) {
-  const icon = h('span', 'k-icon', s.icon ? rich(s.icon) : '•');
-  const b = h('button', 'key' + (s.toggle ? ' toggle' : '') + (s.cycle ? ' cycle' : '') + (label ? '' : ' k-nolabel'), icon, h('span', 'k-label', s.label));
+  const glyph = keyGlyph(s);
+  const icon = h('span', 'k-icon', glyph);
+  const b = h('button', 'key' + (isTile(glyph) ? ' k-tile' : '') + (s.toggle ? ' toggle' : '') + (s.cycle ? ' cycle' : '') + (label ? '' : ' k-nolabel'), icon, h('span', 'k-label', s.label));
   // The agent accepts a blank label, and a filled key hides its icon, so the id keeps the button named when no text
   // is shown; visible text names it otherwise.
   const name = String(s.label || '').trim();
@@ -1232,11 +1246,13 @@ export function setKeyFace(b, s, cover = false) {
   b._panelPictureAttempt = null;
   b.dataset.face = s.id === b.dataset.id ? '' : s.id;
   b.querySelectorAll('.k-bg, .k-shade').forEach((n) => n.remove());
-  b.classList.remove('k-cover', ...ICON_SIZE_CLASSES);
+  b.classList.remove('k-cover', 'k-tile', ...ICON_SIZE_CLASSES);
   if (ICON_SIZES.has(s.iconSize)) b.classList.add('k-isz-' + s.iconSize);
   const icon = b.querySelector('.k-icon');
   icon.classList.remove('k-icon-img', 'k-icon-up');
-  icon.replaceChildren(s.icon ? rich(s.icon) : '•');
+  const glyph = keyGlyph(s);
+  b.classList.toggle('k-tile', isTile(glyph));
+  icon.replaceChildren(glyph);
   b.querySelector('.k-label').textContent = s.label;
   // a key that had no visible name is named by its id; the name follows the face
   if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', String(s.label || '').trim() || s.id);
@@ -1250,6 +1266,7 @@ function applyShortcutIcon(b, icon, id, rev, cover, upload) {
   // The WebView keeps decoded pictures by URL (#1346). The revision changes when settings replace or remove the picture.
   const url = `${API}/shortcuts/icon?id=${encodeURIComponent(id)}&v=${encodeURIComponent(String(rev))}`;
   loadPanelPicture(b, url, (img, asCover) => {
+    b.classList.remove('k-tile'); // a picture is not drawn on a tile: the key keeps its own colour (it stays if the picture fails)
     if (asCover) {
       img.className = 'k-bg';
       img.alt = '';

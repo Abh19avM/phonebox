@@ -318,6 +318,16 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .key .ki { font-size: 26px; line-height: 1; }
 /* the picture the user uploaded for the key, in place of the emoji, at the emoji's own size */
 .key .ki img { width: 1em; height: 1em; object-fit: contain; display: block; }
+/* Icon style "tile": the same tile the phone draws (see .k-tilebg in the panel's style.css) */
+.key.k-tile { background: linear-gradient(160deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02)); border-color: rgba(255, 255, 255, .1); } /* the colour lives on the tile */
+.key.k-tile .ki { font-size: 30px; }
+.k-tilebg {
+  display: inline-flex; align-items: center; justify-content: center; width: 1em; height: 1em; border-radius: 28%;
+  background: var(--k); color: var(--k-fg, #fff);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--k) 86%, #fff), color-mix(in srgb, var(--k) 78%, #000));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 1px 3px rgba(0, 0, 0, .35);
+}
+.k-tilebg .ico { width: 58%; height: 58%; margin: 0; vertical-align: 0; }
 .key .kl { font-size: 12.5px; font-weight: 500; max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 .key.add { background: transparent; color: var(--muted); border: 2px dashed var(--line); }
@@ -1818,6 +1828,7 @@ codex</pre>
 <script src="../panel/locale-zz-safe-graphics.js"></script>
 <script src="../panel/locale-zz-subpage.js"></script>
 <script src="../panel/locale-zz-quota-list.js"></script>
+<script src="../panel/locale-zz-icon-style.js"></script>
 <script src="../panel/locale-zz-widget-list.js"></script>
 <script src="../panel/locale-zz-game-keys.js"></script>
 <script src="../panel/locale-zz-setup-guide.js"></script>
@@ -6841,17 +6852,30 @@ function paintDeckPicture(ki, s, url) {
     URL.revokeObjectURL(url);
     // the emoji goes back only into a card this image still fills: an error arrives late, and a repaint puts the next
     // picture in the same element, where the error of the picture it replaced must not take its place
-    if (img.parentNode === ki) ki.replaceChildren(rich(s.icon || '•'));
+    if (img.parentNode === ki) { ki.replaceChildren(keyGlyph(s)); ki.closest('.key')?.classList.toggle('k-tile', !!ki.querySelector('.k-tilebg')); }
     // the absence is recorded only while the entry still belongs to this picture: a picture replaced, removed or
     // reloaded meanwhile has its own entry (or one still on its way), which must keep it
     if (deckPics.get(s.id)?.url !== url) return;
     deckPics.set(s.id, { none: true });
   } });
   ki.replaceChildren(img);
+  ki.closest('.key')?.classList.remove('k-tile'); // a picture is not drawn on a tile
+}
+/** The emoji as the phone draws it: with icon style "tile", a single emoji we have a line icon for sits on a tile in the key's colour. */
+function keyGlyph(s) {
+  const name = s.iconStyle === 'tile' ? EMOJI_ICON[String(s.icon == null ? '' : s.icon).replace(/\uFE0F/g, '').trim()] : undefined;
+  if (!name) return rich(s.icon || '•');
+  const tile = document.createElement('span');
+  tile.className = 'k-tilebg';
+  tile.style.setProperty('--k', s.color || '#6b7280');
+  tile.style.setProperty('--k-fg', window.PhoneBoxTileFg ? window.PhoneBoxTileFg(s.color) : '#fff');
+  tile.append(icon(name));
+  return tile;
 }
 /** Fills a card's .ki with the shortcut's emoji, and then with its uploaded picture when the agent has one. */
 function paintDeckIcon(ki, s) {
-  ki.replaceChildren(rich(s.icon || '•'));
+  ki.replaceChildren(keyGlyph(s));
+  ki.closest('.key')?.classList.toggle('k-tile', !!ki.querySelector('.k-tilebg'));
   if (!s.id) return;
   const known = deckPics.get(s.id);
   if (known) {
@@ -6895,12 +6919,14 @@ function renderDeck() {
   deck.style.setProperty('--cols', deckCols());
   deck.textContent = '';
   cfg.shortcuts.forEach((s, i) => {
-    const ki = h('span', { class: 'ki' }, rich(s.icon || '•'));
+    const ki = h('span', { class: 'ki' }, keyGlyph(s));
     paintDeckIcon(ki, s);
     const k = h('div', { class: 'key' + (i === selKey ? ' sel' : ''), draggable: 'true', 'data-i': i, style: { '--k': s.color || '#6b7280' },
       onclick: () => { selKey = i; renderDeck(); } },
       ki, h('span', { class: 'kl' }, s.label || '(untitled)'));
     k.style.setProperty('--k', s.color || '#6b7280');
+    // paintDeckIcon ran before the card existed, so its tile class is set here (a picture that arrives later removes it again)
+    k.classList.toggle('k-tile', !!ki.querySelector('.k-tilebg'));
     dragSort(k, cfg.shortcuts, (from, to) => { selKey = to; renderDeck(); changed(); });
     deck.append(k);
   });
@@ -6952,6 +6978,7 @@ function renderEditor() {
           h('div', { class: 'emojis' }, ...EMOJIS.map((em) => h('button', { 'data-emoji': em, title: em, 'aria-label': em, onclick: () => { iconIn.value = em; upd('icon', em); } }, rich(em))))),
         customIconField(s),
         iconSizeField(s, upd),
+        iconStyleField(s, upd),
         h('div', { class: 'field' }, h('label', {}, t('s.z.colour')), h('div', { class: 'row' }, colorIn), sw)),
       h('div', {}, ...actionFields(s, upd, text, cmdIn, preset),
         h('div', { class: 'field' }, h('label', {}, tc('Id')), s.id ? h('code', {}, s.id) : h('span', { class: 'hint' }, t('s.k.genOnSave'))))));
@@ -6968,6 +6995,20 @@ function iconSizeField(s, upd) {
       } }, label)));
   return h('div', { class: 'field' }, h('label', {}, t('s.k.iconSize')), h('div', { class: 'row' }, seg),
     h('span', { class: 'hint' }, t('s.k.iconSizeHint')));
+}
+
+// How the phone draws the emoji: as it is, or as a white line icon on a rounded tile in the key's colour. The cards above
+// show the result as you change it. Pictures and program icons are not drawn on a tile.
+function iconStyleField(s, upd) {
+  const styles = [['', tc('Plain')], ['tile', tc('Tile')]];
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': tc('Icon style') },
+    ...styles.map(([v, label]) => h('button', { type: 'button', class: (s.iconStyle || '') === v ? 'on' : '', 'aria-pressed': String((s.iconStyle || '') === v),
+      onclick: (e) => {
+        upd('iconStyle', v || undefined);
+        for (const b of seg.children) { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+      } }, label)));
+  return h('div', { class: 'field' }, h('label', {}, tc('Icon style')), h('div', { class: 'row' }, seg),
+    h('span', { class: 'hint' }, tc('Tile draws the icon in a rounded square in the key colour. Pictures you upload and program icons are shown as they are.')));
 }
 
 // A custom icon image (PNG, WEBP or SVG) overrides both the emoji and the auto-detected program icon on the phone.
@@ -7159,7 +7200,10 @@ function renderDeckKeysOnly() {
     if (!k) return;
     k.style.setProperty('--k', s.color || '#6b7280');
     // the emoji is the fallback: a card whose uploaded picture arrived keeps the picture
-    if (!deckPics.get(s.id)?.url) k.querySelector('.ki').replaceChildren(rich(s.icon || '•'));
+    if (!deckPics.get(s.id)?.url) {
+      k.querySelector('.ki').replaceChildren(keyGlyph(s));
+      k.classList.toggle('k-tile', s.iconStyle === 'tile' && !!k.querySelector('.k-tilebg'));
+    }
     k.querySelector('.kl').textContent = s.label || '(untitled)';
   });
 }

@@ -665,7 +665,11 @@ section.
   macro's `page:` step takes a page id, its number (1 = first), `next` or `prev`, like `POST /api/goto/{page}`. A page id
   or number switches without a countdown and without waiting for you to stop touching the panel, but still waits while
   page switching is paused or a sheet or permission prompt is open; `next` and `prev` step at once, as they do from
-  the API. On / off keys show
+  the API. **Icon style** (per key, default *Plain*): *Tile* draws a key's emoji as a line icon on a rounded tile in the
+  key's colour, white or near black, whichever reads on that colour, and keeps the key itself neutral. It is drawn by the
+  phone from built-in icons, so it looks the same on every theme, language and computer, and needs no upload. It applies
+  to one emoji that has a built-in line icon; text, other emoji, uploaded pictures and a program's own icon are shown as
+  before. **Icon size** sizes the tile. In `config.json` the key has `"iconStyle": "tile"`. On / off keys show
   their state on the phone (mute does by itself, others from a pushed value). For a pushed value, `layout` is on
   unless it is empty, `0`, `false`, `off` or `no`; `layout=RU` is on while it is `RU`, so one value pushed to
   `/api/push/layout` can light one of several keys (one per keyboard layout, say).
