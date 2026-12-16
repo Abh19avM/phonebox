@@ -676,10 +676,21 @@ function toastInert(t) {
   if (document.activeElement === t) t.blur();
 }
 
+/** A computer notification's small picture: the agent sends a base64 PNG, drawn from a data URI so nothing is fetched.
+ *  Anything that isn't plain base64 of a plausible size is ignored (the note is shown without a picture). */
+export function notePic(b64, cls = 'n-pic') {
+  if (typeof b64 !== 'string' || b64.length < 40 || b64.length > 44_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return null;
+  const img = document.createElement('img');
+  img.className = cls;
+  img.alt = '';
+  img.src = 'data:image/png;base64,' + b64;
+  return img;
+}
+
 // `seconds` is how long the toast stays up (at least 1). Infinity keeps it until it is tapped or another toast replaces
 // it (the finished toast's "Until tapped", #1164): such a toast takes taps even without an `onTap`, and a tap on it with
 // nothing to open dismisses it. Any finite value keeps the timer every other caller has always had.
-export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
+export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null, pic = null) {
   const t = $('toast');
   const sticky = seconds === Infinity;
   if (foldSummary) foldSummary();
@@ -688,7 +699,7 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   // keeps the bare text node, which is what its ellipsis was written for.
   const msgSpan = onTap
     ? h('span', 'tmsg-row', icon(ic, 'm'), h('span', 'tmsg', msg), icon('chevron-down', 'tchev'))
-    : h('span', null, icon(ic, 'm'), msg);
+    : h('span', null, pic || icon(ic, 'm'), msg);
   t.replaceChildren(...(title ? [h('b', null, rich(title)), msgSpan] : [msgSpan]));
   t.className = 'toast on ' + kind + (onTap || sticky ? ' tap' : '');
   // assigned rather than added, so the callers that pass no handler cannot inherit one from the toast before them;
@@ -2108,11 +2119,13 @@ export function handleNotify(d) {
   // the computer's summary of notifications held back by its burst limit, in this phone's language
   if (d.source === 'computer' && Number.isInteger(d.more) && d.more > 0 && typeof d.app === 'string')
     d = { ...d, title: t('computerNotifications.more', { n: d.more, app: d.app }) };
-  toast(d.text || '', level, d.title || '', d.seconds || 5);
+  // only the computer's own notifications carry a picture; a webhook's is not kept, so saved notes stay small
+  const picture = d.source === 'computer' ? d.icon : null;
+  toast(d.text || '', level, d.title || '', d.seconds || 5, null, notePic(picture, 'n-pic toast-pic'));
   if (d.vibrate !== false) buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
   const isComputer = d.source === 'computer';
   const note = { title: d.title || '', text: d.text || '', level: d.level || 'info', at: Date.now() };
-  if (isComputer) note.transient = true;
+  if (isComputer) { note.transient = true; if (notePic(picture)) note.icon = picture; }
   D.notes.unshift(note);
   // up to 30 saved notes and, apart from them, up to 30 of the computer's session-only ones
   const result = [];

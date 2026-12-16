@@ -35,6 +35,8 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
     private NotificationData? _held;
     private string _heldIndent = "";
     private bool _heldAfterDictEntry;
+    /// <summary>The top-level hint whose value is on the next line: image-path or image_path.</summary>
+    private bool _heldImagePathKey;
     private CancellationTokenSource? _stop;
     private Task? _worker;
     private long _droppedCount;
@@ -164,21 +166,34 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         // Process notifications outside the lock (especially important for icon reading)
         foreach (var pending in toProcess)
         {
-            // Load icon if needed - do this OUTSIDE the lock and off the dbus reader thread
-            byte[]? iconBytes = null;
-            if (!string.IsNullOrEmpty(pending.AppIcon))
-            {
-                // The app was already allow-list checked at enqueue time
-                iconBytes = TryReadIcon(pending.AppIcon);
-            }
-
-            // Apply dedup and burst limit checks, then emit. The settings are read again here: the switch, the
-            // allow-list or Title only may have changed since the notification was queued.
+            // The settings are read before the pictures, so a notification that is no longer wanted costs no file read, and
+            // again after them, without the short cache: the switch, the allow-list or Title only may have changed while it
+            // was queued or while the files were read, and the notification is emitted under the settings of that moment.
             var config = _config.Get().ComputerNotifications;
             if (!Allows(config, pending.App)) continue;
+
+            // Load the pictures - do this OUTSIDE the lock and off the dbus reader thread. Both files are read (two reads at
+            // most), so that the one that goes out can be chosen from the settings of the moment the notification is emitted
+            // and not from the ones it was read under: the notification's own picture goes with the body, so with Title only
+            // on the app's icon is sent in its place, and an own picture never is. The app was already allow-list checked
+            // at enqueue time.
+            var ownBytes = pending.Picture.Length > 0 ? TryReadIcon(pending.Picture) : null;
+            var appBytes = pending.AppIcon.Length > 0 ? TryReadIcon(pending.AppIcon) : null;
+
+            config = _config.GetLive().Config.ComputerNotifications;
+            if (!Allows(config, pending.App)) continue;
+            // a notification that names a picture of its own gets no icon at all when that one fails, as before
+            var iconBytes = pending.Picture.Length > 0 && !config.TitleOnly ? ownBytes : appBytes;
+
+            // Apply dedup and burst limit checks, then emit. The picture's bytes count as content: an update that only
+            // changes the picture is not a repeat (the same path may hold a new picture).
+            var content = new HashCode();
+            content.Add(pending.Title);
+            content.Add(pending.Text);
+            if (iconBytes is not null) content.AddBytes(iconBytes);
             lock (_gate)
             {
-                if (!CanForwardInternal(pending.App, pending.Key, pending.ReplacesId, HashCode.Combine(pending.Title, pending.Text))) continue;
+                if (!CanForwardInternal(pending.App, pending.Key, pending.ReplacesId, content.ToHashCode())) continue;
 
                 var summary = pending.Title; // Already capped at enqueue
                 var body = config.TitleOnly ? "" : pending.Text; // Already capped at enqueue
@@ -286,7 +301,16 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                     // Only the key of a top-level hint counts: it follows a dict entry one level in, and dbus-monitor
                     // indents each level by three spaces. An action of that name or a key inside a hint's value is not it.
                     line = line.TrimEnd();
-                    if (_heldAfterDictEntry && line == _heldIndent + "      string \"x-shell-sender\"") _held = null;
+                    if (_heldImagePathKey)
+                    {
+                        // the value line: "variant             string "/path/to/picture.png""
+                        _heldImagePathKey = false;
+                        if (_held is { } held && DesktopNotifications.HintString(line, _heldIndent) is { Length: > 0 } path)
+                            _held = held with { ImagePath = path };
+                    }
+                    else if (_heldAfterDictEntry && (line == _heldIndent + "      string \"image-path\"" || line == _heldIndent + "      string \"image_path\""))
+                        _heldImagePathKey = true;
+                    else if (_heldAfterDictEntry && line == _heldIndent + "      string \"x-shell-sender\"") _held = null;
                     // the expire timeout is the last argument; the hints before it are not kept (image-data runs long)
                     else if (line.StartsWith(_heldIndent + "int32 ", StringComparison.Ordinal)) ReleaseHeld();
                     _heldAfterDictEntry = line == _heldIndent + "   dict entry(";
@@ -302,6 +326,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                     {
                         _held = data;
                         _heldAfterDictEntry = false;
+                        _heldImagePathKey = false;
                         _heldIndent = _lineBuffer[1][..(_lineBuffer[1].Length - _lineBuffer[1].TrimStart().Length)];
                         _lineBuffer.Clear();
                     }
@@ -339,6 +364,11 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         var title = Cut(data.Summary, MaxTitle);
         var body = Cut(data.Body, MaxText);
         var app = Cut(data.AppName, MaxApp);
+        // the image-path hint is the notification's own picture, app_icon the app's: the specification ranks the hint first.
+        // A picture of its own is often part of the message (a photo, a sender's avatar), so Title only keeps it off the
+        // phone with the body and leaves the app's icon
+        // Both are kept and one is picked when the notification is emitted, under the settings of that moment
+        var picture = data.ImagePath.Length <= MaxIcon ? data.ImagePath : "";
         var icon = data.AppIcon.Length <= MaxIcon ? data.AppIcon : "";
 
         lock (_gate)
@@ -355,21 +385,26 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
             }
             
             // Queue the notification without icon (icon will be loaded later, off the dbus thread)
-            _queue.Enqueue(new PendingNotification(app, title, body, key, data.ReplacesId, icon));
+            _queue.Enqueue(new PendingNotification(app, title, body, key, data.ReplacesId, icon, picture));
         }
     }
 
     /// <summary>
     /// Attempts to read and validate a notification icon from a file path.
     /// Only accepts existing regular PNG files that meet the size constraints.
-    /// Theme icon names, file:// URIs, symlinks, FIFOs, devices, and image_data hints are skipped.
+    /// Theme icon names, remote file:// URIs, symlinks, FIFOs, devices and the raw image-data hint are skipped.
     /// </summary>
-    private static byte[]? TryReadIcon(string path)
+    internal static byte[]? TryReadIcon(string path)
     {
         // Skip non-file paths: file:// URIs and theme icon names (e.g., "notification-message") are not rooted paths.
         // Path.IsPathRooted accepts both "/usr/share/..." (Linux) and "C:\..." (Windows), which a ":"-based check would misclassify.
+        // a file:// URI names a local file when it has no host (or localhost); it is turned into the path it stands for,
+        // and that path goes through every check below like any other, symlinks and size included
         if (path.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
-            return null;
+        {
+            if (!Uri.TryCreate(path, UriKind.Absolute, out var uri) || !uri.IsFile || uri.Host is not ("" or "localhost")) return null;
+            path = uri.LocalPath;
+        }
         if (!Path.IsPathRooted(path))
             return null; // Theme icon name, not a file path
 
@@ -446,7 +481,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
         public long HeldSince;
     }
 
-    private sealed record PendingNotification(string App, string Title, string Text, string Key, uint ReplacesId, string AppIcon);
+    private sealed record PendingNotification(string App, string Title, string Text, string Key, uint ReplacesId, string AppIcon, string Picture);
 }
 
 /// <summary>Extension method to get or create a value in a dictionary.</summary>

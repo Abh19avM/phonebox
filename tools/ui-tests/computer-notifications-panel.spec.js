@@ -210,3 +210,37 @@ test('the summary of held-back computer notifications is in the panel language',
   });
   await expect(inbox.locator('.ib-i b').first()).toHaveText('As sent');
 });
+
+// a base64 PNG header of a 1x1 picture, enough for the panel to draw it from a data URI
+const PIC = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+test('a computer notification with a picture shows it small in the toast and the inbox', async ({ page }) => {
+  await openPanel(page, [{ type: 'inbox' }]);
+  const inbox = page.locator('.w-inbox');
+  await page.evaluate(async (pic) => {
+    const main = await import('/panel/main.js');
+    main.handleEvent({ kind: 'notify', data: { title: 'Ada', text: '', source: 'computer', app: 'Chat', icon: pic } });
+  }, PIC);
+  await expect(page.locator('#toast img.n-pic')).toHaveCount(1);
+  const row = inbox.locator('.ib-i').first();
+  await expect(row.locator('img.n-pic')).toHaveCount(1);
+  await expect(row.locator('img.n-pic')).toHaveAttribute('src', 'data:image/png;base64,' + PIC);
+  await expect(row.locator('b')).toContainText('Ada');
+  // the picture is drawn small
+  const size = await row.locator('img.n-pic').evaluate((el) => el.getBoundingClientRect().width);
+  expect(size).toBeLessThanOrEqual(20);
+});
+
+test('a picture that is not plain base64 is not drawn, and a webhook never carries one', async ({ page }) => {
+  await openPanel(page, [{ type: 'inbox' }]);
+  const inbox = page.locator('.w-inbox');
+  await page.evaluate(async (pic) => {
+    const main = await import('/panel/main.js');
+    main.handleEvent({ kind: 'notify', data: { title: 'Bad', text: '', source: 'computer', icon: '" onerror="alert(1)' } });
+    main.handleEvent({ kind: 'notify', data: { title: 'Hook', text: '', source: 'webhook', icon: pic } });
+  }, PIC);
+  await expect(inbox.locator('.ib-i')).toHaveCount(2);
+  await expect(inbox.locator('img')).toHaveCount(0);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('notes') || '[]'));
+  expect(JSON.stringify(stored)).not.toContain(PIC);
+});

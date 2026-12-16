@@ -216,6 +216,17 @@ internal sealed partial class DesktopNotifications : IDisposable
         return text[..^1];
     }
 
+    /// <summary>The string a hint's value line holds, or null: <c>variant             string "/tmp/a.png"</c>. The line is
+    /// one level in from the dict entry, and the string ends at the last quote on it.</summary>
+    internal static string? HintString(string line, string indent)
+    {
+        var prefix = indent + "      variant";
+        if (!line.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        var rest = line[prefix.Length..].TrimStart();
+        if (!rest.StartsWith("string \"", StringComparison.Ordinal) || !rest.EndsWith('"') || rest.Length < 9) return null;
+        return rest[8..^1];
+    }
+
     [GeneratedRegex("^(\\s*)string \"")]
     private static partial Regex StringStart();
 
@@ -224,4 +235,6 @@ internal sealed partial class DesktopNotifications : IDisposable
 }
 
 /// <summary>Parsed data from a Notify D-Bus call.</summary>
-public sealed record NotificationData(string AppName, uint ReplacesId, string AppIcon, string Summary, string Body);
+/// <summary><c>ImagePath</c> is the image-path hint (or the older image_path): a picture the app saved as a file, which the
+/// specification ranks above app_icon. The raw image-data hint is not read.</summary>
+public sealed record NotificationData(string AppName, uint ReplacesId, string AppIcon, string Summary, string Body, string ImagePath = "");
