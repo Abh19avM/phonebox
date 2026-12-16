@@ -31,10 +31,12 @@ test('the listen request names the widget as page/widget', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__listen)).toEqual(['?widget=deck%2Fears']);
 });
 
-async function stubListen(page) {
+async function stubListen(page, { os = null } = {}) {
   await page.goto('/panel/');
-  await page.evaluate(() => {
+  await page.evaluate((forcedOs) => {
     window.__listen = [];
+    window.__listenReady = false;
+    window.__forcedOs = forcedOs;
     const inner = window.fetch;
     window.fetch = (input, init) => {
       const url = new URL(typeof input === 'string' ? input : input.url, location.href);
@@ -42,13 +44,18 @@ async function stubListen(page) {
         window.__listen.push({ search: url.search, signal: init?.signal || null });
         // a stream that stays open, like the agent's: the fetch resolves, the reads never end
         const body = new ReadableStream({ start() {}, cancel() {} });
-        return Promise.resolve(new Response(body, { headers: { 'Content-Type': 'application/x-ndjson' } }));
+        return Promise.resolve().then(() => {
+          window.__listenReady = true;
+          return new Response(body, { headers: { 'Content-Type': 'application/x-ndjson' } });
+        });
       }
       if (url.pathname.endsWith('/api/controls/state')) return inner(input, init).then((r) => r.json()).then((d) =>
         new Response(JSON.stringify({ ...d, allowListening: true }), { headers: { 'Content-Type': 'application/json' } }));
+      if (window.__forcedOs && url.pathname.endsWith('/api/state')) return inner(input, init).then((r) => r.json()).then((d) =>
+        new Response(JSON.stringify({ ...d, os: window.__forcedOs }), { headers: { 'Content-Type': 'application/json' } }));
       return inner(input, init);
     };
-  });
+  }, os);
 }
 
 test('in the settings preview iframe the Listen button stays disabled and starts nothing', async ({ page }) => {
@@ -267,4 +274,103 @@ test('on Windows the listening switch is controls.allowListening', async ({ page
   await expect(box).not.toBeChecked();
   await box.check();
   expect(await page.evaluate(() => [cfg.controls.allowListening, cfg.controls.linuxListening])).toEqual([true, true]);
+});
+
+test('the silenceSpeakers option on Now playing appears only on Linux when Listen to PC audio is on', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.setItem('pb-demo-config', JSON.stringify({
+      display: { language: 'en' }, rules: [], shortcuts: [],
+      pages: [{ id: 'media-page', title: 'Media', enabled: true, widgets: [
+        { id: 'm1', type: 'media', x: 0, y: 0, w: 6, h: 4, options: { listen: false } },
+      ] }],
+    }));
+  });
+  await page.goto('/settings/#pages');
+  await page.waitForFunction(() => cfg && cfg.pages?.[0]?.id === 'media-page');
+
+  const cb = page.locator('#inspector').getByRole('checkbox', { name: "Silence the computer's speakers while listening", exact: true });
+
+  // On Windows: hidden even when listen is turned on.
+  await page.evaluate(() => { osName = 'windows'; selWidget = 0; cfg.pages[0].widgets[0].options.listen = true; renderInspector(); });
+  await expect(cb).toHaveCount(0);
+
+  // On Linux with listen off: hidden.
+  await page.evaluate(() => { osName = 'linux'; selWidget = 0; cfg.pages[0].widgets[0].options.listen = false; renderInspector(); });
+  await expect(cb).toHaveCount(0);
+
+  // On Linux with listen on: shown, defaults to unchecked, and saves when checked.
+  await page.evaluate(() => { cfg.pages[0].widgets[0].options.listen = true; renderInspector(); });
+  await expect(cb).toBeVisible();
+  await expect(cb).not.toBeChecked();
+  await cb.check();
+  await page.locator('#save').click();
+  await expect(page.locator('#toast')).toHaveText(/^Saved/);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.silenceSpeakers);
+  expect(saved).toBe(true);
+});
+
+test('a media widget with silenceSpeakers routes volume and mute to the phone while listening on Linux, and not on Windows or from pc-listen', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__phoneCalls = [];
+    window.Android = {
+      phoneMedia: () => 'null',
+      phoneMediaArt: () => '',
+      // Mirrors MainActivity.kt: phoneAudio returns "null" until the /api/controls/listen stream is accepted.
+      phoneAudio: () => (window.__listenReady ? JSON.stringify({ volume: 35, muted: false, canControl: true, phone: true }) : 'null'),
+      phoneVolume: (key, percent) => { window.__phoneCalls.push(['volume', percent]); return true; },
+      phoneMute: () => { window.__phoneCalls.push(['mute']); return true; },
+    };
+  });
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
+      pages: [{ id: 'deck', title: 'Deck', widgets: [
+        { id: 'player', type: 'media', x: 0, y: 0, w: 8, h: 6, options: { listen: true, silenceSpeakers: true } },
+        { id: 'ears', type: 'pc-listen', x: 8, y: 0, w: 4, h: 6, options: {} },
+      ] }] }));
+  });
+  await stubListen(page, { os: 'linux' });
+  await expect(page.locator('.w-media .volr')).toBeVisible();
+  // Ensure state has settled to Linux before toggling.
+  await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).D.state?.os)).toBe('linux');
+
+  // 1) Starting from the separate pc-listen widget does NOT silence speakers, so volume stays on the computer.
+  await page.locator('.w-pc-listen button').click();
+  await expect.poll(() => page.evaluate(() => window.__listen.length)).toBe(1);
+  await expect(page.locator('.w-media .volr')).not.toHaveValue('35');
+  await page.locator('.w-pc-listen button').click();
+  await expect.poll(() => page.evaluate(() => window.__listen[0].signal?.aborted)).toBe(true);
+  await page.evaluate(() => { window.__listenReady = false; });
+
+  // 2) Starting from the media widget with silenceSpeakers on Linux switches to phone volume once ready.
+  await page.locator('.w-media .m-listen').click();
+  await expect.poll(() => page.evaluate(() => window.__listen.length)).toBe(2);
+  await expect(page.locator('.w-media .volr')).toHaveValue('35');
+  await page.locator('.w-media .volr').fill('75');
+  await page.waitForTimeout(200);
+  await page.locator('.w-media .mute').click();
+  expect(await page.evaluate(() => window.__phoneCalls)).toEqual([['volume', 75], ['mute']]);
+
+  // 3) Stop listening: returns to computer audio.
+  await page.locator('.w-media .m-listen').click();
+  await expect.poll(() => page.evaluate(() => window.__listen[1].signal?.aborted)).toBe(true);
+  await expect(page.locator('.w-media .volr')).not.toHaveValue('35');
+
+  // 4) On Windows (imported Linux config), retained silenceSpeakers must NOT redirect volume to the phone.
+  await page.evaluate(async () => {
+    window.__forcedOs = 'windows';
+    window.__listenReady = false;
+    window.__phoneCalls = [];
+    const main = await import('/panel/main.js');
+    if (main.D.state) main.D.state.os = 'windows';
+    main.emit('state');
+  });
+  await page.locator('.w-media .m-listen').click();
+  await expect.poll(() => page.evaluate(() => window.__listen.length)).toBe(3);
+  await expect(page.locator('.w-media .volr')).not.toHaveValue('35');
+  await page.locator('.w-media .mute').click();
+  expect(await page.evaluate(() => window.__phoneCalls)).toEqual([]);
 });

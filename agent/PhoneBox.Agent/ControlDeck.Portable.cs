@@ -205,6 +205,18 @@ internal sealed class PortableDeckNative(
 
     public IReadOnlyList<DeckItem> MidiPorts() => [];
     public void Midi(int port, string message, int value) => throw new NotSupportedException("Native MIDI requires Windows");
+
+    public string? ListenUnavailableReason()
+    {
+        if (!OperatingSystem.IsLinux())
+            return "Listen to PC audio is only available on Windows and Linux (PipeWire).";
+        if (pulse is null || (captureStarter is null && Sh.Which("parec") is null))
+            return "Listen to PC audio on Linux requires PipeWire with pulseaudio-utils (pactl and parec). Install pulseaudio-utils and try again.";
+        if (pulse.DefaultMonitor() is null)
+            return "Listen to PC audio on Linux could not find the default PipeWire output monitor (pactl). Install pulseaudio-utils and ensure PipeWire is running.";
+        return null;
+    }
+
     /// <summary>
     /// Linux "Listen to PC audio": the default output's monitor through parec (PipeWire only, never moved or first
     /// linked to a microphone), as 16-bit stereo PCM in 40 ms packets. Silence is not sent; a packet without data every

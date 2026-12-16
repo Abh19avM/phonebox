@@ -1784,6 +1784,7 @@ codex</pre>
 <script src="../panel/locale-zz-appupdate.js"></script>
 <script src="../panel/locale-zz-microphone-mute.js"></script>
 <script src="../panel/locale-zz-listen-keep.js"></script>
+<script src="../panel/locale-zz-listen-silence.js"></script>
 <script src="../panel/locale-zz-second-brain.js"></script>
 <script src="../panel/locale-zz-audio-devices.js"></script>
 <script src="../panel/locale-zz-skip-buttons.js"></script>
@@ -2268,6 +2269,7 @@ function optVal(w, o) {
  * in a multi-choice list, or a single choice that is one of them).
  */
 function optionShown(w, d, o, seen = new Set()) {
+  if (o.os && osName !== o.os) return false;
   if (!o.showWhen) return true;
   const { key, is, not, includesAny } = o.showWhen;
   const driver = d.options.find((x) => x.key === key);
@@ -2290,6 +2292,7 @@ function optionLabel(w, d, o) {
 function defaultOptions(type) {
   const options = {};
   for (const o of widgetDef(type)?.options || []) {
+    if (o.os && osName !== o.os) continue;
     if (o.key === 'providers' && FOLLOWS_SHARED.has(type)) continue; // follows the shared list until the widget picks its own
     options[o.key] = Array.isArray(o.default) ? [...o.default] : o.default;
   }
@@ -7909,7 +7912,15 @@ async function loadInfo() {
     pill.querySelector('span').textContent = i.connected ? t('s.conn.connected') + (i.via ? ' · ' + i.via : '') : t('s.conn.notConnected');
     const osBefore = osName;
     osName = i.os || 'windows';
-    if (osName !== osBefore && $('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
+    if (osName !== osBefore) {
+      if ($('controlSettings')?.childElementCount) renderControlSettings(); // the listening switch is per system
+      if (selWidget >= 0) {
+        // Commit an uncommitted inspector edit before the inspector is rebuilt.
+        const f = document.activeElement;
+        if (f && $('inspector')?.contains(f)) f.blur();
+        renderInspector(); // widget options such as silenceSpeakers are per system
+      }
+    }
     $('codexMcp').hidden = i.os !== 'windows';
     $('lhmHelp').hidden = osName !== 'windows';
     $('mediaArtworkCard').hidden = osName !== 'linux';

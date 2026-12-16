@@ -1,7 +1,7 @@
 import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneMediaPlayers, phoneMediaPlayerIcon, selectPhoneMediaPlayer, openPhoneMediaPlayer, setPhoneMediaPlayerOrder, phoneAudio, phoneMute, phoneVolume, resolveMedia, setMediaChoice, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, bridge, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, whiteChartDash, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, swapGb, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, cpuModel, cpuSensors, gpuFan, gpuPower, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, mainCount, gotoPageRef, tapPlayPause, endPlayHold, seekMedia } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
-import { invalidateDeckState, deckState, listenToggleButton } from './controls.js';
+import { invalidateDeckState, deckState, listenToggleButton, isSilencingSpeakers } from './controls.js';
 import { parseWidgets } from './stack.js';
 import { every } from './helpers.js';
 
@@ -246,6 +246,7 @@ W.media = {
     img.addEventListener('load', () => { if (!artKey) return; img.classList.add('on'); setArtColor(averageColor(img)); });
     img.addEventListener('error', () => img.classList.remove('on'));
     const onPhoneSide = (sw = resolved(), m = sw.media) => !!m?.phone || source === 'phone' || sw.swapPhone;
+    const usePhoneVolume = (sw = resolved(), m = sw.media) => onPhoneSide(sw, m) || isSilencingSpeakers();
     box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
       haptic();
       const action = btn.dataset.media;
@@ -315,7 +316,7 @@ W.media = {
     // row) still shows it
     let listenParts = null;
     if (o.listen === true && widgetKey) {
-      listenParts = listenToggleButton(widgetKey, o, box, true);
+      listenParts = listenToggleButton(widgetKey, o, box, true, () => emit('state'), { canSilence: true });
       listenParts.toggle.classList.add('m-listen');
       q('.m-controls').appendChild(listenParts.toggle);
     }
@@ -627,11 +628,11 @@ W.media = {
       paintVol(vol.value);
       clearTimeout(volTimer);
       const sw = resolved(), m = sw.media;
-      const toPhone = onPhoneSide(sw, m), level = vol.value, player = m?.app ?? ''; // bound to what the slider showed when it moved
+      const toPhone = usePhoneVolume(sw, m), level = vol.value, player = m?.app ?? ''; // bound to what the slider showed when it moved
       volSend = () => {
         volSend = null;
         const curSw = resolved(), cur = curSw.media;
-        const curPhone = onPhoneSide(curSw, cur);
+        const curPhone = usePhoneVolume(curSw, cur);
         if (curPhone !== toPhone) return; // the source changed meanwhile: this level was not meant for the other device
         // the computer player changed meanwhile (Chrome -> Spotify): this level was meant for the one shown, not the new one
         if (perApp && !toPhone && (cur?.app ?? '') !== player) return; // only an app-volume write is tied to the player; a master write is not
@@ -671,7 +672,7 @@ W.media = {
     });
     q('.mute').addEventListener('click', async () => {
       haptic();
-      if (onPhoneSide()) { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
+      if (usePhoneVolume()) { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
       const cur = D.state?.mediaAudio || D.state?.audio;
       if (!cur || cur.canControl === false) return;
       try {
@@ -706,7 +707,7 @@ W.media = {
         }
         if (kind === 'state') stateGen++;
         if (listenParts) deckState().then((data) => listenParts.render(data)).catch(() => {});
-        const usePhoneAudio = onPhoneSide(sw, m);
+        const usePhoneAudio = usePhoneVolume(sw, m);
         const a = usePhoneAudio ? phoneAudio() : (perApp ? (D.state?.mediaAudio || D.state?.audio) : D.state?.audio); // the row follows the song shown: the app's own volume only when opted in
         vol.disabled = (!a || a.canControl === false);
         box.classList.toggle('volume-unavailable', (!a || a.canControl === false));

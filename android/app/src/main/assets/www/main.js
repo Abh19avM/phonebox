@@ -1589,6 +1589,7 @@ export const phoneAudio = () => {
   audioAt = now;
   return audioNow;
 };
+export const invalidatePhoneAudio = () => { audioAt = -1e9; };
 export const phoneVolume = (percent) => { audioAt = -1e9; try { return !!bridge?.phoneVolume?.(percent); } catch (_) { return false; } };
 export const phoneMute = () => { audioAt = -1e9; try { return !!bridge?.phoneMute?.(); } catch (_) { return false; } };
 export const phoneMediaArt = (id) => { try { return bridge?.phoneMediaArt?.(id) || ''; } catch (_) { return ''; } };

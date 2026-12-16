@@ -513,7 +513,10 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   to** (the default output unless one is picked), through loopback; on Linux the default output's monitor through
   `parec`, never moved or first linked to a microphone. It goes to that phone only, over your USB or Wi-Fi connection,
   at most to two phones at once. Nothing is recorded or kept, and silence is not sent. On Linux, KDE Plasma's tray shows
-  it as microphone use.
+  it as microphone use. With a Now playing widget's **Silence the computer's speakers while listening** option on (Linux
+  only, off by default), the agent routes the default output through a temporary PipeWire virtual sink (moving only
+  streams on that default output) while listening, restoring the previous default sink and those streams on stop or next
+  startup.
 - **This computer's screen in a Camera widget** (Windows): off until **Show this computer’s screen in Camera
   widgets** is turned on in **Settings › General › Cameras** and the screen is added there as a camera. Then, only while
   an enabled page shows a Camera widget for it, ffmpeg on this computer captures the whole desktop (gdigrab) and the

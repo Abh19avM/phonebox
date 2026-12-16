@@ -132,6 +132,8 @@ internal interface IDeckNative : IDisposable
     /// <summary>Captures the named output, or the default one for "". A platform that cannot pick refuses a name.</summary>
     IAsyncEnumerable<DeckAudioPacket> Listen(string? device, CancellationToken ct) =>
         string.IsNullOrEmpty(device) ? Listen(ct) : throw new ListenDeviceUnavailableException();
+    /// <summary>Returns null when capture can start, or a short reason (HTTP 503) when capture tools are missing.</summary>
+    string? ListenUnavailableReason() => null;
 }
 
 internal static class ListenStartup

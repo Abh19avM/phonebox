@@ -1,4 +1,4 @@
-import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
+import { API, PREVIEW, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, emojiIcon, evSeq, fmtTime, h, en, haptic, icon, idle, invalidatePhoneAudio, loadPanelPicture, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -922,7 +922,7 @@ const markListening = (owner, on) => {
 // the computer's sound never plays unnoticed. A widget with "Keep playing on other pages" (#1364) instead keeps
 // playing across page switches — the agent only checks that the widget named at start is on an enabled page this
 // phone shows, not which page is showing now — and a visible sign stays on the panel while it plays, also a stop.
-const listenPlayer = { ctl: null, context: null, next: 0, views: new Set(), keep: false, check: 0, sign: null };
+const listenPlayer = { ctl: null, context: null, next: 0, views: new Set(), keep: false, check: 0, sign: null, ready: false, silence: false };
 const paintListenViews = () => {
   for (const paint of listenPlayer.views) paint();
   if (!listenPlayer.sign) {
@@ -940,15 +940,17 @@ const stopListenPlayer = () => {
   listenPlayer.ctl?.abort(); listenPlayer.ctl = null;
   listenPlayer.context?.close(); listenPlayer.context = null; listenPlayer.next = 0;
   clearInterval(listenPlayer.check); listenPlayer.check = 0; listenPlayer.keep = false;
+  listenPlayer.ready = false; listenPlayer.silence = false;
+  invalidatePhoneAudio();
   markListening(listenPlayer, false); paintListenViews();
 };
-async function startListenPlayer(key, box, keep) {
+async function startListenPlayer(key, box, keep, silence = false) {
   if (PREVIEW || listenPlayer.ctl) return;   // the settings preview is another document: starting there would play a second, out-of-sync stream on the same device
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio || !window.ReadableStream) { fail(new Error(tp('This WebView does not support live audio'))); return; }
   const mine = new Audio();
   const own = new AbortController();
-  listenPlayer.ctl = own; listenPlayer.context = mine;
+  listenPlayer.ctl = own; listenPlayer.context = mine; listenPlayer.ready = false; listenPlayer.silence = false;
   try {
     await mine.resume();
   } catch (e) {
@@ -972,6 +974,12 @@ async function startListenPlayer(key, box, keep) {
     // the agent listens only for a Listen widget this phone shows, named as pageId/widgetId
     const response = await fetch(API + '/controls/listen?widget=' + encodeURIComponent(key), { headers: PANEL_HEADERS, signal: own.signal });
     if (!response.ok || !response.body) throw new Error(tp('Listening is unavailable'));
+    if (listenPlayer.ctl === own) {
+      listenPlayer.ready = true;
+      listenPlayer.silence = !!silence;
+      invalidatePhoneAudio();
+      paintListenViews();
+    }
     const reader = response.body.getReader(), decoder = new TextDecoder(); let text = '';
     while (listenPlayer.ctl === own) {
       const chunk = await reader.read(); if (chunk.done) break;
@@ -1003,14 +1011,20 @@ async function startListenPlayer(key, box, keep) {
   finally { if (listenPlayer.ctl === own) stopListenPlayer(); }
 }
 
+export const isListening = () => !!listenPlayer.ctl && listenPlayer.ready;
+export const isSilencingSpeakers = () => isListening() && listenPlayer.silence && D.state?.os === 'linux';
+
 // The Listen toggle button itself, for the pc-listen widget and for a media widget that carries its own (#1661):
 // both drive the one shared player above. compact keeps only the headphone glyph (the words stay in the aria-label).
-export function listenToggleButton(key, o, guardBox, compact = false) {
-  let allowed = false;   // the desktop permission from render(); toggle.disabled also flaps while a tap is handled
+export function listenToggleButton(key, o, guardBox, compact = false, onState = null, { canSilence = false } = {}) {
+  let allowed = false, lastState = '';   // the desktop permission from render(); toggle.disabled also flaps while a tap is handled
   // not awaited: the stream loop runs until stopped, and button() keeps the button disabled while its handler runs
   const toggle = button(t('w.listen'), async () => {
     if (listenPlayer.ctl) stopListenPlayer();
-    else startListenPlayer(key, guardBox, o?.keepPlaying === true);
+    else {
+      const silence = canSilence && o?.listen === true && o?.silenceSpeakers === true && D.state?.os === 'linux';
+      startListenPlayer(key, guardBox, o?.keepPlaying === true, silence);
+    }
   });
   const paint = () => {
     const on = !!listenPlayer.ctl;
@@ -1018,6 +1032,9 @@ export function listenToggleButton(key, o, guardBox, compact = false) {
     toggle.setAttribute('aria-label', t(on ? 'w.stopListening' : 'w.listen'));
     toggle.setAttribute('aria-pressed', String(on));
     toggle.classList.toggle('on', on);
+    const state = `${on}:${listenPlayer.ready}:${listenPlayer.silence}`;
+    if (lastState && state !== lastState) onState?.(on);
+    lastState = state;
   };
   listenPlayer.views.add(paint);
   toggle.disabled = true;

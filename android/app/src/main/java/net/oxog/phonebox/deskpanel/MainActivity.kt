@@ -121,6 +121,7 @@ class MainActivity : Activity(), SensorEventListener {
     @Volatile private var graphicsState = SafeGraphics.State()
     @Volatile private var safeGraphics = false
     @Volatile private var volumeKeysFlipPages = true
+    private val activeListenStreams = java.util.concurrent.atomic.AtomicInteger(0)
     private val sensors by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager? }
     private val light = LightRelay()
     private val sensorHandler = Handler(Looper.getMainLooper())
@@ -912,7 +913,29 @@ class MainActivity : Activity(), SensorEventListener {
             if (headers.keys.none { it.equals("X-Content-Type-Options", ignoreCase = true) })
                 headers["X-Content-Type-Options"] = "nosniff"
         }
-        return WebResourceResponse(mime, charset, status, if (status < 400) "OK" else "Error", headers, r.body)
+        val body = if (path == "/api/controls/listen" && status == 200) trackListenStream(r.body) else r.body
+        return WebResourceResponse(mime, charset, status, if (status < 400) "OK" else "Error", headers, body)
+    }
+
+    private fun trackListenStream(inner: java.io.InputStream): java.io.InputStream {
+        activeListenStreams.incrementAndGet()
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun release() { if (done.compareAndSet(false, true)) activeListenStreams.decrementAndGet() }
+        return object : java.io.FilterInputStream(inner) {
+            override fun read(): Int = try {
+                super.read().also { if (it < 0) release() }
+            } catch (e: java.io.IOException) {
+                release(); throw e
+            }
+            override fun read(b: ByteArray, off: Int, len: Int): Int = try {
+                super.read(b, off, len).also { if (it < 0) release() }
+            } catch (e: java.io.IOException) {
+                release(); throw e
+            }
+            override fun close() {
+                try { super.close() } finally { release() }
+            }
+        }
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -1311,15 +1334,17 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface
         fun phoneMediaArt(key: String, id: Int): String = if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.art(id) else ""
 
+        private fun phoneAudioAllowed() = phoneMediaOn() || activeListenStreams.get() > 0
+
         /** The phone's media volume and mute as the agent's audio state ("null" when it cannot be read). */
         @JavascriptInterface
-        fun phoneAudio(key: String): String = if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.audioJson(applicationContext) else "null"
+        fun phoneAudio(key: String): String = if (ok(key) && phoneAudioAllowed()) PhoneMediaMonitor.audioJson(applicationContext) else "null"
 
         @JavascriptInterface
-        fun phoneVolume(key: String, percent: Int): Boolean = ok(key) && phoneMediaOn() && PhoneMediaMonitor.setVolume(applicationContext, percent)
+        fun phoneVolume(key: String, percent: Int): Boolean = ok(key) && phoneAudioAllowed() && PhoneMediaMonitor.setVolume(applicationContext, percent)
 
         @JavascriptInterface
-        fun phoneMute(key: String): Boolean = ok(key) && phoneMediaOn() && PhoneMediaMonitor.toggleMute(applicationContext)
+        fun phoneMute(key: String): Boolean = ok(key) && phoneAudioAllowed() && PhoneMediaMonitor.toggleMute(applicationContext)
 
         /** A button of the Now playing widget pressed while the phone's song is shown: playpause, next, prev or seek (to [ms]). */
         @JavascriptInterface
