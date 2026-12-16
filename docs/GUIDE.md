@@ -1330,7 +1330,7 @@ To show whether a GitHub Copilot CLI session is working or waiting for you (also
 | it is between two times (`22:00-07:00`) | |
 | a pushed value is on, or above / at least / below / at most / equal to a value (a webhook from Home Assistant, a doorbell…) | run a shortcut |
 | a pushed value has had no update for N seconds (a sensor or a bridge stopped posting). A missing value (never pushed, deleted, or expired by its `ttl`) counts at once, however recent its last push, but only after the agent has run for N seconds | |
-| an AI quota is above a percentage | |
+| an AI quota is above a percentage, has a percentage or less left, has an error (a refused key, an error from the provider, an account without a key), or has had no update for N minutes (a reading older than N minutes of a provider an enabled page still shows, whether or not its last refresh failed). The match picks providers and accounts by name or card id (`claude`, `zai`, `work`) | |
 | a GitHub review is requested · CI fails on my pull request | |
 | a device battery is low · the network is slow or unreachable | |
 | always (with the days and hours below, for schedules) | |

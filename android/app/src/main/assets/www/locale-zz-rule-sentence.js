@@ -54,6 +54,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "the phone battery is at {n}% or higher",
       "s.r.sn.c.idle": "you have been away from the computer for {n} min",
       "s.r.sn.c.quota-above": "an AI quota is at {n}% or more",
+      "s.r.sn.c.quota-below": "an AI quota has {n}% or less left",
+      "s.r.sn.c.quota-error": "an AI quota has an error",
+      "s.r.sn.c.quota-stale": "an AI quota has had no update for {n} min",
       "s.r.sn.c.review-requested": "a GitHub review is requested",
       "s.r.sn.c.ci-failed": "CI fails on one of your pull requests",
       "s.r.sn.c.battery-low": "a device battery is at {n}% or lower and not charging",
@@ -117,6 +120,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "telefonun pili %{n} veya daha yüksek",
       "s.r.sn.c.idle": "{n} dk'dır bilgisayarın başında değilsiniz",
       "s.r.sn.c.quota-above": "bir AI kotası %{n} veya daha yüksek",
+      "s.r.sn.c.quota-below": "bir AI kotasında {n}% veya daha az kaldı",
+      "s.r.sn.c.quota-error": "bir AI kotasında hata var",
+      "s.r.sn.c.quota-stale": "bir AI kotası {n} dk güncellenmedi",
       "s.r.sn.c.review-requested": "bir GitHub incelemesi isteniyor",
       "s.r.sn.c.ci-failed": "CI, pull request'lerinizden birinde başarısız oluyor",
       "s.r.sn.c.battery-low": "bir cihazın pili %{n} veya daha düşük ve şarj olmuyor",
@@ -127,6 +133,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "her zaman"
     },
     "catalog": {
+      "an AI quota is left at or below": "bir AI kotasında kalan oran en fazla",
+      "an AI quota has an error": "bir AI kotasında hata var",
+      "an AI quota has not been updated for": "bir AI kotası şu süredir güncellenmedi:",
       "the phone battery is at or below": "telefon pili şu değerde veya altında:",
       "the phone battery is at or above": "telefon pili şu değerde veya üstünde:",
       "% (not charging)": "% (şarj olmuyor)"
@@ -185,6 +194,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "der Akkustand des Telefons {n} % oder mehr beträgt",
       "s.r.sn.c.idle": "Sie seit {n} min nicht am Computer waren",
       "s.r.sn.c.quota-above": "ein KI-Kontingent bei {n} % oder mehr liegt",
+      "s.r.sn.c.quota-below": "ein KI-Kontingent hat noch {n} % oder weniger",
+      "s.r.sn.c.quota-error": "ein KI-Kontingent meldet einen Fehler",
+      "s.r.sn.c.quota-stale": "ein KI-Kontingent wurde {n} Min. nicht aktualisiert",
       "s.r.sn.c.review-requested": "ein GitHub-Review angefordert wird",
       "s.r.sn.c.ci-failed": "CI bei einem Ihrer Pull Requests fehlschlägt",
       "s.r.sn.c.battery-low": "der Akkustand eines Geräts {n} % oder weniger beträgt und nicht geladen wird",
@@ -195,6 +207,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "immer"
     },
     "catalog": {
+      "an AI quota is left at or below": "ein KI-Kontingent hat noch höchstens",
+      "an AI quota has an error": "ein KI-Kontingent meldet einen Fehler",
+      "an AI quota has not been updated for": "ein KI-Kontingent wurde nicht aktualisiert seit",
       "the phone battery is at or below": "der Akkustand des Telefons beträgt höchstens",
       "the phone battery is at or above": "der Akkustand des Telefons beträgt mindestens",
       "% (not charging)": "% (wird nicht geladen)"
@@ -253,6 +268,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "la batterie du téléphone est à {n} % ou plus",
       "s.r.sn.c.idle": "vous êtes loin de l'ordinateur depuis {n} min",
       "s.r.sn.c.quota-above": "un quota d'IA est à {n} % ou plus",
+      "s.r.sn.c.quota-below": "un quota d'IA a {n} % ou moins restants",
+      "s.r.sn.c.quota-error": "un quota d'IA a une erreur",
+      "s.r.sn.c.quota-stale": "un quota d'IA n'a pas été mis à jour depuis {n} min",
       "s.r.sn.c.review-requested": "une revue GitHub est demandée",
       "s.r.sn.c.ci-failed": "la CI échoue sur l'une de vos pull requests",
       "s.r.sn.c.battery-low": "la batterie d'un appareil est à {n} % ou moins et ne charge pas",
@@ -263,6 +281,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "toujours"
     },
     "catalog": {
+      "an AI quota is left at or below": "un quota d'IA a au plus",
+      "an AI quota has an error": "un quota d'IA a une erreur",
+      "an AI quota has not been updated for": "un quota d'IA n'a pas été mis à jour depuis",
       "the phone battery is at or below": "la batterie du téléphone est inférieure ou égale à",
       "the phone battery is at or above": "la batterie du téléphone est supérieure ou égale à",
       "% (not charging)": "% (ne charge pas)"
@@ -321,6 +342,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "la batería del teléfono está al {n} % o más",
       "s.r.sn.c.idle": "llevas {n} min lejos del ordenador",
       "s.r.sn.c.quota-above": "una cuota de IA está al {n} % o más",
+      "s.r.sn.c.quota-below": "a una cuota de IA le quedan {n} % o menos",
+      "s.r.sn.c.quota-error": "una cuota de IA tiene un error",
+      "s.r.sn.c.quota-stale": "una cuota de IA lleva {n} min sin actualizarse",
       "s.r.sn.c.review-requested": "se ha solicitado una revisión en GitHub",
       "s.r.sn.c.ci-failed": "la CI falla en una de tus pull requests",
       "s.r.sn.c.battery-low": "la batería de un dispositivo está al {n} % o menos y no se está cargando",
@@ -331,6 +355,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "siempre"
     },
     "catalog": {
+      "an AI quota is left at or below": "a una cuota de IA le quedan como máximo",
+      "an AI quota has an error": "una cuota de IA tiene un error",
+      "an AI quota has not been updated for": "una cuota de IA lleva sin actualizarse",
       "the phone battery is at or below": "el nivel de batería del teléfono es igual o inferior a",
       "the phone battery is at or above": "el nivel de batería del teléfono es igual o superior a",
       "% (not charging)": "% (sin cargar)"
@@ -389,6 +416,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "la batteria del telefono è al {n}% o più",
       "s.r.sn.c.idle": "sei lontano dal computer da {n} min",
       "s.r.sn.c.quota-above": "una quota AI è al {n}% o più",
+      "s.r.sn.c.quota-below": "a una quota AI restano {n}% o meno",
+      "s.r.sn.c.quota-error": "una quota AI ha un errore",
+      "s.r.sn.c.quota-stale": "una quota AI non si aggiorna da {n} min",
       "s.r.sn.c.review-requested": "è stata richiesta una revisione su GitHub",
       "s.r.sn.c.ci-failed": "la CI non riesce su una delle tue pull request",
       "s.r.sn.c.battery-low": "la batteria di un dispositivo è al {n}% o meno e non è in carica",
@@ -399,6 +429,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "sempre"
     },
     "catalog": {
+      "an AI quota is left at or below": "a una quota AI restano al massimo",
+      "an AI quota has an error": "una quota AI ha un errore",
+      "an AI quota has not been updated for": "una quota AI non si aggiorna da",
       "the phone battery is at or below": "la batteria del telefono è pari o inferiore a",
       "the phone battery is at or above": "la batteria del telefono è pari o superiore a",
       "% (not charging)": "% (non in carica)"
@@ -457,6 +490,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "a bateria do celular está em {n}% ou mais",
       "s.r.sn.c.idle": "você está longe do computador há {n} min",
       "s.r.sn.c.quota-above": "uma cota de IA está em {n}% ou mais",
+      "s.r.sn.c.quota-below": "uma cota de IA tem {n}% ou menos restantes",
+      "s.r.sn.c.quota-error": "uma cota de IA tem um erro",
+      "s.r.sn.c.quota-stale": "uma cota de IA não é atualizada há {n} min",
       "s.r.sn.c.review-requested": "uma revisão do GitHub foi solicitada",
       "s.r.sn.c.ci-failed": "o CI falha em um dos seus pull requests",
       "s.r.sn.c.battery-low": "a bateria de um dispositivo está em {n}% ou menos e não está carregando",
@@ -467,6 +503,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "sempre"
     },
     "catalog": {
+      "an AI quota is left at or below": "uma cota de IA tem no máximo",
+      "an AI quota has an error": "uma cota de IA tem um erro",
+      "an AI quota has not been updated for": "uma cota de IA não é atualizada há",
       "the phone battery is at or below": "a bateria do celular está igual ou abaixo de",
       "the phone battery is at or above": "a bateria do celular está igual ou acima de",
       "% (not charging)": "% (sem carregar)"
@@ -525,6 +564,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "a bateria do celular está em {n}% ou mais",
       "s.r.sn.c.idle": "você está longe do computador há {n} min",
       "s.r.sn.c.quota-above": "uma cota de IA está em {n}% ou mais",
+      "s.r.sn.c.quota-below": "uma cota de IA tem {n}% ou menos restante",
+      "s.r.sn.c.quota-error": "uma cota de IA tem um erro",
+      "s.r.sn.c.quota-stale": "uma cota de IA não é atualizada há {n} min",
       "s.r.sn.c.review-requested": "uma revisão no GitHub foi solicitada",
       "s.r.sn.c.ci-failed": "o CI falha em um dos seus pull requests",
       "s.r.sn.c.battery-low": "a bateria de um dispositivo está em {n}% ou menos e não está carregando",
@@ -535,6 +577,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "sempre"
     },
     "catalog": {
+      "an AI quota is left at or below": "uma cota de IA tem no máximo",
+      "an AI quota has an error": "uma cota de IA tem um erro",
+      "an AI quota has not been updated for": "uma cota de IA não é atualizada há",
       "the phone battery is at or below": "a bateria do celular está com no máximo",
       "the phone battery is at or above": "a bateria do celular está com pelo menos",
       "% (not charging)": "% (sem carregar)"
@@ -593,6 +638,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "bateria telefonului este la {n}% sau mai mult",
       "s.r.sn.c.idle": "ești departe de computer de {n} min",
       "s.r.sn.c.quota-above": "o cotă AI este la {n}% sau mai mult",
+      "s.r.sn.c.quota-below": "o cotă AI mai are {n}% sau mai puțin",
+      "s.r.sn.c.quota-error": "o cotă AI are o eroare",
+      "s.r.sn.c.quota-stale": "o cotă AI nu s-a actualizat de {n} min",
       "s.r.sn.c.review-requested": "se solicită un review pe GitHub",
       "s.r.sn.c.ci-failed": "CI eșuează pe unul dintre pull request-urile tale",
       "s.r.sn.c.battery-low": "bateria unui dispozitiv este la {n}% sau mai puțin și nu se încarcă",
@@ -603,6 +651,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "întotdeauna"
     },
     "catalog": {
+      "an AI quota is left at or below": "o cotă AI mai are cel mult",
+      "an AI quota has an error": "o cotă AI are o eroare",
+      "an AI quota has not been updated for": "o cotă AI nu s-a actualizat de",
       "the phone battery is at or below": "bateria telefonului este la cel mult",
       "the phone battery is at or above": "bateria telefonului este la cel puțin",
       "% (not charging)": "% (nu se încarcă)"
@@ -661,6 +712,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "de accu van de telefoon staat op {n}% of hoger",
       "s.r.sn.c.idle": "je bent al {n} min niet bij de computer geweest",
       "s.r.sn.c.quota-above": "een AI-quotum is {n}% of meer",
+      "s.r.sn.c.quota-below": "een AI-quotum heeft nog {n}% of minder over",
+      "s.r.sn.c.quota-error": "een AI-quotum heeft een fout",
+      "s.r.sn.c.quota-stale": "een AI-quotum is {n} min niet bijgewerkt",
       "s.r.sn.c.review-requested": "er is een GitHub-review aangevraagd",
       "s.r.sn.c.ci-failed": "CI mislukt bij een van je pull requests",
       "s.r.sn.c.battery-low": "de accu van een apparaat staat op {n}% of lager en wordt niet opgeladen",
@@ -671,6 +725,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "altijd"
     },
     "catalog": {
+      "an AI quota is left at or below": "een AI-quotum heeft nog maximaal",
+      "an AI quota has an error": "een AI-quotum heeft een fout",
+      "an AI quota has not been updated for": "een AI-quotum is niet bijgewerkt sinds",
       "the phone battery is at or below": "de accu van de telefoon staat op maximaal",
       "the phone battery is at or above": "de accu van de telefoon staat op minimaal",
       "% (not charging)": "% (niet aan het opladen)"
@@ -729,6 +786,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "bateria telefonu ma {n}% lub więcej",
       "s.r.sn.c.idle": "nie ma Cię przy komputerze od {n} min",
       "s.r.sn.c.quota-above": "kwota AI wynosi {n}% lub więcej",
+      "s.r.sn.c.quota-below": "kwocie AI zostało {n}% lub mniej",
+      "s.r.sn.c.quota-error": "kwota AI ma błąd",
+      "s.r.sn.c.quota-stale": "kwota AI nie była aktualizowana od {n} min",
       "s.r.sn.c.review-requested": "poproszono o recenzję na GitHubie",
       "s.r.sn.c.ci-failed": "CI nie przechodzi w jednym z Twoich pull requestów",
       "s.r.sn.c.battery-low": "bateria urządzenia ma {n}% lub mniej i się nie ładuje",
@@ -739,6 +799,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "zawsze"
     },
     "catalog": {
+      "an AI quota is left at or below": "kwota AI pozostała na poziomie co najwyżej",
+      "an AI quota has an error": "kwota AI ma błąd",
+      "an AI quota has not been updated for": "kwota AI nie była aktualizowana od",
       "the phone battery is at or below": "bateria telefonu ma co najwyżej",
       "the phone battery is at or above": "bateria telefonu ma co najmniej",
       "% (not charging)": "% (bez ładowania)"
@@ -797,6 +860,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "заряд батареи телефона {n}% или выше",
       "s.r.sn.c.idle": "вас нет за компьютером уже {n} мин",
       "s.r.sn.c.quota-above": "квота ИИ использована на {n}% или больше",
+      "s.r.sn.c.quota-below": "у квоты ИИ осталось {n}% или меньше",
+      "s.r.sn.c.quota-error": "у квоты ИИ ошибка",
+      "s.r.sn.c.quota-stale": "квота ИИ не обновлялась {n} мин",
       "s.r.sn.c.review-requested": "запрошено ревью на GitHub",
       "s.r.sn.c.ci-failed": "CI падает в одном из ваших пул-реквестов",
       "s.r.sn.c.battery-low": "заряд батареи устройства {n}% или ниже, и оно не заряжается",
@@ -807,6 +873,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "всегда"
     },
     "catalog": {
+      "an AI quota is left at or below": "у квоты ИИ осталось не более",
+      "an AI quota has an error": "у квоты ИИ ошибка",
+      "an AI quota has not been updated for": "квота ИИ не обновлялась",
       "the phone battery is at or below": "заряд батареи телефона не более",
       "the phone battery is at or above": "заряд батареи телефона не менее",
       "% (not charging)": "% (не заряжается)"
@@ -865,6 +934,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "η μπαταρία του τηλεφώνου είναι στο {n}% ή υψηλότερα",
       "s.r.sn.c.idle": "είσαι μακριά από τον υπολογιστή για {n} min",
       "s.r.sn.c.quota-above": "ένα όριο AI είναι στο {n}% ή περισσότερο",
+      "s.r.sn.c.quota-below": "ένα όριο AI έχει απομείνει {n}% ή λιγότερο",
+      "s.r.sn.c.quota-error": "ένα όριο AI έχει σφάλμα",
+      "s.r.sn.c.quota-stale": "ένα όριο AI δεν έχει ενημερωθεί εδώ και {n} λεπτά",
       "s.r.sn.c.review-requested": "ζητήθηκε review στο GitHub",
       "s.r.sn.c.ci-failed": "το CI αποτυγχάνει σε ένα από τα pull request σου",
       "s.r.sn.c.battery-low": "η μπαταρία μιας συσκευής είναι στο {n}% ή χαμηλότερα και δεν φορτίζει",
@@ -875,6 +947,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "πάντα"
     },
     "catalog": {
+      "an AI quota is left at or below": "ένα όριο AI έχει απομείνει το πολύ",
+      "an AI quota has an error": "ένα όριο AI έχει σφάλμα",
+      "an AI quota has not been updated for": "ένα όριο AI δεν έχει ενημερωθεί εδώ και",
       "the phone battery is at or below": "η μπαταρία του τηλεφώνου είναι το πολύ στο",
       "the phone battery is at or above": "η μπαταρία του τηλεφώνου είναι τουλάχιστον στο",
       "% (not charging)": "% (χωρίς φόρτιση)"
@@ -933,6 +1008,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "pin điện thoại từ {n}% trở lên",
       "s.r.sn.c.idle": "bạn đã rời máy tính {n} phút",
       "s.r.sn.c.quota-above": "hạn mức AI đạt {n}% trở lên",
+      "s.r.sn.c.quota-below": "hạn mức AI còn lại {n}% trở xuống",
+      "s.r.sn.c.quota-error": "hạn mức AI gặp lỗi",
+      "s.r.sn.c.quota-stale": "hạn mức AI chưa được cập nhật trong {n} phút",
       "s.r.sn.c.review-requested": "có yêu cầu review trên GitHub",
       "s.r.sn.c.ci-failed": "CI lỗi trên một trong các pull request của bạn",
       "s.r.sn.c.battery-low": "pin một thiết bị từ {n}% trở xuống và không đang sạc",
@@ -943,6 +1021,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "luôn luôn"
     },
     "catalog": {
+      "an AI quota is left at or below": "hạn mức AI còn lại không quá",
+      "an AI quota has an error": "hạn mức AI gặp lỗi",
+      "an AI quota has not been updated for": "hạn mức AI chưa được cập nhật trong",
       "the phone battery is at or below": "pin điện thoại ở mức hoặc thấp hơn",
       "the phone battery is at or above": "pin điện thoại ở mức hoặc cao hơn",
       "% (not charging)": "% (không sạc)"
@@ -1001,6 +1082,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "手机电量不低于 {n}%",
       "s.r.sn.c.idle": "你已离开电脑 {n} 分钟",
       "s.r.sn.c.quota-above": "AI 配额达到 {n}% 或更多",
+      "s.r.sn.c.quota-below": "AI 配额剩余 {n}% 或更少",
+      "s.r.sn.c.quota-error": "AI 配额出错",
+      "s.r.sn.c.quota-stale": "AI 配额已有 {n} 分钟未更新",
       "s.r.sn.c.review-requested": "有 GitHub 评审请求",
       "s.r.sn.c.ci-failed": "你的某个 PR 的 CI 失败",
       "s.r.sn.c.battery-low": "有设备电量不高于 {n}% 且未在充电",
@@ -1011,6 +1095,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "始终"
     },
     "catalog": {
+      "an AI quota is left at or below": "AI 配额剩余不高于",
+      "an AI quota has an error": "AI 配额出错",
+      "an AI quota has not been updated for": "AI 配额未更新的时间超过",
       "the phone battery is at or below": "手机电量不高于",
       "the phone battery is at or above": "手机电量不低于",
       "% (not charging)": "%（未在充电）"
@@ -1069,6 +1156,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "スマホのバッテリー残量が {n}% 以上",
       "s.r.sn.c.idle": "{n} 分間パソコンから離れている",
       "s.r.sn.c.quota-above": "AI の利用枠が {n}% 以上",
+      "s.r.sn.c.quota-below": "AI の利用枠の残りが {n}% 以下",
+      "s.r.sn.c.quota-error": "AI の利用枠でエラーが発生",
+      "s.r.sn.c.quota-stale": "AI の利用枠が {n} 分間更新されていない",
       "s.r.sn.c.review-requested": "GitHub でレビューが依頼されている",
       "s.r.sn.c.ci-failed": "自分のプルリクエストの CI が失敗している",
       "s.r.sn.c.battery-low": "デバイスのバッテリー残量が {n}% 以下で、充電中ではない",
@@ -1079,6 +1169,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "常に"
     },
     "catalog": {
+      "an AI quota is left at or below": "AI の利用枠の残りが次以下",
+      "an AI quota has an error": "AI の利用枠でエラーが発生",
+      "an AI quota has not been updated for": "AI の利用枠が更新されていない時間",
       "the phone battery is at or below": "スマホのバッテリー残量が次以下",
       "the phone battery is at or above": "スマホのバッテリー残量が次以上",
       "% (not charging)": "%（充電中ではない）"
@@ -1137,6 +1230,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "휴대폰 배터리가 {n}% 이상인",
       "s.r.sn.c.idle": "컴퓨터에서 {n}분 동안 자리를 비운",
       "s.r.sn.c.quota-above": "AI 할당량이 {n}% 이상인",
+      "s.r.sn.c.quota-below": "AI 할당량이 {n}% 이하로 남음",
+      "s.r.sn.c.quota-error": "AI 할당량에 오류가 있음",
+      "s.r.sn.c.quota-stale": "AI 할당량이 {n}분 동안 업데이트되지 않음",
       "s.r.sn.c.review-requested": "GitHub 리뷰가 요청된",
       "s.r.sn.c.ci-failed": "내 풀 요청 중 하나에서 CI가 실패한",
       "s.r.sn.c.battery-low": "기기 배터리가 {n}% 이하이고 충전 중이 아닌",
@@ -1147,6 +1243,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "항상 참인"
     },
     "catalog": {
+      "an AI quota is left at or below": "AI 할당량이 남은 정도가 다음 이하",
+      "an AI quota has an error": "AI 할당량에 오류가 있음",
+      "an AI quota has not been updated for": "AI 할당량이 업데이트되지 않은 시간",
       "the phone battery is at or below": "휴대폰 배터리가 다음 값 이하",
       "the phone battery is at or above": "휴대폰 배터리가 다음 값 이상",
       "% (not charging)": "% (충전 중 아님)"
@@ -1205,6 +1304,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "baterai ponsel {n}% atau lebih tinggi",
       "s.r.sn.c.idle": "Anda telah menjauh dari komputer selama {n} menit",
       "s.r.sn.c.quota-above": "kuota AI mencapai {n}% atau lebih",
+      "s.r.sn.c.quota-below": "kuota AI tersisa {n}% atau kurang",
+      "s.r.sn.c.quota-error": "kuota AI mengalami kesalahan",
+      "s.r.sn.c.quota-stale": "kuota AI tidak diperbarui selama {n} mnt",
       "s.r.sn.c.review-requested": "ada permintaan review GitHub",
       "s.r.sn.c.ci-failed": "CI gagal pada salah satu pull request Anda",
       "s.r.sn.c.battery-low": "baterai sebuah perangkat {n}% atau lebih rendah dan tidak mengisi daya",
@@ -1215,6 +1317,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "selalu"
     },
     "catalog": {
+      "an AI quota is left at or below": "kuota AI tersisa sebanyak atau di bawah",
+      "an AI quota has an error": "kuota AI mengalami kesalahan",
+      "an AI quota has not been updated for": "kuota AI tidak diperbarui selama",
       "the phone battery is at or below": "baterai ponsel sama dengan atau di bawah",
       "the phone battery is at or above": "baterai ponsel sama dengan atau di atas",
       "% (not charging)": "% (tidak mengisi daya)"
@@ -1273,6 +1378,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "แบตเตอรี่โทรศัพท์อยู่ที่ {n}% ขึ้นไป",
       "s.r.sn.c.idle": "คุณไม่ได้อยู่หน้าคอมพิวเตอร์มา {n} นาที",
       "s.r.sn.c.quota-above": "โควตา AI ถึง {n}% ขึ้นไป",
+      "s.r.sn.c.quota-below": "โควตา AI เหลือ {n}% หรือน้อยกว่า",
+      "s.r.sn.c.quota-error": "โควตา AI มีข้อผิดพลาด",
+      "s.r.sn.c.quota-stale": "โควตา AI ไม่ได้อัปเดตมา {n} นาที",
       "s.r.sn.c.review-requested": "มีคำขอรีวิวบน GitHub",
       "s.r.sn.c.ci-failed": "CI ล้มเหลวใน pull request ของคุณ",
       "s.r.sn.c.battery-low": "แบตเตอรี่ของอุปกรณ์เหลือ {n}% หรือต่ำกว่าและไม่ได้ชาร์จ",
@@ -1283,6 +1391,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "เสมอ"
     },
     "catalog": {
+      "an AI quota is left at or below": "โควตา AI เหลือไม่เกิน",
+      "an AI quota has an error": "โควตา AI มีข้อผิดพลาด",
+      "an AI quota has not been updated for": "โควตา AI ไม่ได้อัปเดตมาแล้ว",
       "the phone battery is at or below": "แบตเตอรี่โทรศัพท์เท่ากับหรือต่ำกว่า",
       "the phone battery is at or above": "แบตเตอรี่โทรศัพท์เท่ากับหรือสูงกว่า",
       "% (not charging)": "% (ไม่ได้ชาร์จ)"
@@ -1341,6 +1452,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "заряд батареї телефону {n}% або вище",
       "s.r.sn.c.idle": "вас не було за комп’ютером {n} хв",
       "s.r.sn.c.quota-above": "квота AI становить {n}% або більше",
+      "s.r.sn.c.quota-below": "у квоти AI залишилося {n}% або менше",
+      "s.r.sn.c.quota-error": "у квоти AI сталася помилка",
+      "s.r.sn.c.quota-stale": "квота AI не оновлювалася {n} хв",
       "s.r.sn.c.review-requested": "запитано рев’ю на GitHub",
       "s.r.sn.c.ci-failed": "CI завершується помилкою в одному з ваших запитів на злиття",
       "s.r.sn.c.battery-low": "заряд батареї пристрою {n}% або нижче, і він не заряджається",
@@ -1351,6 +1465,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "завжди"
     },
     "catalog": {
+      "an AI quota is left at or below": "у квоти AI залишилося не більше",
+      "an AI quota has an error": "у квоти AI сталася помилка",
+      "an AI quota has not been updated for": "квота AI не оновлювалася",
       "the phone battery is at or below": "заряд батареї телефону не вище",
       "the phone battery is at or above": "заряд батареї телефону не нижче",
       "% (not charging)": "% (не заряджається)"
@@ -1409,6 +1526,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "फ़ोन की बैटरी {n}% या उससे अधिक है",
       "s.r.sn.c.idle": "आप {n} मिनट से कंप्यूटर से दूर हैं",
       "s.r.sn.c.quota-above": "कोई AI कोटा {n}% या उससे अधिक है",
+      "s.r.sn.c.quota-below": "एक AI कोटा में {n}% या उससे कम बचा है",
+      "s.r.sn.c.quota-error": "एक AI कोटा में त्रुटि है",
+      "s.r.sn.c.quota-stale": "एक AI कोटा {n} मिनट से अपडेट नहीं हुआ",
       "s.r.sn.c.review-requested": "GitHub पर रिव्यू का अनुरोध किया गया है",
       "s.r.sn.c.ci-failed": "आपके किसी पुल रिक्वेस्ट पर CI विफल हो गया है",
       "s.r.sn.c.battery-low": "किसी डिवाइस की बैटरी {n}% या उससे कम है और चार्ज नहीं हो रही",
@@ -1419,6 +1539,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "हमेशा"
     },
     "catalog": {
+      "an AI quota is left at or below": "एक AI कोटे में बचा हुआ हिस्सा अधिकतम",
+      "an AI quota has an error": "एक AI कोटा में त्रुटि है",
+      "an AI quota has not been updated for": "एक AI कोटा अपडेट नहीं हुआ है",
       "the phone battery is at or below": "फ़ोन की बैटरी अधिकतम",
       "the phone battery is at or above": "फ़ोन की बैटरी कम से कम",
       "% (not charging)": "% (चार्ज नहीं हो रही)"
@@ -1477,6 +1600,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "baterie telefonu má {n} % nebo více",
       "s.r.sn.c.idle": "jste pryč od počítače {n} min",
       "s.r.sn.c.quota-above": "AI kvóta je na {n} % nebo více",
+      "s.r.sn.c.quota-below": "AI kvótě zbývá {n} % nebo méně",
+      "s.r.sn.c.quota-error": "AI kvóta hlásí chybu",
+      "s.r.sn.c.quota-stale": "AI kvóta se {n} min neaktualizovala",
       "s.r.sn.c.review-requested": "je požadována kontrola na GitHubu",
       "s.r.sn.c.ci-failed": "CI selže u jednoho z vašich pull requestů",
       "s.r.sn.c.battery-low": "baterie zařízení má {n} % nebo méně a nenabíjí se",
@@ -1487,6 +1613,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "vždy"
     },
     "catalog": {
+      "an AI quota is left at or below": "AI kvótě zbývá nejvýše",
+      "an AI quota has an error": "AI kvóta hlásí chybu",
+      "an AI quota has not been updated for": "AI kvóta se neaktualizovala",
       "the phone battery is at or below": "baterie telefonu má nejvýše",
       "the phone battery is at or above": "baterie telefonu má alespoň",
       "% (not charging)": "% (nenabíjí se)"
@@ -1545,6 +1674,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "تبلغ بطارية الهاتف {n}% أو أكثر",
       "s.r.sn.c.idle": "تغيب عن الحاسوب لمدة {n} د",
       "s.r.sn.c.quota-above": "تبلغ حصة الذكاء الاصطناعي {n}% أو أكثر",
+      "s.r.sn.c.quota-below": "تبقى في حصة الذكاء الاصطناعي {n}% أو أقل",
+      "s.r.sn.c.quota-error": "حدث خطأ في حصة الذكاء الاصطناعي",
+      "s.r.sn.c.quota-stale": "لم تُحدَّث حصة الذكاء الاصطناعي منذ {n} دقيقة",
       "s.r.sn.c.review-requested": "تُطلب مراجعة على GitHub",
       "s.r.sn.c.ci-failed": "يفشل CI في أحد طلبات السحب الخاصة بك",
       "s.r.sn.c.battery-low": "تبلغ بطارية أحد الأجهزة {n}% أو أقل وهو غير قيد الشحن",
@@ -1555,6 +1687,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "دائمًا"
     },
     "catalog": {
+      "an AI quota is left at or below": "تبقى في حصة الذكاء الاصطناعي نسبة أقصاها",
+      "an AI quota has an error": "حدث خطأ في حصة الذكاء الاصطناعي",
+      "an AI quota has not been updated for": "لم تُحدَّث حصة الذكاء الاصطناعي منذ",
       "the phone battery is at or below": "بطارية الهاتف تساوي أو تقل عن",
       "the phone battery is at or above": "بطارية الهاتف تساوي أو تزيد على",
       "% (not charging)": "% (غير قيد الشحن)"
@@ -1613,6 +1748,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "باتری تلفن {n}% یا بیشتر است",
       "s.r.sn.c.idle": "{n} دقیقه است که از رایانه دور هستید",
       "s.r.sn.c.quota-above": "سهمیه هوش مصنوعی {n}% یا بیشتر است",
+      "s.r.sn.c.quota-below": "از سهمیه هوش مصنوعی {n}% یا کمتر مانده است",
+      "s.r.sn.c.quota-error": "سهمیه هوش مصنوعی دچار خطا شده است",
+      "s.r.sn.c.quota-stale": "سهمیه هوش مصنوعی {n} دقیقه به‌روزرسانی نشده است",
       "s.r.sn.c.review-requested": "درخواست بازبینی در GitHub ثبت شده است",
       "s.r.sn.c.ci-failed": "CI در یکی از درخواست‌های ادغام شما شکست می‌خورد",
       "s.r.sn.c.battery-low": "باتری یک دستگاه {n}% یا کمتر است و شارژ نمی‌شود",
@@ -1623,6 +1761,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "همیشه"
     },
     "catalog": {
+      "an AI quota is left at or below": "از سهمیه هوش مصنوعی حداکثر باقی مانده",
+      "an AI quota has an error": "سهمیه هوش مصنوعی دچار خطا شده است",
+      "an AI quota has not been updated for": "سهمیه هوش مصنوعی به‌روزرسانی نشده از",
       "the phone battery is at or below": "باتری تلفن حداکثر",
       "the phone battery is at or above": "باتری تلفن حداقل",
       "% (not charging)": "% (بدون شارژ)"
@@ -1681,6 +1822,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.phone-battery-above": "手機電量在 {n}% 以上",
       "s.r.sn.c.idle": "你已離開電腦 {n} 分鐘",
       "s.r.sn.c.quota-above": "AI 配額達 {n}% 以上",
+      "s.r.sn.c.quota-below": "AI 配額剩餘 {n}% 或更少",
+      "s.r.sn.c.quota-error": "AI 配額發生錯誤",
+      "s.r.sn.c.quota-stale": "AI 配額已有 {n} 分鐘未更新",
       "s.r.sn.c.review-requested": "GitHub 有待審查的請求",
       "s.r.sn.c.ci-failed": "你的其中一個 Pull Request 的 CI 失敗",
       "s.r.sn.c.battery-low": "有裝置的電量在 {n}% 以下且未充電",
@@ -1691,6 +1835,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.r.sn.c.always": "一律"
     },
     "catalog": {
+      "an AI quota is left at or below": "AI 配額剩餘不高於",
+      "an AI quota has an error": "AI 配額發生錯誤",
+      "an AI quota has not been updated for": "AI 配額未更新的時間超過",
       "the phone battery is at or below": "手機電量不高於",
       "the phone battery is at or above": "手機電量不低於",
       "% (not charging)": "%（未充電）"

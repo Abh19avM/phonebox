@@ -400,6 +400,47 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 }
                 return (false, "");
             }
+            case "quota-below":
+            {
+                // what is left of the window, not what is used: "20% or less left" is above 80% used
+                var limit = r.Value ?? 20;
+                foreach (var q in quotas.Snapshot())
+                {
+                    if (names.Length > 0 && !names.Any(n => q.Id.Contains(n, StringComparison.OrdinalIgnoreCase) || q.Name.Contains(n, StringComparison.OrdinalIgnoreCase))) continue;
+                    var hit = q.Limits.Where(l => 100 - l.Percent <= limit).OrderByDescending(l => l.Percent).FirstOrDefault();
+                    if (hit is not null) return (true, $"{q.Name} {hit.Label} {Math.Max(0, 100 - hit.Percent):0}% left");
+                }
+                return (false, "");
+            }
+            case "quota-error":
+            {
+                // a key that was refused, a provider that answered with an error, an account without a key: the card says so
+                foreach (var q in quotas.Snapshot())
+                {
+                    if (string.IsNullOrWhiteSpace(q.Error)) continue;
+                    if (names.Length > 0 && !names.Any(n => q.Id.Contains(n, StringComparison.OrdinalIgnoreCase) || q.Name.Contains(n, StringComparison.OrdinalIgnoreCase))) continue;
+                    return (true, $"{q.Name}: {q.Error}");
+                }
+                return (false, "");
+            }
+            case "quota-stale":
+            {
+                // a reading older than N minutes, for a provider an enabled page still shows: a provider that was switched
+                // off on purpose is not polled, so its old reading is not stale. An error keeps the old UpdatedAt (a failed
+                // refresh), which is exactly the reading that stopped refreshing: it counts here as well as in quota-error.
+                var minutes = r.Value ?? 60;
+                var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var cfg = config.Get();
+                foreach (var q in quotas.Snapshot())
+                {
+                    if (names.Length > 0 && !names.Any(n => q.Id.Contains(n, StringComparison.OrdinalIgnoreCase) || q.Name.Contains(n, StringComparison.OrdinalIgnoreCase))) continue;
+                    if (q.UpdatedAt is not { } updated) continue; // never read: no age yet
+                    if (!cfg.ShowsQuota(q.Id)) continue;
+                    if (now - updated < minutes * 60_000L) continue;
+                    return (true, $"{q.Name}: no update for {Age(now - updated)}");
+                }
+                return (false, "");
+            }
             case "review-requested":
             {
                 var matching = (github.Snapshot()?.ReviewRequests ?? [])

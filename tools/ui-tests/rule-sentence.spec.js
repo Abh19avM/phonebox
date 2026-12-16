@@ -102,6 +102,26 @@ test('the phone battery conditions are offered, default to 20 and 80, and save',
   expect(await savedRule(page)).toMatchObject({ when: 'phone-battery-above', value: 90 });
 });
 
+test('the quota conditions are offered, default to 20% left and 60 min, and read out', async ({ page }) => {
+  const card = (await openRules(page, 'en', [
+    { id: 'q', name: 'Quota', enabled: true, when: 'quota-below', then: 'notify', text: '{detail}', whileActive: false },
+  ])).first();
+  const trigger = card.locator('select').first();
+  await expect(trigger.locator('option[value="quota-below"]')).toHaveText('an AI quota is left at or below');
+  await expect(card.locator('input[type="number"]').first()).toHaveValue('20');
+  await expect(sentence(card)).toHaveText('When an AI quota has 20% or less left, show the notification “{detail}”.');
+
+  await trigger.selectOption('quota-error');
+  await expect(sentence(card)).toHaveText('When an AI quota has an error, show the notification “{detail}”.');
+
+  await trigger.selectOption('quota-stale');
+  await expect(card.locator('input[type="number"]').first()).toHaveValue('60');
+  await expect(sentence(card)).toHaveText('When an AI quota has had no update for 60 min, show the notification “{detail}”.');
+
+  await card.locator('input.grow.technical-input').fill('work');
+  await expect(sentence(card)).toHaveText('When an AI quota has had no update for 60 min (matching work), show the notification “{detail}”.');
+});
+
 test('the sentence and the new labels are translated', async ({ page }) => {
   const card = (await openRules(page, 'de', [
     { id: 'p', name: 'Phone', enabled: true, when: 'phone-battery-below', value: 15, then: 'notify', whileActive: false },
@@ -133,7 +153,7 @@ test('every language has all the sentence strings and the new labels', async ({ 
     const out = [];
     for (const [code, pack] of Object.entries(data)) {
       for (const k of keys) if (!pack.strings?.[k]) out.push(`${code} ${k}`);
-      if (code !== 'en') for (const k of ['the phone battery is at or below', 'the phone battery is at or above', '% (not charging)']) if (!pack.catalog?.[k]) out.push(`${code} ${k}`);
+      if (code !== 'en') for (const k of ['the phone battery is at or below', 'the phone battery is at or above', '% (not charging)', 'an AI quota is left at or below', 'an AI quota has an error', 'an AI quota has not been updated for']) if (!pack.catalog?.[k]) out.push(`${code} ${k}`);
     }
     return { languages: Object.keys(data).length, keys: keys.length, out };
   });

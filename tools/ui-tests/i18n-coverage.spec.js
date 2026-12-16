@@ -203,7 +203,7 @@ test('settings.html keeps no English literal in a position that reaches the scre
     'an app is in front', 'the microphone is in use', 'the camera is in use', 'a calendar event is on', 'a calendar event starts in',
     'OBS is recording or streaming', 'the CPU is busy', 'the CPU temperature is above',
     'the phone battery temperature is above', 'the phone battery is at or below', 'the phone battery is at or above', 'I am away from the PC', 'it is between',
-    'a pushed value', 'an AI quota is above', 'a GitHub review is requested', 'CI fails on my pull request',
+    'a pushed value', 'an AI quota is above', 'an AI quota is left at or below', 'an AI quota has an error', 'an AI quota has not been updated for', 'a GitHub review is requested', 'CI fails on my pull request',
     'a device battery is below', 'the network is slow', 'a website is down', 'a Trello card is due (today or overdue)', 'there is unread mail', 'always (use the days and hours below)',
     'show the page', 'show a notification', 'push a value', 'run a shortcut',
     'Control Deck',
