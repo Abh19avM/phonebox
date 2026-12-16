@@ -39,6 +39,10 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
     private Task? _worker;
     private long _droppedCount;
     private long _seenVersion = long.MinValue;
+    private long _completedVersion = long.MinValue;
+
+    /// <summary>The settings version the worker's latest finished round had seen; tests wait on it instead of a guessed delay.</summary>
+    internal long CompletedVersion => Interlocked.Read(ref _completedVersion);
 
     public ComputerNotifications(ConfigStore config, PushStore push, ILogger<ComputerNotifications> log)
     {
@@ -97,6 +101,7 @@ public sealed class ComputerNotifications : IHostedService, IDisposable
                     Discard();
                 }
 
+                Interlocked.Exchange(ref _completedVersion, version);
                 await Task.Delay(delay, _stop?.Token ?? CancellationToken.None);
             }
         }
