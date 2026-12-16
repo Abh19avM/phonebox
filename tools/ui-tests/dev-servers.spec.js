@@ -94,6 +94,27 @@ test('a stop reads Stopping until the agent no longer reports the server running
   await expect(box.locator('.dev-row').first()).toContainText('Stopped');
 });
 
+test('a stop the agent never confirms reads Stopping for ten seconds, then the server can be stopped again', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  const box = await show(page, { layout: 'list' });
+  await reportStates(page, { web: 'Running' });
+  // From here only runFor moves the time, so an assertion that waits and retries cannot carry it past the ten seconds.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const row = box.locator('.dev-row').first();
+  const stop = box.getByRole('button', { name: 'Stop Web dev server' });
+  await stop.click();
+  await expect(row).toContainText('Stopping');
+  await page.clock.runFor(8_000);
+  await expect(row).toContainText('Stopping');
+  await expect(stop).toBeDisabled();
+  // past the ten seconds the agent's own word counts again: still running, so Stop is offered once more
+  await page.clock.runFor(3_000);
+  await expect(row).toContainText('Running');
+  await expect(stop).toBeEnabled();
+  await stop.click();
+  await expect(row).toContainText('Stopping');
+});
+
 test('custom card colours tint the cards only in the cards layout with the option on', async ({ page }) => {
   let box = await show(page, { customColors: true, runningColor: '#a855f7', stoppedColor: '#3b82f6' });
   await expect(box).toHaveClass(/dev-custom/);
