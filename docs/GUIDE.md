@@ -697,6 +697,8 @@ section.
   swiping, the dots, the overview, page rotation and the pages chosen per phone under **Phones**; rules, webhooks, a
   macro's `page:` step and a Page buttons widget that has it ticked can still open it. PhoneBox apps from before this
   show a sub page as an ordinary page.
+  In the **Pages** list, sub pages sit together under **Sub pages**, each with the key that opens it or a warning when none
+  does. Click the heading to fold or unfold them; with more than three they start folded.
 - **Webhooks**: the webhook key, copy-paste examples, test buttons and the values pushed so far.
 - **General**: weather location search, the temperature unit (°C or °F) and the forecast model; calendars (ICS links from Google, Outlook or iCloud), Home Assistant, OBS, [MQTT](MQTT.md), [Bambu Lab printers](BAMBU.md), [Klipper printers](KLIPPER.md), [OctoPrint printers](OCTOPRINT.md), [Website status](WEBSITES.md), [Jellyfin](JELLYFIN.md), [Trello](TRELLO.md), [Mail](MAIL.md) and [Gitea](GITEA.md)
   connections; night mode, with an optional flashlight icon on the night screen (the phone's flash, or a white screen when
