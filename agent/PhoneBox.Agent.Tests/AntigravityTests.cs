@@ -921,6 +921,39 @@ public sealed class AntigravityTests
     }
 
     [Fact]
+    public void TheNewerSignInNameIsCheckedToo()
+    {
+        // agy 1.5.31 keeps its sign-in as "gemini:antigravity-unified" (#1799): the same service:user form
+        Assert.Equal("gemini:antigravity-unified", QuotaMonitor.AntigravityUnifiedCredentialTarget);
+        Assert.Equal("{'service': 'gemini', 'username': 'antigravity-unified'}", QuotaMonitor.AntigravityUnifiedSecretServiceQuery);
+    }
+
+    [Fact]
+    public async Task AnUnavailableReadSaysWhyWithoutQuotingOutput()
+    {
+        var read = await QuotaMonitor.ReadAntigravityCliOutcomeAsync("agy", CancellationToken.None, (start, _, _) =>
+            Task.FromResult(start.ArgumentList.Contains("--version")
+                ? new ToolProcess.Result(0, "1.5.31", "")
+                : new ToolProcess.Result(3, "secret-looking text", "")), signedIn: true);
+        Assert.Equal(QuotaMonitor.AntigravityCliOutcome.Unavailable, read.Outcome);
+        Assert.Equal("usage exited with 3", read.Why);
+    }
+
+    [Theory]
+    [InlineData("{\"status\":\"ERROR\",\"command\":{\"name\":\"private-marker\"}}", "usage reply status was not SUCCESS")]
+    [InlineData("{\"status\":\"SUCCESS\",\"command\":{\"name\":\"private-marker\"}}", "usage reply command was not usage")]
+    public async Task AnInvalidReplyEnvelopeGivesAFixedReasonNeverItsText(string reply, string why)
+    {
+        var read = await QuotaMonitor.ReadAntigravityCliOutcomeAsync("agy", CancellationToken.None, (start, _, _) =>
+            Task.FromResult(start.ArgumentList.Contains("--version")
+                ? new ToolProcess.Result(0, "1.5.31", "")
+                : new ToolProcess.Result(0, reply, "")), signedIn: true);
+        Assert.Equal(QuotaMonitor.AntigravityCliOutcome.Unavailable, read.Outcome);
+        Assert.Equal(why, read.Why);
+        Assert.DoesNotContain("private-marker", read.Why);
+    }
+
+    [Fact]
     public async Task NoStoredSignInIsNotSignedInWithoutRunningAgy()
     {
         // an unsigned agy opens a browser sign-in on Windows (#861): it is not started at all

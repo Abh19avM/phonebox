@@ -61,7 +61,8 @@ public sealed partial class QuotaMonitor
 
     internal enum AntigravityCliOutcome { Ok, AuthRequired, Unavailable }
 
-    internal readonly record struct AntigravityCliRead(AntigravityCliOutcome Outcome, QuotaProvider? Provider);
+    /// <summary><paramref name="Why"/> is a short, content-free reason for the log (exit codes and reply shape only, never output text).</summary>
+    internal readonly record struct AntigravityCliRead(AntigravityCliOutcome Outcome, QuotaProvider? Provider, string? Why = null);
 
     internal readonly record struct AntigravityUsageRun(bool AuthRequired, ToolProcess.Result? Result);
 
@@ -197,9 +198,10 @@ public sealed partial class QuotaMonitor
             // asked again only after AntigravityCliRetryMs, while the app's own server is still read on every refresh
             _antigravityCliFailedAt = clock();
             _antigravityNeedsSignIn = cliRead.Outcome == AntigravityCliOutcome.AuthRequired;
-            log.LogInformation(_antigravityNeedsSignIn
-                ? "Antigravity CLI needs sign-in: asked again in 30 minutes"
-                : "Antigravity CLI gave no quota (not signed in?): asked again in 30 minutes");
+            if (_antigravityNeedsSignIn)
+                log.LogInformation("Antigravity CLI needs sign-in: asked again in 30 minutes");
+            else
+                log.LogInformation("Antigravity CLI gave no quota ({Why}): asked again in 30 minutes", cliRead.Why ?? "no reason recorded");
         }
 
         if (endpoints.Length == 0 && cli is null)
@@ -299,6 +301,13 @@ public sealed partial class QuotaMonitor
     internal const string AntigravityCredentialTarget = "gemini:antigravity";
 
     /// <summary>
+    /// The newer agy keeps its sign-in under <c>gemini:antigravity-unified</c> instead (seen with 1.5.31, #1799): with only
+    /// the first target checked, a signed-in agy looked "unknown" and was run as a remote SSH session, which skips the
+    /// keyring and fails to find the sign-in.
+    /// </summary>
+    internal const string AntigravityUnifiedCredentialTarget = "gemini:antigravity-unified";
+
+    /// <summary>
     /// Whether agy is known to have a sign-in in the system keyring, checked by its presence only, never its secret:
     /// on Windows, whether Credential Manager holds <see cref="AntigravityCredentialTarget"/> (the secret is freed
     /// unread); on Linux, whether the Secret Service holds an unlocked item for it (#1049). Null when that can't be told
@@ -311,9 +320,13 @@ public sealed partial class QuotaMonitor
         if (!OperatingSystem.IsWindows()) return null;
         try
         {
-            if (!CredReadW(AntigravityCredentialTarget, 1 /* CRED_TYPE_GENERIC */, 0, out var credential)) return null;
-            CredFree(credential);
-            return true;
+            foreach (var target in new[] { AntigravityCredentialTarget, AntigravityUnifiedCredentialTarget })
+            {
+                if (!CredReadW(target, 1 /* CRED_TYPE_GENERIC */, 0, out var credential)) continue;
+                CredFree(credential);
+                return true;
+            }
+            return null;
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
@@ -324,6 +337,9 @@ public sealed partial class QuotaMonitor
     /// </summary>
     internal const string AntigravitySecretServiceQuery = "{'service': 'gemini', 'username': 'antigravity'}";
 
+    /// <summary>The same attributes for the newer sign-in name, <see cref="AntigravityUnifiedCredentialTarget"/> (#1799).</summary>
+    internal const string AntigravityUnifiedSecretServiceQuery = "{'service': 'gemini', 'username': 'antigravity-unified'}";
+
     /// <summary>
     /// Asks the Secret Service over D-Bus (<c>gdbus</c>) which items match <see cref="AntigravitySecretServiceQuery"/>.
     /// <c>SearchItems</c> answers with item paths only, so no secret is read. Only an unlocked item counts: agy run with
@@ -333,17 +349,21 @@ public sealed partial class QuotaMonitor
     {
         var gdbus = ToolProcess.Find("gdbus");
         if (gdbus is null) return null;
-        var start = new ProcessStartInfo(gdbus);
-        foreach (var arg in new[] { "call", "--session", "--dest", "org.freedesktop.secrets",
-                     "--object-path", "/org/freedesktop/secrets",
-                     "--method", "org.freedesktop.Secret.Service.SearchItems", AntigravitySecretServiceQuery })
-            start.ArgumentList.Add(arg);
-        try
+        foreach (var query in new[] { AntigravitySecretServiceQuery, AntigravityUnifiedSecretServiceQuery })
         {
-            var result = await ToolProcess.RunAsync(start, TimeSpan.FromSeconds(3), ct, stdin: "");
-            return result.ExitCode == 0 ? UnlockedSecretServiceItem(result.Output) : null;
+            var start = new ProcessStartInfo(gdbus);
+            foreach (var arg in new[] { "call", "--session", "--dest", "org.freedesktop.secrets",
+                         "--object-path", "/org/freedesktop/secrets",
+                         "--method", "org.freedesktop.Secret.Service.SearchItems", query })
+                start.ArgumentList.Add(arg);
+            try
+            {
+                var result = await ToolProcess.RunAsync(start, TimeSpan.FromSeconds(3), ct, stdin: "");
+                if (result.ExitCode == 0 && UnlockedSecretServiceItem(result.Output) == true) return true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { return null; }
+        return null;
     }
 
     /// <summary>
@@ -408,7 +428,8 @@ public sealed partial class QuotaMonitor
             return new AntigravityCliRead(AntigravityCliOutcome.AuthRequired, null);
         if (version.ExitCode != 0 || !Version.TryParse(version.Output.Trim().TrimStart('v'), out var parsed)
             || parsed < new Version(1, 1, 11))
-            return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null);
+            return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null,
+                version.ExitCode != 0 ? $"--version exited with {version.ExitCode}" : "--version gave no usable version");
 
         // agy 1.5.22 added a `usage` subcommand that reads the quota without starting a conversation and never goes
         // through print mode. With agy 1.5.30 the print-mode `/usage` reply held no quota the agent could read, while
@@ -440,18 +461,18 @@ public sealed partial class QuotaMonitor
                 IsAntigravityAuthPrompt(result.Output, allowJson: true) || IsAntigravityAuthPrompt(result.Error, allowJson: true)
                     ? AntigravityCliOutcome.AuthRequired
                     : AntigravityCliOutcome.Unavailable,
-                null);
+                null, $"usage exited with {result.ExitCode}");
         if (result.Output.Length > 1 << 20)
-            return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null);
+            return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null, "usage reply too large");
         using var doc = JsonDocument.Parse(result.Output);
         if (Str(doc.RootElement, "status") != "SUCCESS" || Str(AntigravityProp(doc.RootElement, "command"), "name") != "usage")
             return new AntigravityCliRead(
                 Str(doc.RootElement, "status") != "SUCCESS" && IsAntigravityAuthPrompt(result.Output, allowJson: true)
                     ? AntigravityCliOutcome.AuthRequired
                     : AntigravityCliOutcome.Unavailable,
-                null);
+                null, Str(doc.RootElement, "status") != "SUCCESS" ? "usage reply status was not SUCCESS" : "usage reply command was not usage");
         // a usage reply without a quota in use (none, or all paused)
-        return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null);
+        return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null, "usage reply held no measurable bucket");
     }
 
     /// <summary>The first agy version with the <c>usage</c> subcommand (its changelog, 1.5.22).</summary>
