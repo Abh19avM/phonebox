@@ -6,6 +6,8 @@ Status: agreed direction for the quota series ([#1711](https://github.com/ersink
 [#1744](https://github.com/ersinkoc/phonebox/pull/1744)). Not built yet; the steps in section 7 build it. The fixes
 already requested in those reviews stay requested; this only changes where the code lands.
 
+Progress: step 1 (#1711) and the `layout` option of step 5 (#1716) are merged; #1716 went in before #1717, which it does not depend on.
+
 ### 1. What is wrong today
 
 - **One reader per provider, copied.** `QuotaMonitor.Zai.cs`, `.Ollama.cs`, `.MiniMax.cs`, `.Grok.cs`, `.Vibe.cs` and
