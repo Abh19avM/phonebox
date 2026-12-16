@@ -329,6 +329,9 @@ internal static partial class FeedParser
 {
     private const int MaxTitle = 300;
 
+    // .NET reads feeds in legacy encodings (windows-1251 and others) only with this provider
+    static FeedParser() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
     internal static List<FeedItem> Parse(byte[] xml, Uri baseUri, string feedKey, int max)
     {
         var settings = new XmlReaderSettings
