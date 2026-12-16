@@ -56,4 +56,10 @@
     <string name="no_clock_app">Nenašla se žádná aplikace hodin</string>
     <string name="safe_graphics_on">PhoneBox spadl dvakrát během 15 minut, pravděpodobně kvůli grafickému ovladači tohoto telefonu. Nyní používá bezpečnou grafiku (bez rozostření a efektů skla). Změnit to můžete v přehledu stránek v části Grafika.</string>
     <string name="conn_direct_wifi_standby">Uspat displej, když agent přestane odpovídat přes Wi-Fi</string>
+    <string name="bridge_players_title">Pořadí přehrávačů</string>
+    <string name="bridge_players_help">Zvolte pořadí ikon přehrávačů zobrazených v Právě hraje. Ikonu můžete také podržet a přetáhnout přímo na panelu.</string>
+    <string name="bridge_players_empty">V tomto telefonu nebyly nalezeny žádné přehrávače médií.</string>
+    <string name="bridge_players_reset">Obnovit pořadí</string>
+    <string name="bridge_players_up">Posunout %1$s nahoru</string>
+    <string name="bridge_players_down">Posunout %1$s dolů</string>
 </resources>

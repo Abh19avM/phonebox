@@ -89,7 +89,7 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'buzzAtStrength', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setPcLook', 'setBrightness', 'setHomeScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
+  'setPinned', 'setVolumeKeys', 'graphics', 'setGraphics', 'setStandby', 'setHostLocked', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'openPhoneMedia', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneMediaPlayers', 'phoneMediaPlayerIcon', 'selectPhoneMediaPlayer', 'openPhoneMediaPlayer', 'setPhoneMediaPlayerOrder', 'phoneQueue', 'phoneQueuePlay', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
   'phoneApps', 'launchApp', 'updateApp', 'postHaVoice', 'cancelHaVoice', 'speakHaVoice', 'stopHaVoice', 'systemTheme', 'pluginRecovery'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
@@ -1532,11 +1532,12 @@ export function effectiveMedia(fromAgentState, fresh = true) {
   return r.media;
 }
 export const phoneMediaControl = (action, ms) => { try { return !!bridge?.phoneMediaControl?.(action, ms || 0); } catch (_) { return false; } };
-let phonePlayersAt = -1e9, phonePlayersNow = [];
+let phonePlayersAt = -1e9, phonePlayersNow = [], phonePlayersRead = false;
 const phonePlayerIcons = new Map();
 export const phoneMediaPlayers = () => {
   const now = performance.now();
   if (now - phonePlayersAt < 3000 && now >= phonePlayersAt) return phonePlayersNow;
+  phonePlayersRead = true;
   try {
     const j = bridge?.phoneMediaPlayers?.();
     const parsed = j ? JSON.parse(j) : [];
@@ -1545,6 +1546,13 @@ export const phoneMediaPlayers = () => {
   phonePlayersAt = now;
   return phonePlayersNow;
 };
+function refreshPhonePlayersOnWake() {
+  if (!phonePlayersRead || !bridge?.phoneMediaPlayers) return;
+  const sig = (list) => list.map((p) => `${p.pkg}:${p.name || ''}:${p.playing ? 1 : 0}:${p.paused ? 1 : 0}:${p.selected ? 1 : 0}:${p.pinned ? 1 : 0}`).join('\n');
+  const prev = sig(phonePlayersNow);
+  phonePlayersAt = -1e9;
+  if (sig(phoneMediaPlayers()) !== prev) emit('state');
+}
 export const phoneMediaPlayerIcon = (pkg) => {
   if (!pkg) return '';
   if (phonePlayerIcons.has(pkg)) return phonePlayerIcons.get(pkg);
@@ -1559,6 +1567,17 @@ export const selectPhoneMediaPlayer = (pkg) => {
 };
 export const openPhoneMediaPlayer = (pkg = '') => {
   try { return !!bridge?.openPhoneMediaPlayer?.(pkg || ''); } catch (_) { return false; }
+};
+export const setPhoneMediaPlayerOrder = (pkgs) => {
+  if (!Array.isArray(pkgs) || !pkgs.length) return false;
+  const clean = pkgs.filter((p) => typeof p === 'string' && p.length > 0);
+  if (!clean.length) return false;
+  const byPkg = new Map(phonePlayersNow.map((p) => [p.pkg, p]));
+  const reordered = clean.map((pkg) => byPkg.get(pkg)).filter(Boolean);
+  for (const p of phonePlayersNow) if (!clean.includes(p.pkg)) reordered.push(p);
+  if (reordered.length) phonePlayersNow = reordered;
+  phonePlayersAt = -1e9;
+  try { return !!bridge?.setPhoneMediaPlayerOrder?.(clean.join(',')); } catch (_) { return false; }
 };
 // the volume row follows the song shown: the phone's own media volume for the phone's song, the computer's otherwise
 // a bridge call every second the widget redraws would be wasteful: the reading is kept for a few seconds, and dropped when the panel changes it
@@ -3952,7 +3971,7 @@ pager.addEventListener('touchstart', (e) => {
 }, { passive: true });
 
 // the last place the finger was seen, for a swipe whose end comes as a touchcancel (#651)
-const heldDrag = () => !!volDragging || !!pager.querySelector('.bar.scrubbing');
+const heldDrag = () => !!volDragging || !!pager.querySelector('.bar.scrubbing, .m-phone-players.reordering');
 pager.addEventListener('touchmove', (e) => {
   if (!swipeTracking || e.touches.length !== 1) return;
   if (heldDrag()) { swipeTracking = false; return; } // a scrub or a volume drag armed under this finger: no wrap
@@ -5097,6 +5116,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // what the paused panel skipped is fetched at once, not at the next interval
 function wokeUp() {
+  refreshPhonePlayersOnWake();
   if (!online) return;
   loadConfig(); loadPush(); loadApprovals();
   watchMedia(true);

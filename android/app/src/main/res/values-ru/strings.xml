@@ -56,4 +56,10 @@
     <string name="no_clock_app">Приложение «Часы» не найдено</string>
     <string name="safe_graphics_on">PhoneBox аварийно закрылся дважды за 15 минут, вероятно из-за графического драйвера этого телефона. Теперь используется безопасная графика (без размытия и эффектов стекла). Это можно изменить в разделе «Графика» в обзоре страниц.</string>
     <string name="conn_direct_wifi_standby">Разрешить выключение экрана, если агент перестал отвечать по Wi-Fi</string>
+    <string name="bridge_players_title">Порядок плееров</string>
+    <string name="bridge_players_help">Выберите порядок значков плееров в «Сейчас играет». Значок также можно удерживать и перетаскивать прямо на панели.</string>
+    <string name="bridge_players_empty">На этом телефоне не найдено медиаплееров.</string>
+    <string name="bridge_players_reset">Сбросить порядок</string>
+    <string name="bridge_players_up">Переместить %1$s выше</string>
+    <string name="bridge_players_down">Переместить %1$s ниже</string>
 </resources>

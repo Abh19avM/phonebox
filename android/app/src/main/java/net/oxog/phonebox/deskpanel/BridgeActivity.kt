@@ -38,6 +38,7 @@ class BridgeActivity : Activity() {
     private var lastDot: View? = null
     private lateinit var restrictedHelp: TextView
     private lateinit var appInfoButton: Button
+    private lateinit var playersCard: BridgePlayersCard
     private val handler = Handler(Looper.getMainLooper())
     private val theme by lazy { BridgeTheme(this) }
     private fun dp(v: Int) = theme.dp(v)
@@ -211,11 +212,15 @@ class BridgeActivity : Activity() {
             apps.load()
         }
         // ---- the phone's own music in the panel's Now playing widget (it never leaves the phone)
+        playersCard = BridgePlayersCard(this, theme)
+        playersCard.view.visibility = if (BridgePrefs.phoneMediaEnabled(this)) View.VISIBLE else View.GONE
         val mediaViews = ArrayList<View>().apply {
             add(switchRow(getString(R.string.bridge_media_switch), BridgePrefs.phoneMediaEnabled(this@BridgeActivity)) { on ->
                 BridgePrefs.setPhoneMediaEnabled(this@BridgeActivity, on)
                 BridgeEntryPoints.update(this@BridgeActivity) // the listener shows in the system's Notification access list only now
                 ClipboardService.sync(this@BridgeActivity)    // and the clean-up of a phone whose last switch was just turned off
+                playersCard.view.visibility = if (on) View.VISIBLE else View.GONE
+                if (on) playersCard.load()
             })
             add(label(getString(R.string.bridge_media_help), 13f, mutedColor))
             add(statusRow({ mediaDot = it }, { mediaStatus = it }))
@@ -226,6 +231,7 @@ class BridgeActivity : Activity() {
             }
         }
         add(card(*mediaViews.toTypedArray()), if (mediaOnly) 0 else 12)
+        add(playersCard.view, 12)
         // the scroll view, not the column, keeps clear of the bars: with the padding on the column the cards scroll up under the clock
         val scroll = ScrollView(this).apply { setBackgroundColor(theme.page); isFillViewport = true; addView(column) }
         theme.keepClearOfSystemBars(scroll)
@@ -242,6 +248,7 @@ class BridgeActivity : Activity() {
         // Android may have stopped the service (the Task Manager, an update): opening the screen brings it back
         if (!mediaOnly && BridgePrefs.clipboardEnabled(this) && BridgePrefs.clipboardState == ClipboardState.STOPPED) ClipboardService.sync(this)
         if (!mediaOnly) askForContactsOnce()
+        if (BridgePrefs.phoneMediaEnabled(this)) playersCard.load()
         handler.post(refresh)
     }
 

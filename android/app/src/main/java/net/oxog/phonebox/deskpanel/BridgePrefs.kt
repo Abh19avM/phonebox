@@ -55,6 +55,15 @@ object BridgePrefs {
         prefs(context).edit().putString("phoneMediaPlayer", pkg).apply()
     }
 
+    /** Optional user-defined player order (comma-separated package names); empty uses the default music-first sort. */
+    fun phoneMediaPlayerOrder(context: Context): List<String> =
+        prefs(context).getString("phoneMediaPlayerOrder", "").orEmpty()
+            .split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun setPhoneMediaPlayerOrder(context: Context, pkgs: List<String>) {
+        prefs(context).edit().putString("phoneMediaPlayerOrder", pkgs.joinToString(",")).apply()
+    }
+
     /** Whether the phone has asked for Contacts already: it asks once, and the owner can still allow it in Android's settings. */
     fun askedContacts(context: Context): Boolean = prefs(context).getBoolean("askedContacts", false)
 

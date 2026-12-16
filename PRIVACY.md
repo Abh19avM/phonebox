@@ -452,8 +452,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   saved computer choice keeps the computer's side shown, even when it plays nothing). Its buttons then control that app
   on the phone. The song stays on the phone: it is not sent to the computer,
   stored, or logged, and nothing is read from notifications for it. While it is on, the app also reads the names and
-  icons of the media players installed on the phone and keeps the package name of the pinned one, and a tap on a player
-  starts playback or opens its app; all of it stays on the phone.
+  icons of the media players installed on the phone and keeps the package name of the pinned one and any custom player
+  order you set, and a tap on a player starts playback or opens its app; all of it stays on the phone.
   While it is on, the app also keeps the play queue that app publishes on its media session (each track's title and
   artist, the queue's name and which track plays) and hands it to a **Phone queue** widget while that widget is on
   the panel; a tap on a track asks that app to play it, and only a track in that queue can be asked for. The queue is

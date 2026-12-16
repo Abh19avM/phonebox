@@ -1346,6 +1346,11 @@ class MainActivity : Activity(), SensorEventListener {
         fun openPhoneMediaPlayer(key: String, pkg: String): Boolean =
             ok(key) && phoneMediaOn() && PhoneMediaMonitor.openPlayer(applicationContext, pkg)
 
+        /** Persists the user's preferred order for the phone media player icons (comma-separated package names). */
+        @JavascriptInterface
+        fun setPhoneMediaPlayerOrder(key: String, csv: String): Boolean =
+            ok(key) && phoneMediaOn() && PhoneMediaMonitor.setPlayerOrder(applicationContext, csv)
+
         /** The play queue the phone's music app publishes for the shown song (the Phone queue widget), or "null" with the switch off. */
         @JavascriptInterface
         fun phoneQueue(key: String): String = if (ok(key) && phoneMediaOn()) PhoneMediaMonitor.queue() else "null"

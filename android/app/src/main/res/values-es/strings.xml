@@ -56,4 +56,10 @@
     <string name="no_clock_app">No se encontró ninguna app de reloj</string>
     <string name="safe_graphics_on">PhoneBox se cerró por error dos veces en 15 minutos, probablemente por el controlador gráfico de este teléfono. Ahora usa gráficos seguros (sin desenfoque ni efectos de cristal). Puedes cambiarlo en Gráficos, en la vista general de páginas.</string>
     <string name="conn_direct_wifi_standby">Permitir que la pantalla se apague cuando el agente deje de responder por Wi-Fi</string>
+    <string name="bridge_players_title">Orden de reproductores</string>
+    <string name="bridge_players_help">Elige el orden de los iconos de reproductores en Reproduciendo. También puedes mantener pulsado y arrastrar un icono en el panel.</string>
+    <string name="bridge_players_empty">No se encontraron reproductores multimedia en este teléfono.</string>
+    <string name="bridge_players_reset">Restablecer orden</string>
+    <string name="bridge_players_up">Subir %1$s</string>
+    <string name="bridge_players_down">Bajar %1$s</string>
 </resources>

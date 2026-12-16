@@ -56,4 +56,10 @@
     <string name="no_clock_app">Застосунок «Годинник» не знайдено</string>
     <string name="safe_graphics_on">PhoneBox аварійно закрився двічі за 15 хвилин, імовірно через графічний драйвер цього телефона. Тепер використовується безпечна графіка (без розмиття й ефектів скла). Це можна змінити в розділі «Графіка» в огляді сторінок.</string>
     <string name="conn_direct_wifi_standby">Дозволити вимкнення екрана, коли агент перестає відповідати через Wi-Fi</string>
+    <string name="bridge_players_title">Порядок плеєрів</string>
+    <string name="bridge_players_help">Виберіть порядок значків плеєрів у «Зараз грає». Значок також можна утримувати й перетягувати прямо на панелі.</string>
+    <string name="bridge_players_empty">На цьому телефоні не знайдено медіаплеєрів.</string>
+    <string name="bridge_players_reset">Скинути порядок</string>
+    <string name="bridge_players_up">Перемістити %1$s вище</string>
+    <string name="bridge_players_down">Перемістити %1$s нижче</string>
 </resources>

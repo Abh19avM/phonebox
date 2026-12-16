@@ -56,4 +56,10 @@
     <string name="no_clock_app">Keine Uhr-App gefunden</string>
     <string name="safe_graphics_on">PhoneBox ist innerhalb von 15 Minuten zweimal abgestürzt, wahrscheinlich wegen des Grafiktreibers dieses Telefons. Es verwendet jetzt sichere Grafik (ohne Unschärfe- und Glaseffekte). Das lässt sich in der Seitenübersicht unter Grafik ändern.</string>
     <string name="conn_direct_wifi_standby">Display ausschalten lassen, wenn der Agent über WLAN nicht mehr antwortet</string>
+    <string name="bridge_players_title">Reihenfolge der Player</string>
+    <string name="bridge_players_help">Wählen Sie die Reihenfolge der Player-Symbole unter „Wiedergabe“. Sie können ein Symbol auch direkt im Panel gedrückt halten und ziehen.</string>
+    <string name="bridge_players_empty">Auf diesem Telefon wurden keine Medienplayer gefunden.</string>
+    <string name="bridge_players_reset">Reihenfolge zurücksetzen</string>
+    <string name="bridge_players_up">%1$s nach oben verschieben</string>
+    <string name="bridge_players_down">%1$s nach unten verschieben</string>
 </resources>

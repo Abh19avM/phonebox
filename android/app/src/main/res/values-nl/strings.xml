@@ -56,4 +56,10 @@
     <string name="no_clock_app">Geen klok-app gevonden</string>
     <string name="safe_graphics_on">PhoneBox is binnen 15 minuten twee keer gecrasht, waarschijnlijk door de grafische driver van deze telefoon. Het gebruikt nu veilige graphics (zonder vervaging en glaseffecten). Je kunt dit wijzigen onder Graphics in het paginaoverzicht.</string>
     <string name="conn_direct_wifi_standby">Scherm laten uitgaan als de agent niet meer reageert via wifi</string>
+    <string name="bridge_players_title">Volgorde van spelers</string>
+    <string name="bridge_players_help">Kies de volgorde van de spelerpictogrammen in Nu aan het spelen. Je kunt een pictogram ook ingedrukt houden en slepen op het paneel.</string>
+    <string name="bridge_players_empty">Geen mediaspelers gevonden op deze telefoon.</string>
+    <string name="bridge_players_reset">Volgorde herstellen</string>
+    <string name="bridge_players_up">%1$s omhoog verplaatsen</string>
+    <string name="bridge_players_down">%1$s omlaag verplaatsen</string>
 </resources>

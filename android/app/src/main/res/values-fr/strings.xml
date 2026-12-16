@@ -56,4 +56,10 @@
     <string name="no_clock_app">Aucune app d\'horloge trouvée</string>
     <string name="safe_graphics_on">PhoneBox a planté deux fois en 15 minutes, probablement à cause du pilote graphique de ce téléphone. Il utilise maintenant des graphismes sûrs (sans flou ni effets de verre). Vous pouvez le modifier sous Graphismes dans l\'aperçu des pages.</string>
     <string name="conn_direct_wifi_standby">Laisser l’écran s’éteindre quand l’agent ne répond plus en Wi-Fi</string>
+    <string name="bridge_players_title">Ordre des lecteurs</string>
+    <string name="bridge_players_help">Choisissez l’ordre des icônes des lecteurs dans Lecture en cours. Vous pouvez aussi maintenir et faire glisser une icône sur le panneau.</string>
+    <string name="bridge_players_empty">Aucun lecteur multimédia trouvé sur ce téléphone.</string>
+    <string name="bridge_players_reset">Réinitialiser l’ordre</string>
+    <string name="bridge_players_up">Monter %1$s</string>
+    <string name="bridge_players_down">Descendre %1$s</string>
 </resources>

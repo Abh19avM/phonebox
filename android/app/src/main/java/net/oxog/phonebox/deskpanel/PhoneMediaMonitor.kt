@@ -73,6 +73,7 @@ object PhoneMediaMonitor {
     private val playerCacheGate = Any()
     @Volatile private var cachedPlayerPkgs: List<String> = emptyList()
     @Volatile private var playersCachedAt = 0L
+    private var playerOrderGen = 0L
     private var playSeq = 0
     private var activeBrowser: MediaBrowser? = null
     private var pendingReturn: Runnable? = null
@@ -466,6 +467,45 @@ object PhoneMediaMonitor {
         return true
     }
 
+    /** Discovered media players on this phone in their current display order as `(packageName, label)` pairs. */
+    fun discoveredPlayers(app: Context): List<Pair<String, String>> {
+        val ctx = app.applicationContext
+        return discoverPackages(ctx).map { pkg -> pkg to label(ctx, pkg) }
+    }
+
+    /** Saves a user-defined player icon order (comma-separated package names) restricted to discovered players. */
+    fun setPlayerOrder(app: Context, csv: String): Boolean {
+        val ctx = app.applicationContext
+        val allowed = discoverPackages(ctx).toHashSet()
+        val pkgs = PhoneMediaModel.parsePlayerOrder(csv, ctx.packageName) { PhoneAppRules.isPackageName(it) && it in allowed }
+        return setPlayerOrder(ctx, pkgs)
+    }
+
+    /** Saves a user-defined player icon order and refreshes the player list cache. */
+    fun setPlayerOrder(app: Context, pkgs: List<String>): Boolean {
+        val ctx = app.applicationContext
+        val clean = pkgs.filter { PhoneAppRules.isPackageName(it) && it != ctx.packageName }.distinct()
+        if (clean.isEmpty()) return false
+        synchronized(playerCacheGate) {
+            BridgePrefs.setPhoneMediaPlayerOrder(ctx, clean)
+            playerOrderGen++
+            playersCachedAt = 0L
+            cachedPlayerPkgs = emptyList()
+        }
+        return true
+    }
+
+    /** Restores the default automatic player order (music apps alphabetically, video apps last). */
+    fun resetPlayerOrder(app: Context) {
+        val ctx = app.applicationContext
+        synchronized(playerCacheGate) {
+            BridgePrefs.setPhoneMediaPlayerOrder(ctx, emptyList())
+            playerOrderGen++
+            playersCachedAt = 0L
+            cachedPlayerPkgs = emptyList()
+        }
+    }
+
     /** Opens [pkg] (or the currently selected phone player) so the user can pick a playlist, returning to PhoneBox once a new track starts playing. */
     fun openPlayer(app: Context, pkg: String): Boolean {
         val ctx = app.applicationContext
@@ -499,10 +539,10 @@ object PhoneMediaMonitor {
         val now = SystemClock.elapsedRealtime()
         val sessionPkgs = held.map { it.controller.packageName }.filter { isLaunchablePlayer(app, it) }
         val pinned = BridgePrefs.phoneMediaPlayer(app).takeIf { isLaunchablePlayer(app, it) }
-        val cached = synchronized(playerCacheGate) {
+        val (gen, cached) = synchronized(playerCacheGate) {
             val needsRefresh = cachedPlayerPkgs.isEmpty() || now - playersCachedAt > PLAYERS_CACHE_MS ||
                 sessionPkgs.any { it !in cachedPlayerPkgs } || (pinned != null && pinned !in cachedPlayerPkgs)
-            if (needsRefresh) null else cachedPlayerPkgs
+            playerOrderGen to if (needsRefresh) null else cachedPlayerPkgs
         }
         if (cached != null) return cached
         val pm = app.packageManager
@@ -520,10 +560,13 @@ object PhoneMediaMonitor {
         found.addAll(sessionPkgs)
         if (pinned != null) found.add(pinned)
         val labelMap = found.associateWith { label(app, it) }
-        val sorted = PhoneMediaModel.sortPackages(found, labelMap)
+        val sorted = PhoneMediaModel.sortPackages(found, labelMap, BridgePrefs.phoneMediaPlayerOrder(app))
         synchronized(playerCacheGate) {
-            cachedPlayerPkgs = sorted
-            playersCachedAt = now
+            // Only publish into the cache if no order change invalidated this generation while discovering.
+            if (gen == playerOrderGen) {
+                cachedPlayerPkgs = sorted
+                playersCachedAt = now
+            }
         }
         return sorted
     }

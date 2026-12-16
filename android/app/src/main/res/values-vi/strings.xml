@@ -58,4 +58,10 @@
     <string name="no_clock_app">Không tìm thấy ứng dụng đồng hồ</string>
     <string name="safe_graphics_on">PhoneBox đã bị sập hai lần trong 15 phút, có thể do trình điều khiển đồ họa của điện thoại này. Giờ ứng dụng dùng đồ họa an toàn (không làm mờ, không hiệu ứng kính). Bạn có thể đổi trong mục Đồ họa ở màn hình tổng quan trang.</string>
     <string name="conn_direct_wifi_standby">Cho phép tắt màn hình khi tác nhân ngừng phản hồi qua Wi-Fi</string>
+    <string name="bridge_players_title">Thứ tự trình phát</string>
+    <string name="bridge_players_help">Chọn thứ tự các biểu tượng trình phát hiển thị trong Đang phát. Bạn cũng có thể nhấn giữ và kéo biểu tượng trực tiếp trên bảng.</string>
+    <string name="bridge_players_empty">Không tìm thấy trình phát phương tiện nào trên điện thoại này.</string>
+    <string name="bridge_players_reset">Đặt lại thứ tự</string>
+    <string name="bridge_players_up">Di chuyển %1$s lên</string>
+    <string name="bridge_players_down">Di chuyển %1$s xuống</string>
 </resources>

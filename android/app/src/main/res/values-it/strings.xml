@@ -56,4 +56,10 @@
     <string name="no_clock_app">Nessuna app Orologio trovata</string>
     <string name="safe_graphics_on">PhoneBox si è chiuso in modo anomalo due volte in 15 minuti, probabilmente a causa del driver grafico di questo telefono. Ora usa la grafica sicura (senza sfocatura né effetti vetro). Puoi cambiarlo in Grafica nella panoramica delle pagine.</string>
     <string name="conn_direct_wifi_standby">Consenti allo schermo di spegnersi quando l’agente smette di rispondere via Wi-Fi</string>
+    <string name="bridge_players_title">Ordine dei lettori</string>
+    <string name="bridge_players_help">Scegli l’ordine delle icone dei lettori in In riproduzione. Puoi anche tenere premuta e trascinare un’icona sul pannello.</string>
+    <string name="bridge_players_empty">Nessun lettore multimediale trovato su questo telefono.</string>
+    <string name="bridge_players_reset">Ripristina ordine</string>
+    <string name="bridge_players_up">Sposta %1$s in alto</string>
+    <string name="bridge_players_down">Sposta %1$s in basso</string>
 </resources>

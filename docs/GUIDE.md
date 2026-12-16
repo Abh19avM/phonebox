@@ -922,7 +922,9 @@ Share what you copy between the Mac and the phone. It starts with the clipboard.
     briefly if it does not respond within a couple of seconds, returning to the panel once music starts. Tap the pinned
     icon again to unpin it and go back to following whichever phone player is active automatically. Tap the album cover
     to open the active player and browse playlists; PhoneBox returns to the panel as soon as a new track starts playing
-    (returning automatically from another app may need a tap on Android 10 and later).
+    (returning automatically from another app may need a tap on Android 10 and later). To reorder the icons, hold and
+    drag one along the bar (about 300 ms on touch, immediately with a mouse), or use the **Player order** card on the
+    **Phone music** / **Phone bridge** screen (which also has **Reset order**).
 - **The phone's play queue (Android):** with the same switch on, the **Phone queue** widget (Control Deck) lists the
   queue the phone's music app publishes on its media session (Symfonium does, for one), with the playing track marked;
   tap a track to play it. At most 100 tracks around the playing one are shown. Some apps publish no queue, and the

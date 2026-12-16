@@ -191,6 +191,18 @@ fun main() {
             "com.amazon.mp3", "deezer.android.app", "com.spotify.music",
             "com.google.android.apps.youtube.music", "com.google.android.youtube",
         ))
+    check("preferred player order places chosen apps first while keeping the rest sorted",
+        PhoneMediaModel.sortPackages(sampleLabels.keys, sampleLabels, listOf("deezer.android.app")) == listOf(
+            "deezer.android.app", "com.amazon.mp3", "com.spotify.music",
+            "com.google.android.apps.youtube.music", "com.google.android.youtube",
+        ))
+    check("parsePlayerOrder trims, deduplicates, drops own package and invalid names",
+        PhoneMediaModel.parsePlayerOrder(" deezer.android.app , $OWN , bad pkg , com.spotify.music , deezer.android.app ", OWN) {
+            it.matches(Regex("[a-zA-Z0-9._]+")) && it.contains('.')
+        } == listOf("deezer.android.app", "com.spotify.music"))
+    check("parsePlayerOrder handles null or empty input",
+        PhoneMediaModel.parsePlayerOrder(null, OWN) { true }.isEmpty() &&
+            PhoneMediaModel.parsePlayerOrder(" , ", OWN) { true }.isEmpty())
 
     println("$passed phone media checks passed")
 }

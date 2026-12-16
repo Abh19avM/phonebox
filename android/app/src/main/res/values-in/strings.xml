@@ -56,4 +56,10 @@
     <string name="no_clock_app">Aplikasi jam tidak ditemukan</string>
     <string name="safe_graphics_on">PhoneBox mogok dua kali dalam 15 menit, kemungkinan karena driver grafis ponsel ini. Sekarang aplikasi memakai grafis aman (tanpa efek buram dan kaca). Anda dapat mengubahnya di Grafis pada ringkasan halaman.</string>
     <string name="conn_direct_wifi_standby">Izinkan layar tidur saat agen berhenti merespons melalui Wi-Fi</string>
+    <string name="bridge_players_title">Urutan pemutar</string>
+    <string name="bridge_players_help">Pilih urutan ikon pemutar yang ditampilkan di Sedang diputar. Anda juga dapat menahan dan menyeret ikon langsung di panel.</string>
+    <string name="bridge_players_empty">Tidak ada pemutar media yang ditemukan di ponsel ini.</string>
+    <string name="bridge_players_reset">Setel ulang urutan</string>
+    <string name="bridge_players_up">Pindahkan %1$s ke atas</string>
+    <string name="bridge_players_down">Pindahkan %1$s ke bawah</string>
 </resources>

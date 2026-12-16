@@ -77,17 +77,34 @@ object PhoneMediaModel {
         "tv.twitch.android.app",
     )
 
+    private const val MAX_PLAYER_ORDER = 50
+
+    /** Parses and sanitizes a comma-separated list of package names saved from the panel's player bar reorder gesture. */
+    fun parsePlayerOrder(csv: String?, ownPkg: String, validPkg: (String) -> Boolean): List<String> =
+        csv.orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it != ownPkg && validPkg(it) }
+            .distinct()
+            .take(MAX_PLAYER_ORDER)
+
     /**
-     * Orders discovered phone media players alphabetically by label, with general video apps (such as YouTube)
-     * grouped after dedicated music/audio players.
+     * Orders discovered phone media players: explicitly prioritized packages come first in their given order, followed
+     * by music/audio players alphabetically by label, with general video apps (such as YouTube) grouped after music apps.
      */
-    fun sortPackages(packages: Collection<String>, labels: Map<String, String>): List<String> =
-        packages.distinct().sortedWith { a, b ->
+    fun sortPackages(packages: Collection<String>, labels: Map<String, String>, preferredOrder: List<String> = emptyList()): List<String> {
+        val rank = HashMap<String, Int>(preferredOrder.size)
+        preferredOrder.forEachIndexed { i, pkg -> if (pkg !in rank) rank[pkg] = i }
+        return packages.distinct().sortedWith { a, b ->
+            val ra = rank[a] ?: Int.MAX_VALUE
+            val rb = rank[b] ?: Int.MAX_VALUE
+            if (ra != rb) return@sortedWith ra.compareTo(rb)
             val va = if (a in VIDEO_LAST_PACKAGES) 1 else 0
             val vb = if (b in VIDEO_LAST_PACKAGES) 1 else 0
             if (va != vb) return@sortedWith va.compareTo(vb)
             (labels[a] ?: a).compareTo(labels[b] ?: b, ignoreCase = true)
         }
+    }
 
     /**
      * Aggregates playback state per package across all active sessions, so a secondary paused or stopped session

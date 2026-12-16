@@ -56,4 +56,10 @@
     <string name="no_clock_app">未找到时钟应用</string>
     <string name="safe_graphics_on">PhoneBox 在 15 分钟内崩溃了两次，可能是这部手机的图形驱动程序所致。现已改用安全图形（无模糊和玻璃效果）。你可以在页面总览的“图形”中更改。</string>
     <string name="conn_direct_wifi_standby">当代理停止通过 Wi-Fi 响应时允许屏幕休眠</string>
+    <string name="bridge_players_title">播放器顺序</string>
+    <string name="bridge_players_help">选择“正在播放”中显示的播放器图标顺序。您也可以在面板上长按并拖动图标。</string>
+    <string name="bridge_players_empty">未在此手机上找到媒体播放器。</string>
+    <string name="bridge_players_reset">重置顺序</string>
+    <string name="bridge_players_up">将 %1$s 上移</string>
+    <string name="bridge_players_down">将 %1$s 下移</string>
 </resources>

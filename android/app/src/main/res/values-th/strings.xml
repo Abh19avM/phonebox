@@ -56,4 +56,10 @@
     <string name="no_clock_app">ไม่พบแอปนาฬิกา</string>
     <string name="safe_graphics_on">PhoneBox ขัดข้องสองครั้งภายใน 15 นาที ซึ่งอาจเกิดจากไดรเวอร์กราฟิกของโทรศัพท์เครื่องนี้ ตอนนี้แอปใช้กราฟิกแบบปลอดภัย (ไม่มีเอฟเฟกต์เบลอและกระจก) คุณเปลี่ยนได้ที่ «กราฟิก» ในภาพรวมหน้า</string>
     <string name="conn_direct_wifi_standby">อนุญาตให้หน้าจอพักเมื่อเอเจนต์หยุดตอบสนองผ่าน Wi-Fi</string>
+    <string name="bridge_players_title">ลำดับเครื่องเล่น</string>
+    <string name="bridge_players_help">เลือกลำดับไอคอนเครื่องเล่นที่แสดงใน “กำลังเล่น” คุณยังสามารถกดค้างแล้วลากไอคอนบนแผงได้โดยตรง</string>
+    <string name="bridge_players_empty">ไม่พบเครื่องเล่นสื่อบนโทรศัพท์เครื่องนี้</string>
+    <string name="bridge_players_reset">รีเซ็ตลำดับ</string>
+    <string name="bridge_players_up">ย้าย %1$s ขึ้น</string>
+    <string name="bridge_players_down">ย้าย %1$s ลง</string>
 </resources>

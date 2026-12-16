@@ -56,4 +56,10 @@
     <string name="no_clock_app">برنامه ساعتی یافت نشد</string>
     <string name="safe_graphics_on">PhoneBox در ۱۵ دقیقه دو بار از کار افتاد، احتمالاً به‌دلیل درایور گرافیک این گوشی. اکنون از گرافیک ایمن استفاده می‌کند (بدون محو و جلوه شیشه‌ای). می‌توانید آن را در «گرافیک» در نمای کلی صفحه‌ها تغییر دهید.</string>
     <string name="conn_direct_wifi_standby">اجازه به خاموش شدن صفحه وقتی عامل از طریق Wi-Fi پاسخ نمی‌دهد</string>
+    <string name="bridge_players_title">ترتیب پخش‌کننده‌ها</string>
+    <string name="bridge_players_help">ترتیب آیکون پخش‌کننده‌ها در «در حال پخش» را انتخاب کنید. همچنین می‌توانید آیکون را مستقیماً روی پنل نگه دارید و بکشید.</string>
+    <string name="bridge_players_empty">هیچ پخش‌کننده رسانه‌ای روی این گوشی پیدا نشد.</string>
+    <string name="bridge_players_reset">بازنشانی ترتیب</string>
+    <string name="bridge_players_up">انتقال %1$s به بالا</string>
+    <string name="bridge_players_down">انتقال %1$s به پایین</string>
 </resources>

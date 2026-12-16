@@ -56,4 +56,10 @@
     <string name="no_clock_app">시계 앱을 찾을 수 없습니다</string>
     <string name="safe_graphics_on">PhoneBox가 15분 안에 두 번 충돌했습니다. 이 휴대폰의 그래픽 드라이버 때문일 수 있습니다. 이제 안전 그래픽을 사용합니다(흐림 및 유리 효과 없음). 페이지 개요의 그래픽에서 바꿀 수 있습니다.</string>
     <string name="conn_direct_wifi_standby">Wi-Fi에서 에이전트가 응답하지 않으면 화면 꺼짐 허용</string>
+    <string name="bridge_players_title">플레이어 순서</string>
+    <string name="bridge_players_help">‘재생 중’에 표시되는 플레이어 아이콘의 순서를 정합니다. 패널에서 아이콘을 길게 눌러 끌어다 놓을 수도 있습니다.</string>
+    <string name="bridge_players_empty">이 휴대전화에서 미디어 플레이어를 찾지 못했습니다.</string>
+    <string name="bridge_players_reset">순서 초기화</string>
+    <string name="bridge_players_up">%1$s 위로 이동</string>
+    <string name="bridge_players_down">%1$s 아래로 이동</string>
 </resources>

@@ -56,4 +56,10 @@
     <string name="no_clock_app">時計アプリが見つかりません</string>
     <string name="safe_graphics_on">PhoneBox が 15 分以内に 2 回クラッシュしました。この端末のグラフィックドライバーが原因と考えられます。現在はセーフグラフィックス（ぼかしやガラス効果なし）を使用しています。ページ一覧の「グラフィックス」で変更できます。</string>
     <string name="conn_direct_wifi_standby">Wi-Fi 経由でエージェントの応答がなくなったら画面を消灯する</string>
+    <string name="bridge_players_title">プレーヤーの並び順</string>
+    <string name="bridge_players_help">再生中に表示するプレーヤーアイコンの順番を設定します。パネル上でアイコンを長押ししてドラッグすることもできます。</string>
+    <string name="bridge_players_empty">このスマートフォンにメディアプレーヤーが見つかりませんでした。</string>
+    <string name="bridge_players_reset">順番をリセット</string>
+    <string name="bridge_players_up">%1$s を上へ移動</string>
+    <string name="bridge_players_down">%1$s を下へ移動</string>
 </resources>

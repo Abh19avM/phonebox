@@ -56,4 +56,10 @@
     <string name="no_clock_app">Nenhuma app de relógio encontrada</string>
     <string name="safe_graphics_on">O PhoneBox falhou duas vezes em 15 minutos, provavelmente por causa do controlador gráfico deste telemóvel. Agora usa gráficos seguros (sem desfoque nem efeitos de vidro). Pode alterar isto em Gráficos, na vista geral das páginas.</string>
     <string name="conn_direct_wifi_standby">Permitir que o ecrã se desligue quando o agente deixar de responder por Wi-Fi</string>
+    <string name="bridge_players_title">Ordem dos leitores</string>
+    <string name="bridge_players_help">Escolha a ordem dos ícones dos leitores apresentados em A reproduzir. Também pode manter premido e arrastar um ícone no painel.</string>
+    <string name="bridge_players_empty">Nenhum leitor multimédia encontrado neste telemóvel.</string>
+    <string name="bridge_players_reset">Repor ordem</string>
+    <string name="bridge_players_up">Mover %1$s para cima</string>
+    <string name="bridge_players_down">Mover %1$s para baixo</string>
 </resources>

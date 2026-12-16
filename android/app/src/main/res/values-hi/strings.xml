@@ -56,4 +56,10 @@
     <string name="no_clock_app">कोई घड़ी ऐप नहीं मिला</string>
     <string name="safe_graphics_on">PhoneBox 15 मिनट में दो बार क्रैश हुआ, संभवतः इस फ़ोन के ग्राफ़िक्स ड्राइवर की वजह से। अब यह सुरक्षित ग्राफ़िक्स इस्तेमाल करता है (धुंधलापन और कांच के प्रभाव के बिना)। आप इसे पेज अवलोकन में «ग्राफ़िक्स» के तहत बदल सकते हैं।</string>
     <string name="conn_direct_wifi_standby">वाई-फ़ाई पर एजेंट का जवाब बंद होने पर स्क्रीन को सोने दें</string>
+    <string name="bridge_players_title">प्लेयर का क्रम</string>
+    <string name="bridge_players_help">«अभी चल रहा है» में दिखाए जाने वाले प्लेयर आइकनों का क्रम चुनें। आप पैनल पर आइकन को दबाकर खींच भी सकते हैं।</string>
+    <string name="bridge_players_empty">इस फ़ोन पर कोई मीडिया प्लेयर नहीं मिला।</string>
+    <string name="bridge_players_reset">क्रम रीसेट करें</string>
+    <string name="bridge_players_up">%1$s को ऊपर ले जाएँ</string>
+    <string name="bridge_players_down">%1$s को नीचे ले जाएँ</string>
 </resources>
