@@ -356,6 +356,17 @@ used, with the reset time.
 The key is never written to the log or sent to the phone. A pay-as-you-go API key is not a subscription key: the usage
 endpoint refuses it.
 
+**Other accounts of a plan** keep more than one account of the plans that are read with an API key (Z.ai, Ollama Cloud,
+the MiniMax Token Plan). Add them in **Settings › General › AI quotas & CodexBar › Other accounts**: pick the provider,
+name the account (the card reads "Z.ai · work") and paste that account's key. The key is write-only like the provider's
+own key: the page never shows it again; leaving the field untouched keeps the saved key, and clearing it removes the
+key. Every account gets a card of
+its own on the AI quotas widget, next to the card of the provider's own key, and each one is read with its own key,
+its own schedule and its own back-off: an account that is refused or rate limited never stands in for another. A widget
+set to a provider shows every account of that provider. An account without a key gets a card that says so, and nothing
+is asked for it. Like the provider's own key, an account is read only while an enabled page shows that provider's
+quotas. Renaming an account keeps its key; removing the account removes it.
+
 **Command Code quotas** are off by default: tick **Command Code** in **Settings › General › AI quotas & CodexBar** (or pick
 it in a widget). PhoneBox reads the account summary the Command Code app keeps on this computer
 (`%APPDATA%\Command Code\app-state.json` on Windows, `~/Library/Application Support/Command Code/app-state.json` on

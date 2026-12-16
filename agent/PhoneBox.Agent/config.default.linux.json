@@ -105,6 +105,10 @@
   // Z.ai (GLM Coding Plan) quotas: paste an API key (z.ai) in Settings › General › AI quotas & CodexBar, write-only there;
   // without one the agent uses the ZAI_API_KEY environment variable
   "zai": { "apiKey": null },
+  // The other accounts of the plans that are read with an API key (Z.ai, Ollama Cloud, the MiniMax Token Plan): each one
+  // gets a card of its own on the AI quotas widget, next to the card of the provider's own key. The keys are
+  // write-only in Settings, like the keys above.
+  "quotaAccounts": [],
   // MiniMax Token Plan quotas: paste a subscription key in Settings › General › AI quotas & CodexBar, write-only there;
   // without one the agent uses the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site)
   "minimax": { "apiKey": null },

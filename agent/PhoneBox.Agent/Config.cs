@@ -150,6 +150,13 @@ public sealed class AgentConfig
     /// <summary>MiniMax Token Plan quotas: the subscription key is write-only and stays on this computer (MINIMAX_API_KEY is used without one).</summary>
     [JsonPropertyName("minimax")]
     public MiniMaxConfig MiniMax { get; set; } = new();
+    /// <summary>
+    /// The other accounts of the plans that are read with an API key (Z.ai, Ollama Cloud, the MiniMax Token Plan):
+    /// each one gets a card of its own, next to the provider's own card. The keys are write-only and stay on this
+    /// computer.
+    /// </summary>
+    [JsonPropertyName("quotaAccounts")]
+    public QuotaAccount[] QuotaAccounts { get; set; } = [];
     /// <summary>An MQTT broker the agent connects to (off by default). Like the Home Assistant token, none of it goes to the phone.</summary>
     public MqttConfig Mqtt { get; set; } = new();
     /// <summary>Klipper printers on the local network, read through Moonraker (off by default). The phone gets their names and state, never their addresses or API keys.</summary>
@@ -350,7 +357,7 @@ public sealed class AgentConfig
     /// Cline is not in the default provider list, so this stays false until someone picks it.
     /// </summary>
     public bool ShowClineQuota() => Widgets(enabledPagesOnly: true)
-        .Any(w => w.Type is "codexbar" or "quotas" && WidgetIncludesProvider(w, "cline"));
+        .Any(w => w.Type is "codexbar" or "quotas" && ProviderSelected(w, "cline"));
 
     /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Vibe quotas: a Quotas or CodexBar
@@ -359,22 +366,28 @@ public sealed class AgentConfig
     /// </summary>
     public bool ShowVibeQuota() => ShowProviderQuota("vibe");
 
-    private bool ShowProviderQuota(string id) => Widgets(enabledPagesOnly: true)
-        .Any(w => w.Type switch
-        {
-            "codexbar" or "quotas" => WidgetIncludesProvider(w, id),
-            "clock" => w.Bool("status") != false && WidgetIncludesProvider(w, id),
-            "quotaring" => w.Str("provider") == id,
-            _ => false,
-        });
-
-    private bool WidgetIncludesProvider(WidgetConfig w, string id)
+    // A widget shows a provider when its Providers list names the provider or one of its accounts ("zai@work"):
+    // the panel matches the same way (quotaWanted in main.js).
+    private bool ProviderSelected(WidgetConfig w, string id)
     {
         if (w.Opt("providers") is { ValueKind: JsonValueKind.Array } arr)
             // case-sensitive, as the panel compares them: "CODEX" shows no Codex card, so it starts no polling either
-            return arr.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.String && e.GetString() == id);
+            return arr.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.String && ProviderMatches(e.GetString(), id));
         return CodexBar.Providers.Any(p => p == id);
     }
+
+    private static bool ProviderMatches(string? chosen, string id)
+        => chosen == id || (chosen is not null && chosen.StartsWith(id + "@", StringComparison.Ordinal));
+
+    private bool ShowProviderQuota(string id) => Widgets(enabledPagesOnly: true)
+        .Any(w => w.Type switch
+        {
+            "codexbar" or "quotas" => ProviderSelected(w, id),
+            "clock" => w.Bool("status") != false && ProviderSelected(w, id),
+            // a ring set to an account ("zai@work") shows that provider's quota too
+            "quotaring" => ProviderMatches(w.Str("provider"), id),
+            _ => false,
+        });
 }
 
 public sealed class WeatherConfig
@@ -1449,6 +1462,98 @@ public sealed class MiniMaxConfig
     }
 }
 
+/// <summary>
+/// Another account of a plan that is read with an API key: a label for the card and the key itself. The key is
+/// write-only, like the provider's own key: Settings may write it, but never read it back.
+/// </summary>
+public sealed class QuotaAccount
+{
+    /// <summary>The providers whose quota is read with an API key: Z.ai, Ollama Cloud and the MiniMax Token Plan.</summary>
+    public static readonly string[] Providers = ["zai", "ollama", "minimax"];
+
+    /// <summary>How each provider is called on a card.</summary>
+    private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["zai"] = "Z.ai",
+        ["ollama"] = "Ollama",
+        ["minimax"] = "MiniMax",
+    };
+
+    /// <summary>Longest label kept: it is part of the card id (zai@work) that the widgets are set to.</summary>
+    public const int MaxLabel = 20;
+
+    /// <summary>The provider this account belongs to: "zai", "ollama" or "minimax".</summary>
+    public string Provider { get; set; } = "";
+
+    /// <summary>The label on the card: "Z.ai · work".</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>
+    /// The account's own id. It stays with the account when the label changes, so the key stays with it too.
+    /// </summary>
+    public string Id { get; set; } = "";
+
+    /// <summary>The API key of this account.</summary>
+    public string? ApiKey { get; set; }
+
+    /// <summary>How the provider is called on a card.</summary>
+    public static string NameOf(string provider) => Names.TryGetValue(provider, out var known) ? known : provider;
+
+    /// <summary>The account's own identity: the provider and the label, so that a saved key stays with its account.</summary>
+    public string Key() => Provider + "@" + Label;
+}
+
+/// <summary>The other accounts of the plans that are read with an API key.</summary>
+public sealed class QuotaAccountsConfig
+{
+    /// <summary>How many accounts are kept: a few plans, few enough to read quickly.</summary>
+    public const int MaxAccounts = 10;
+
+    /// <summary>The settings page's copy: "apiKeySet" instead of the key of every account.</summary>
+    internal static void Redact(System.Text.Json.Nodes.JsonObject config)
+    {
+        if (config["quotaAccounts"] is not System.Text.Json.Nodes.JsonArray accounts) return;
+        foreach (var account in accounts.OfType<System.Text.Json.Nodes.JsonObject>())
+        {
+            var set = account["apiKey"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var k) && k.Length > 0;
+            account.Remove("apiKey");
+            account["apiKeySet"] = set;
+        }
+    }
+
+    /// <summary>
+    /// A save that leaves an account's key out keeps the stored one: the settings page never had it (the key is
+    /// write-only), so a save without it means "unchanged" and not "removed".
+    /// </summary>
+    internal static bool KeepApiKeys(AgentConfig? proposed, AgentConfig stored)
+    {
+        if (proposed?.QuotaAccounts is not { } accounts || stored.QuotaAccounts is not { } current) return false;
+        var kept = false;
+        var used = new HashSet<QuotaAccount>(); // a stored account gives its key to one row only
+        var saved = current.OfType<QuotaAccount>().ToList();
+        foreach (var account in accounts.OfType<QuotaAccount>())
+        {
+            if (account.ApiKey is not null) continue; // the page sent a key: that one is used
+            // the account's own id first, but only within its provider: a row changed from Z.ai to Ollama must not carry
+            // the Z.ai key along (it would be sent to ollama.com); a label the user changed keeps the key
+            var hasId = !string.IsNullOrEmpty(account.Id);
+            var match = hasId ? saved.FirstOrDefault(c => !used.Contains(c) && !string.IsNullOrEmpty(c.Id)
+                && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(c.Id, account.Id, StringComparison.OrdinalIgnoreCase)) : null;
+            // the label is only a fallback for a row that has no id: a row with an id that did not match is a new row
+            // and must not take the key of another account, which may be renamed in the same save
+            if (match is null && !hasId)
+                match = saved.FirstOrDefault(c => !used.Contains(c) && string.Equals(c.Provider, account.Provider, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(c.Label, account.Label, StringComparison.OrdinalIgnoreCase));
+            if (match?.ApiKey is null) continue;
+            used.Add(match);
+            account.ApiKey = match.ApiKey;
+            kept = true;
+        }
+        return kept;
+    }
+}
+
 public sealed class HomeAssistantConfig
 {
     public string? Url { get; set; }
@@ -1577,6 +1682,7 @@ public sealed partial class ConfigStore(string path)
         kept |= OllamaConfig.KeepApiKey(proposed, current.Ollama);
         kept |= ZaiConfig.KeepApiKey(proposed, current.Zai);
         kept |= MiniMaxConfig.KeepApiKey(proposed, current.MiniMax);
+        kept |= QuotaAccountsConfig.KeepApiKeys(proposed, current);
         kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
         kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
         kept |= OctoPrintConfig.KeepApiKeys(proposed, current.OctoPrint);
@@ -1815,6 +1921,9 @@ public sealed partial class ConfigStore(string path)
         foreach (var r in cfg.Rules ?? [])
             if (r is not null && (RuleConfig.Triggers.Contains(r.When) || RuleCondition.Groups.Contains(r.When)) && RuleProblem(r) is { } ruleProblem)
                 return ruleProblem;
+        // two rows whose labels differ only in case are the same account: Normalize would drop the later one and its key
+        if (DuplicateQuotaLabel(cfg.QuotaAccounts) is { } duplicate)
+            return $"The other accounts have two rows for {QuotaAccount.NameOf((duplicate.Provider ?? "").Trim())} labelled '{duplicate.Label}': give one of them another label";
         var staleIds = Get(force: true).Shortcuts.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         cfg = Normalize(cfg, staleIds);
         foreach (var s in cfg.Shortcuts)
@@ -1848,6 +1957,19 @@ public sealed partial class ConfigStore(string path)
             RefreshLocked();
             cfg.Plugins = _config.Plugins;
             savedVersion = WriteLocked(cfg);
+        }
+        return null;
+    }
+
+    /// <summary>The first account whose provider and label, ignoring case, another row already has; null when all differ.</summary>
+    private static QuotaAccount? DuplicateQuotaLabel(QuotaAccount[]? accounts)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var a in (accounts ?? []).OfType<QuotaAccount>())
+        {
+            var label = (a.Label ?? "").Trim();
+            if (label.Length == 0) continue; // a blank label is given a name of its own in Normalize
+            if (!seen.Add((a.Provider ?? "").Trim() + "@" + label)) return a;
         }
         return null;
     }
@@ -1966,6 +2088,42 @@ public sealed partial class ConfigStore(string path)
             .Select(d => (d, key: d.Label.Length is > 0 and <= ClaudeCredentialDir.MaxLabel && System.IO.Path.IsPathFullyQualified(d.FullPath()) ? d.TryKey() : null))
             .Where(x => x.key is not null && x.key != defaultClaude)
             .DistinctBy(x => x.key).Select(x => x.d).DistinctBy(d => d.Label, StringComparer.OrdinalIgnoreCase).Take(10).ToArray();
+        // the other accounts of the API-key plans: a known provider, a label and a key, each account once
+        var quotaAccounts = (c.QuotaAccounts ?? [])
+            .OfType<QuotaAccount>()
+            .Select(a => new QuotaAccount
+            {
+                Provider = (a.Provider ?? "").Trim().ToLowerInvariant(),
+                Label = (a.Label ?? "").Trim(),
+                Id = (a.Id ?? "").Trim(),
+                ApiKey = string.IsNullOrWhiteSpace(a.ApiKey) ? null : a.ApiKey.Trim(),
+            })
+            .Where(a => QuotaAccount.Providers.Contains(a.Provider))
+            .ToList();
+        // an account without a label is named after its provider, so that its card says what it is
+        foreach (var provider in quotaAccounts.Select(a => a.Provider).Distinct())
+        {
+            var group = quotaAccounts.Where(a => a.Provider == provider).ToList();
+            for (var i = 0; i < group.Count; i++)
+            {
+                var account = group[i];
+                if (account.Label.Length == 0) account.Label = $"{QuotaAccount.NameOf(provider)} {i + 2}";
+                else if (account.Label.Length > QuotaAccount.MaxLabel) account.Label = account.Label[..QuotaAccount.MaxLabel];
+            }
+        }
+        c.QuotaAccounts = quotaAccounts
+            .DistinctBy(a => a.Key(), StringComparer.OrdinalIgnoreCase)
+            .Take(QuotaAccountsConfig.MaxAccounts)
+            .ToArray();
+        // an account that has no id yet gets one, and an id two hand-edited rows share is replaced: an id stays with
+        // the account when its label changes, and a key is never restored onto another row by a shared id
+        var quotaAccountIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var account in c.QuotaAccounts)
+        {
+            if (account.Id.Length > 32) account.Id = account.Id[..32];
+            if (account.Id.Length > 0 && quotaAccountIds.Add(account.Id)) continue;
+            do { account.Id = Guid.NewGuid().ToString("N")[..12]; } while (!quotaAccountIds.Add(account.Id));
+        }
         c.Cursor ??= new();
         c.Batteries ??= new();
         c.Pi ??= new();

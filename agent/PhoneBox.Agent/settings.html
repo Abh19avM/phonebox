@@ -304,8 +304,9 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .console-row textarea { font-family: ui-monospace, Consolas, monospace; }
 .console-dial { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .cdir-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.qacct-row { display: grid; grid-template-columns: 130px 130px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .cal-row input[type=color] { width: 44px; height: 34px; padding: 2px; }
-@media (max-width: 700px) { .cal-row { grid-template-columns: 1fr 44px auto; } .feed-row { grid-template-columns: 1fr 1fr auto; } .cam-row { grid-template-columns: 1fr 80px 80px auto; } .cal-row .cal-url { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 700px) { .cal-row { grid-template-columns: 1fr 44px auto; } .feed-row { grid-template-columns: 1fr 1fr auto; } .cam-row { grid-template-columns: 1fr 80px 80px auto; } .cal-row .cal-url { grid-column: 1 / -1; grid-row: 2; } .qacct-row { grid-template-columns: 1fr 1fr auto; } .qacct-row input[type=password] { grid-column: 1 / -1; grid-row: 2; } }
 
 /* shortcuts */
 .deck { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
@@ -1557,6 +1558,12 @@ codex</pre>
             <button class="btn sm" id="minimaxKeyRemove" data-i18n="s.quotas.minimaxRemoveKey" hidden>Remove the saved key</button></div>
         </div>
         <div class="field" style="margin-top:10px">
+          <label data-i18n="s.quotas.accountsTitle">Other accounts</label>
+          <span class="hint" data-i18n="s.quotas.accountsHint">Z.ai, Ollama and MiniMax can have more than one account. Each one gets a card of its own on the AI quotas widget, next to the card of the provider's own key. The keys are write-only: this page never shows them again, and PhoneBox asks a provider only while an enabled page shows its quotas.</span>
+          <div id="quotaAccountList"></div>
+          <button class="btn sm" id="quotaAccountAdd" data-i18n="s.quotas.addAccount">＋ Add an account</button>
+        </div>
+        <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
         </div>
         <div class="field" style="margin-top:10px">
@@ -1817,6 +1824,7 @@ codex</pre>
 <script src="../panel/locale-zz-page-animations.js"></script>
 <script src="../panel/locale-zz-dev-servers.js"></script>
 <script src="../panel/locale-zz-output-icons.js"></script>
+<script src="../panel/locale-zz-quota-accounts.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -6137,6 +6145,26 @@ $('claudeDirAdd').onclick = () => {
   renderClaudeDirs(); changed();
   $('claudeDirList').querySelector('.cdir-row:last-child input')?.focus();
 };
+// Other accounts of the API-key plans (Z.ai, Ollama, MiniMax): each one gets a card of its own, next to the card of
+// the provider's own key. Blank rows are dropped by the agent when saving.
+const QUOTA_ACCOUNT_PROVIDERS = [['zai', 'Z.ai'], ['ollama', 'Ollama'], ['minimax', 'MiniMax']];
+function renderQuotaAccounts() {
+  const accounts = cfg.quotaAccounts ??= [];
+  $('quotaAccountList').replaceChildren(...accounts.map((a, i) => h('div', { class: 'qacct-row' },
+    h('select', { onchange: (e) => { if (a.provider !== e.target.value) { a.provider = e.target.value; delete a.apiKeySet; delete a.apiKey; changed(); renderQuotaAccounts(); } } },
+      ...QUOTA_ACCOUNT_PROVIDERS.map(([id, name]) => h('option', { value: id, selected: a.provider === id }, name))),
+    h('input', { type: 'text', value: a.label || '', placeholder: 'work', maxlength: '20', oninput: (e) => { a.label = e.target.value; changed(); } }),
+    // the key is write-only: the page never had it, so an untouched field leaves it out and the stored one stays
+    h('input', { type: 'password', value: typeof a.apiKey === 'string' ? a.apiKey : '', placeholder: a.apiKeySet ? '••••••••' : '', autocomplete: 'new-password', spellcheck: 'false',
+      oninput: (e) => { a.apiKey = e.target.value; changed(); } }),
+    h('button', { class: 'btn sm danger', onclick: () => { accounts.splice(i, 1); renderQuotaAccounts(); changed(); } }, t('s.js.remove')))));
+  $('quotaAccountAdd').hidden = accounts.length >= 10;
+}
+$('quotaAccountAdd').onclick = () => {
+  cfg.quotaAccounts.push({ provider: 'zai', label: '', apiKey: '' });
+  renderQuotaAccounts(); changed();
+  $('quotaAccountList').querySelector('.qacct-row:last-child input')?.focus();
+};
 $('calAdd').onclick = () => {
   cfg.calendars ??= [];
   cfg.calendars.push({ name: '', url: '', color: CAL_COLORS[cfg.calendars.length % CAL_COLORS.length] });
@@ -7809,6 +7837,7 @@ function bindForm() {
   renderMinimaxKey();
   renderSlackScopes();
   renderClaudeDirs();
+  renderQuotaAccounts();
   renderBridge();
   renderComputerNotifications();
   renderClaudeAnswers();
