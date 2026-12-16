@@ -67,10 +67,10 @@
   "codexBar": { "providers": ["claude", "codex", "antigravity", "grok", "vibe"], "codexLiveQuota": false },
   // llama-swap (the local LLM router) stats on the phone: its address (empty = off) and the poll interval in seconds
   "llamaSwap": { "url": "", "refreshSeconds": 60 },
-  // Corsair headsets, mice and keyboards, and AULA / AJAZZ wireless keyboards on their 2.4 GHz dongle, on the
-  // Device batteries widget (Windows; off by default): the agent asks their USB receiver, cable or dongle for the
-  // battery level. Settings › General › Device batteries
-  "batteries": { "corsair": false, "sonix": false },
+  // Corsair headsets, mice and keyboards, AULA / AJAZZ wireless keyboards on their 2.4 GHz dongle and Logitech
+  // mice, keyboards and headsets on the Device batteries widget (Windows; off by default): the agent asks their
+  // USB receiver, cable or dongle for the battery level. Settings > General > Device batteries
+  "batteries": { "corsair": false, "sonix": false, "logitech": false },
   // OpenCode permission prompts on the phone: Allow (once or always) and Deny, read from OpenCode's
   // background service on 127.0.0.1. Off by default: set "phoneApprovals": true (or Settings › General) to let
   // the phone answer. "shareSessionTitles" puts the session titles on the phone too.

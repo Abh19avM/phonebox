@@ -1430,6 +1430,10 @@ disconnected and come back, or the receiver has been plugged in again.
 AULA and AJAZZ wireless keyboards (the AULA F108 Pro, the AJAZZ AK820 MAX) can be shown there as well (a second switch
 in the same place, also off by default). Their 2.4 GHz dongle answers on a vendor HID collection: PhoneBox asks it for
 the battery level. Nothing is changed on the keyboard, and it answers only while it is switched to 2.4 GHz mode.
+Logitech wireless mice, keyboards and headsets can be shown there as well (a third switch in the same place, also
+off by default). They answer on their own HID++ 2.0 collection: PhoneBox asks the receiver, or the device on its
+cable, for the battery level and the charging state. Nothing is changed on the device, and G HUB keeps working. A
+mouse that reports only its battery voltage gets a level computed from it, the way the other open-source readers do.
 
 ## Security & privacy
 

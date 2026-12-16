@@ -10,7 +10,7 @@ public sealed record DeviceBattery(string Name, int Level, string Kind, bool? Ch
 /// <summary>
 /// Battery levels of wireless devices: headphones, mice, keyboards, controllers (and a laptop's own battery on Linux).
 ///  - Windows: Bluetooth battery property via SetupAPI (what Settings › Bluetooth shows), Razer USB HID devices and,
-///    when turned on in Settings, Corsair ones.
+///    when turned on in Settings, Corsair and Logitech ones.
 ///  - Windows: SONiX wireless keyboards on their 2.4 GHz dongle (AULA, AJAZZ), when turned on in Settings.
 ///  - Linux: UPower (BlueZ devices, Logitech receivers, the laptop battery).
 ///  - macOS: ioreg (Magic Mouse / Keyboard / Trackpad) and system_profiler (AirPods and other headphones).
@@ -30,9 +30,11 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     private IReadOnlyList<DeviceBattery> _razerDevices = [];
     private IReadOnlyList<DeviceBattery> _corsairDevices = [];
     private IReadOnlyList<DeviceBattery> _sonixDevices = [];
+    private IReadOnlyList<DeviceBattery> _logitechDevices = [];
     private Task? _razerTask;
     private Task? _corsairTask;
     private Task? _sonixTask;
+    private Task? _logitechTask;
 #endif
     private long _lastRequest = NoRequest;
     private long? _readAt;
@@ -42,6 +44,9 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
 
     /// <summary>SONiX keyboards are asked only when Settings says so: reading them sends requests over USB.</summary>
     internal bool SonixEnabled => config?.Get().Batteries.Sonix == true;
+
+    /// <summary>Logitech devices are asked only when Settings says so: reading them sends requests over USB.</summary>
+    internal bool LogitechEnabled => config?.Get().Batteries.Logitech == true;
 
     public IReadOnlyList<DeviceBattery> Snapshot()
     {
@@ -108,6 +113,29 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
                     }, ct);
                 }
 
+                if (!LogitechEnabled)
+                {
+                    lock (_publishLock)
+                    {
+                        _logitechDevices = [];
+                        PublishWindowsDevices();
+                    }
+                }
+                else if (_logitechTask is null || _logitechTask.IsCompleted)
+                {
+                    _logitechTask = Task.Run(() =>
+                    {
+                        var (logitech, error) = WindowsLogitech(() => LogitechEnabled);
+                        if (error is not null) log.LogDebug("batteries (logitech): {Msg}", error);
+                        lock (_publishLock)
+                        {
+                            // turned off while the devices were read: nothing of it is shown
+                            _logitechDevices = LogitechEnabled ? logitech : [];
+                            PublishWindowsDevices();
+                        }
+                    }, ct);
+                }
+
                 if (!CorsairEnabled)
                 {
                     lock (_publishLock)
@@ -146,7 +174,7 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
     // Called under _publishLock. The merge matches by name, so it serves every USB source.
     private void PublishWindowsDevices()
         => _devices = SortDevices(MergeRazerIntoBluetooth(_btDevices,
-            _razerDevices.Concat(_corsairDevices).Concat(_sonixDevices)));
+            _razerDevices.Concat(_corsairDevices).Concat(_sonixDevices).Concat(_logitechDevices)));
 #endif
 
 #if !WINDOWS
