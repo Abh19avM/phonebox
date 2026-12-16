@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Listen to PC audio on Linux: silence the computer speakers (#1727)**: a new option on the Now playing widget's Listen switch, off by default, that mutes the computer's speakers while the phone listens and restores them after. When the capture tools (`pactl`, `parec`) are missing, Listen answers with a clear error and leaves the speakers alone.
+
+- **AI quotas: the other accounts of API-key plans (#1711)**: Settings › AI quotas can hold several accounts per plan read with an API key (Z.ai, Ollama, MiniMax), each shown as its own quota. Keys are write-only, never move to another provider and never fall back to the environment for an extra account.
+
+- **AI quotas and CodexBar: a List layout (#1716)**: a `layout` option on the existing widgets, Cards (default) or List, for many accounts in a small space.
+
 - **Development servers: each server's state and only Start or Stop (#1807)**: every server in the widget shows its state with a coloured dot (not started, starting, running, stopping, stopped with its exit code, failed to start), and the only action offered is the one that state allows. A new **Layout** option picks Cards (the default, so saved widgets keep their look) or List, and cards can take custom running and stopped colours.
 
 - **Now playing: reorder the phone's media players (#1794)**: the bar of the phone's media players can be put in your own order by dragging, with a Reset order button; the order is kept on the panel and nothing is sent to the computer.
