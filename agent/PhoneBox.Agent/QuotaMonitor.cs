@@ -51,8 +51,14 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     // IPv4 first: on networks where IPv6 is advertised but not routable, the default connect fails with
     // "Socket is not connected" instead of falling back, which breaks the quota checks.
     private HttpClient? _httpClient;
-    private HttpClient Http => _httpClient ??= NewHttpClient(HttpHandler
+    private HttpClient Http => _httpClient ??= SharedHttp ?? NewHttpClient(HttpHandler
         ?? new SocketsHttpHandler { ConnectCallback = (ctx, ct) => ConnectIpv4First(ctx.DnsEndPoint, ct) });
+
+    /// <summary>
+    /// The client of the monitor that made this one, for the monitors of the other accounts: one client (and its
+    /// connections) however many accounts come and go, instead of one that nothing disposes for each.
+    /// </summary>
+    internal HttpClient? SharedHttp { get; init; }
 
     /// <summary>For tests: a fake handler instead of the network.</summary>
     internal HttpMessageHandler? HttpHandler { get; init; }
@@ -956,7 +962,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         return false;
     }
 
-    private static string Fingerprint(string token) =>
+    internal static string Fingerprint(string token) =>
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(token)))[..16];
 
     private ClaudeSchedule? ReadClaudeSchedule()

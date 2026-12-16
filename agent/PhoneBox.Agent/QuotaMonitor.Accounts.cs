@@ -36,16 +36,17 @@ public sealed partial class QuotaMonitor
                 // each reader asks its own provider with the key of this account
                 m = a.Provider switch
                 {
-                    "zai" => new QuotaMonitor(log) { HttpHandler = HttpHandler, ZaiKeySource = () => a.ApiKey },
-                    "ollama" => new QuotaMonitor(log) { HttpHandler = HttpHandler, OllamaKeySource = () => a.ApiKey },
+                    "zai" => new QuotaMonitor(log) { HttpHandler = HttpHandler, SharedHttp = Http, ZaiKeySource = () => a.ApiKey },
+                    "ollama" => new QuotaMonitor(log) { HttpHandler = HttpHandler, SharedHttp = Http, OllamaKeySource = () => a.ApiKey },
                     "minimax" => new QuotaMonitor(log)
                     {
                         HttpHandler = HttpHandler,
+                        SharedHttp = Http,
                         MiniMaxKeySource = () => string.IsNullOrWhiteSpace(a.ApiKey)
                             ? null
                             : new MiniMaxQuota.KeyInfo(a.ApiKey.Trim(), false),
                     },
-                    _ => new QuotaMonitor(log) { HttpHandler = HttpHandler },
+                    _ => new QuotaMonitor(log) { HttpHandler = HttpHandler, SharedHttp = Http },
                 };
                 _extraAccounts[key] = m;
                 _extraAccountKeys[key] = a.ApiKey;
@@ -59,6 +60,9 @@ public sealed partial class QuotaMonitor
                 { Id = a.Provider + "@" + a.Label, Name = QuotaAccount.NameOf(a.Provider) + " · " + a.Label });
                 continue;
             }
+            // the settings are read again before each request: an account removed (or given another key) while this pass
+            // was waiting on an earlier one is not asked
+            if (!StillConfigured(a)) continue;
             try { await TickAccountAsync(m, a.Provider, nowMs + clock.ElapsedMilliseconds, ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex) { log.LogWarning("quota ({Provider} {Label}): {Msg}", a.Provider, a.Label, ex.Message); }
@@ -72,6 +76,18 @@ public sealed partial class QuotaMonitor
         }
         _extraAccountView = view;
     }
+
+    /// <summary>
+    /// Whether the saved settings (read from the file, not from the short stat cache) still hold this account with this
+    /// key; always true without settings, as in unit tests. The account counts as the same by its id or by its label: a
+    /// hand-edited row without an id gets a new generated id on every reload, and the exact provider and key are what
+    /// decide that this request may still be sent.
+    /// </summary>
+    private bool StillConfigured(QuotaAccount a) =>
+        config is null || config.GetLive().Config.QuotaAccounts.Any(c =>
+            c.Provider == a.Provider
+            && string.Equals(c.ApiKey, a.ApiKey, StringComparison.Ordinal)
+            && ((a.Id.Length > 0 && c.Id == a.Id) || string.Equals(c.Label, a.Label, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Asks the provider of this account for its quota.</summary>
     private static Task TickAccountAsync(QuotaMonitor m, string provider, long nowMs, CancellationToken ct) => provider switch
