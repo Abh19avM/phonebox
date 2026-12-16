@@ -20,7 +20,7 @@ public sealed partial class QuotaMonitor
         Name = "Ollama",
         DefaultPlan = "Ollama Cloud",
         NoKeyMessage = OllamaNoKeyMessage,
-        Url = OllamaQuota.BalanceUrl,
+        Url = () => OllamaQuota.BalanceUrl,
         HealthyMs = OllamaHealthyMs,
         IsRefused = status => status == System.Net.HttpStatusCode.Unauthorized,
         // 403 is a suspended account in Ollama's docs: say so rather than a bare status code.

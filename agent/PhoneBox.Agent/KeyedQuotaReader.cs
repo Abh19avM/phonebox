@@ -25,8 +25,12 @@ internal sealed record KeyedQuotaSpec
     /// <summary>What a card with no key says (it names the Settings field and the environment variable).</summary>
     public required string NoKeyMessage { get; init; }
 
-    /// <summary>The address that is asked. The key is sent to this host and nowhere else.</summary>
-    public required string Url { get; init; }
+    /// <summary>
+    /// The address that is asked, read at each pass so a provider with more than one site (an international and a China
+    /// one) can pick it from its settings. The key is sent to this host and nowhere else, and a key refused by one site
+    /// is not held back from another (the refusal window counts the address too).
+    /// </summary>
+    public required Func<string> Url { get; init; }
 
     /// <summary>Milliseconds between two checks while the readings come back well (180_000 for three minutes).</summary>
     public required long HealthyMs { get; init; }
@@ -96,7 +100,8 @@ internal sealed class KeyedQuotaReader(KeyedQuotaSpec spec, Func<HttpClient> htt
             return;
         }
 
-        var print = QuotaMonitor.Fingerprint(key);
+        var url = spec.Url();
+        var print = QuotaMonitor.Fingerprint(key + "|" + url);
         if (print == _refused && nowMs - _refusedAt is >= 0 and < RefusedRetryMs)
         {
             _current = Keep(spec.RefusedMessage);
@@ -104,7 +109,7 @@ internal sealed class KeyedQuotaReader(KeyedQuotaSpec spec, Func<HttpClient> htt
             return;
         }
 
-        var (result, retryAfter) = await FetchAsync(key, nowMs, ct);
+        var (result, retryAfter) = await FetchAsync(key, url, nowMs, ct);
         // Retry-After counts from the answer, not from when the request left.
         var answeredMs = nowMs + Math.Max(0, Environment.TickCount64 - started);
         long next;
@@ -137,11 +142,11 @@ internal sealed class KeyedQuotaReader(KeyedQuotaSpec spec, Func<HttpClient> htt
         _nextAt = next;
     }
 
-    private async Task<(Result Result, TimeSpan? RetryAfter)> FetchAsync(string key, long nowMs, CancellationToken ct)
+    private async Task<(Result Result, TimeSpan? RetryAfter)> FetchAsync(string key, string url, long nowMs, CancellationToken ct)
     {
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, spec.Url);
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
             req.Headers.Accept.ParseAdd("application/json");
             spec.Decorate?.Invoke(req);

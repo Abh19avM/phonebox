@@ -20,7 +20,7 @@ public sealed partial class QuotaMonitor
         Name = "Z.ai",
         DefaultPlan = "GLM Coding Plan",
         NoKeyMessage = ZaiNoKeyMessage,
-        Url = ZaiQuota.UsageUrl,
+        Url = () => ZaiQuota.UsageUrl,
         HealthyMs = ZaiHealthyMs,
         Decorate = req => req.Headers.UserAgent.ParseAdd(ZaiQuota.UserAgent),
         Parse = (body, _) => ZaiQuota.Parse(body) is { } r ? new KeyedReading(r.Limits, r.Plan, r.Extra) : null,
