@@ -1290,7 +1290,9 @@ W.codexbar = W.quotas;
 
 W.sessions = {
   needs: ['work', 'tick'],
-  create(box, { o }) {
+  create(box, ctx) {
+    const { o } = ctx;
+    const hideWhenEmpty = emptyHider(ctx);
     // The WorkBuddy light lives in this widget's own header and only exists while WorkBuddy sessions and task
     // progress are both shared. A grey dot would say "nothing to report", not "this is turned off".
     // Nothing is judged before the first work frame, so the dot is hidden until one arrives: a green dot on a phone
@@ -1554,6 +1556,8 @@ W.sessions = {
         // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
         // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
         if (!sessions) { if (light) light.hidden = true; return; }
+        // no session at all is nothing to show (a finished or unknown one is still a session)
+        hideWhenEmpty(sessions.length === 0);
         // The light follows only WorkBuddy's rows and its own prompts (lightOf decides); the headline and the list below
         // keep describing every tool. Written only when the colour changes: the dot is meant to be ignored until it
         // moves, so nothing here may cause a repaint for its own sake. The count is taken here rather than passed in as

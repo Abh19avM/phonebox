@@ -594,13 +594,15 @@ repository shows *Not found, or not public*.
 
 ### Widgets that hide when they have nothing to show
 
-**Synced lyrics**, **Notifications**, **Agenda** and **Next up** have **Hide when there is nothing to show** (off by
-default). While it is on, the widget hides itself when it has nothing to show (a song without lyrics or nothing playing,
-no notification, no event) and comes back by itself, like the Discord bar does outside a voice channel. Its cells go to
+**Synced lyrics**, **Notifications**, **Agenda**, **Next up** and **AI sessions** have a **Hide when ...** switch, worded
+for the widget (off by default). While it is on, the widget hides itself when it has nothing to show (a song without
+lyrics or nothing playing, no notification, no event, no session at all) and comes back by itself, like the Discord bar does outside a voice channel. Its cells go to
 a neighbour, which grows into them and goes back when the widget returns. **When hidden, give its space to** picks
 which: the widget above or below it (the default), or the widget right beside it on its left or on its right, which
 has to lie within the hidden widget's rows. So a Now playing card next to a Lyrics card is half the width with lyrics
 and fills the pair without them. The settings preview keeps the widget in place, so the layout can still be arranged.
+Inside a **Smart Stack** the option does nothing: a widget in a stack is not placed on the page by itself, so there are no
+cells to hand over, and the stack keeps showing it.
 
 ## Synced lyrics
 

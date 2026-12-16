@@ -11,7 +11,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Gizliyken yerini şuna ver",
       "The widget above or below it": "Üstündeki veya altındaki widget",
       "The widget on its left": "Solundaki widget",
-      "The widget on its right": "Sağındaki widget"
+      "The widget on its right": "Sağındaki widget",
+      "Hide when there is no session (the widgets next to it take its place)": "Oturum yokken gizle (yanındaki widget'lar yerini alır)"
     }
   },
   "de": {
@@ -23,7 +24,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Wenn ausgeblendet, den Platz abgeben an",
       "The widget above or below it": "Das Widget darüber oder darunter",
       "The widget on its left": "Das Widget links daneben",
-      "The widget on its right": "Das Widget rechts daneben"
+      "The widget on its right": "Das Widget rechts daneben",
+      "Hide when there is no session (the widgets next to it take its place)": "Ausblenden, wenn es keine Sitzung gibt (die Widgets daneben nehmen den Platz ein)"
     }
   },
   "fr": {
@@ -35,7 +37,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Une fois masqué, donner sa place à",
       "The widget above or below it": "Le widget au-dessus ou en dessous",
       "The widget on its left": "Le widget à sa gauche",
-      "The widget on its right": "Le widget à sa droite"
+      "The widget on its right": "Le widget à sa droite",
+      "Hide when there is no session (the widgets next to it take its place)": "Masquer quand il n'y a aucune session (les widgets voisins prennent sa place)"
     }
   },
   "es": {
@@ -47,7 +50,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Al ocultarse, dar su espacio a",
       "The widget above or below it": "El widget de arriba o de abajo",
       "The widget on its left": "El widget a su izquierda",
-      "The widget on its right": "El widget a su derecha"
+      "The widget on its right": "El widget a su derecha",
+      "Hide when there is no session (the widgets next to it take its place)": "Ocultar cuando no hay ninguna sesión (los widgets de al lado ocupan su lugar)"
     }
   },
   "it": {
@@ -59,7 +63,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Quando è nascosto, dai il suo spazio a",
       "The widget above or below it": "Il widget sopra o sotto",
       "The widget on its left": "Il widget alla sua sinistra",
-      "The widget on its right": "Il widget alla sua destra"
+      "The widget on its right": "Il widget alla sua destra",
+      "Hide when there is no session (the widgets next to it take its place)": "Nascondi quando non c'è nessuna sessione (i widget accanto prendono il suo posto)"
     }
   },
   "pt": {
@@ -71,7 +76,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Quando oculto, dar o seu espaço a",
       "The widget above or below it": "O widget acima ou abaixo",
       "The widget on its left": "O widget à sua esquerda",
-      "The widget on its right": "O widget à sua direita"
+      "The widget on its right": "O widget à sua direita",
+      "Hide when there is no session (the widgets next to it take its place)": "Ocultar quando não há nenhuma sessão (os widgets ao lado ocupam o seu lugar)"
     }
   },
   "pt-BR": {
@@ -83,7 +89,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Quando oculto, dar o espaço dele para",
       "The widget above or below it": "O widget acima ou abaixo",
       "The widget on its left": "O widget à esquerda",
-      "The widget on its right": "O widget à direita"
+      "The widget on its right": "O widget à direita",
+      "Hide when there is no session (the widgets next to it take its place)": "Ocultar quando não há nenhuma sessão (os widgets ao lado ocupam o lugar dele)"
     }
   },
   "ro": {
@@ -95,7 +102,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Când e ascuns, dă-i spațiul lui",
       "The widget above or below it": "Widgetul de deasupra sau de dedesubt",
       "The widget on its left": "Widgetul din stânga",
-      "The widget on its right": "Widgetul din dreapta"
+      "The widget on its right": "Widgetul din dreapta",
+      "Hide when there is no session (the widgets next to it take its place)": "Ascunde când nu există nicio sesiune (widgeturile alăturate îi iau locul)"
     }
   },
   "nl": {
@@ -107,7 +115,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Geef de ruimte, als hij verborgen is, aan",
       "The widget above or below it": "De widget erboven of eronder",
       "The widget on its left": "De widget links ervan",
-      "The widget on its right": "De widget rechts ervan"
+      "The widget on its right": "De widget rechts ervan",
+      "Hide when there is no session (the widgets next to it take its place)": "Verbergen als er geen sessie is (de widgets ernaast nemen zijn plaats in)"
     }
   },
   "pl": {
@@ -119,7 +128,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Po ukryciu oddaj miejsce",
       "The widget above or below it": "Widżet powyżej lub poniżej",
       "The widget on its left": "Widżet po lewej",
-      "The widget on its right": "Widżet po prawej"
+      "The widget on its right": "Widżet po prawej",
+      "Hide when there is no session (the widgets next to it take its place)": "Ukryj, gdy nie ma żadnej sesji (sąsiednie widżety zajmą jego miejsce)"
     }
   },
   "ru": {
@@ -131,7 +141,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "В скрытом виде отдавать место",
       "The widget above or below it": "Виджету выше или ниже",
       "The widget on its left": "Виджету слева",
-      "The widget on its right": "Виджету справа"
+      "The widget on its right": "Виджету справа",
+      "Hide when there is no session (the widgets next to it take its place)": "Скрывать, когда нет ни одной сессии (соседние виджеты займут его место)"
     }
   },
   "el": {
@@ -143,7 +154,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Όταν είναι κρυφό, δώσε τον χώρο του στο",
       "The widget above or below it": "Το widget από πάνω ή από κάτω",
       "The widget on its left": "Το widget στα αριστερά του",
-      "The widget on its right": "Το widget στα δεξιά του"
+      "The widget on its right": "Το widget στα δεξιά του",
+      "Hide when there is no session (the widgets next to it take its place)": "Απόκρυψη όταν δεν υπάρχει καμία συνεδρία (τα διπλανά widget παίρνουν τη θέση του)"
     }
   },
   "vi": {
@@ -155,7 +167,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Khi ẩn, nhường chỗ cho",
       "The widget above or below it": "Widget phía trên hoặc phía dưới",
       "The widget on its left": "Widget bên trái",
-      "The widget on its right": "Widget bên phải"
+      "The widget on its right": "Widget bên phải",
+      "Hide when there is no session (the widgets next to it take its place)": "Ẩn khi không có phiên nào (các widget bên cạnh sẽ lấp chỗ của nó)"
     }
   },
   "zh": {
@@ -167,7 +180,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "隐藏时把空间让给",
       "The widget above or below it": "上方或下方的小组件",
       "The widget on its left": "左侧的小组件",
-      "The widget on its right": "右侧的小组件"
+      "The widget on its right": "右侧的小组件",
+      "Hide when there is no session (the widgets next to it take its place)": "没有会话时隐藏（相邻的小组件会占用它的位置）"
     }
   },
   "ja": {
@@ -179,7 +193,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "非表示のとき、その場所を譲る相手",
       "The widget above or below it": "上または下のウィジェット",
       "The widget on its left": "左のウィジェット",
-      "The widget on its right": "右のウィジェット"
+      "The widget on its right": "右のウィジェット",
+      "Hide when there is no session (the widgets next to it take its place)": "セッションがないときは非表示（隣のウィジェットがその場所を使います）"
     }
   },
   "ko": {
@@ -191,7 +206,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "숨겨졌을 때 공간을 넘길 위젯",
       "The widget above or below it": "위 또는 아래의 위젯",
       "The widget on its left": "왼쪽의 위젯",
-      "The widget on its right": "오른쪽의 위젯"
+      "The widget on its right": "오른쪽의 위젯",
+      "Hide when there is no session (the widgets next to it take its place)": "세션이 없으면 숨기기 (옆의 위젯이 그 자리를 차지합니다)"
     }
   },
   "id": {
@@ -203,7 +219,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Saat tersembunyi, berikan ruangnya ke",
       "The widget above or below it": "Widget di atas atau di bawahnya",
       "The widget on its left": "Widget di sebelah kirinya",
-      "The widget on its right": "Widget di sebelah kanannya"
+      "The widget on its right": "Widget di sebelah kanannya",
+      "Hide when there is no session (the widgets next to it take its place)": "Sembunyikan saat tidak ada sesi (widget di sebelahnya mengambil tempatnya)"
     }
   },
   "th": {
@@ -215,7 +232,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "เมื่อซ่อน ให้พื้นที่แก่",
       "The widget above or below it": "วิดเจ็ตด้านบนหรือด้านล่าง",
       "The widget on its left": "วิดเจ็ตทางซ้าย",
-      "The widget on its right": "วิดเจ็ตทางขวา"
+      "The widget on its right": "วิดเจ็ตทางขวา",
+      "Hide when there is no session (the widgets next to it take its place)": "ซ่อนเมื่อไม่มีเซสชัน (วิดเจ็ตข้างเคียงจะใช้พื้นที่แทน)"
     }
   },
   "uk": {
@@ -227,7 +245,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Коли приховано, віддати місце",
       "The widget above or below it": "Віджету вище або нижче",
       "The widget on its left": "Віджету ліворуч",
-      "The widget on its right": "Віджету праворуч"
+      "The widget on its right": "Віджету праворуч",
+      "Hide when there is no session (the widgets next to it take its place)": "Приховувати, коли немає жодної сесії (сусідні віджети займуть його місце)"
     }
   },
   "hi": {
@@ -239,7 +258,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "छिपे होने पर अपनी जगह दें",
       "The widget above or below it": "ऊपर या नीचे के विजेट को",
       "The widget on its left": "बाईं ओर के विजेट को",
-      "The widget on its right": "दाईं ओर के विजेट को"
+      "The widget on its right": "दाईं ओर के विजेट को",
+      "Hide when there is no session (the widgets next to it take its place)": "कोई सत्र न होने पर छिपाएँ (बगल के विजेट उसकी जगह ले लेंगे)"
     }
   },
   "cs": {
@@ -251,7 +271,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "Po skrytí předat prostor",
       "The widget above or below it": "Widgetu nad nebo pod ním",
       "The widget on its left": "Widgetu vlevo",
-      "The widget on its right": "Widgetu vpravo"
+      "The widget on its right": "Widgetu vpravo",
+      "Hide when there is no session (the widgets next to it take its place)": "Skrýt, když není žádná relace (jeho místo zaberou sousední widgety)"
     }
   },
   "ar": {
@@ -263,7 +284,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "عند الإخفاء، امنح مساحته إلى",
       "The widget above or below it": "الأداة التي فوقه أو تحته",
       "The widget on its left": "الأداة على يساره",
-      "The widget on its right": "الأداة على يمينه"
+      "The widget on its right": "الأداة على يمينه",
+      "Hide when there is no session (the widgets next to it take its place)": "الإخفاء عند عدم وجود أي جلسة (تأخذ الأدوات المجاورة مكانه)"
     }
   },
   "zh-Hant": {
@@ -275,7 +297,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "隱藏時把空間讓給",
       "The widget above or below it": "上方或下方的小工具",
       "The widget on its left": "左側的小工具",
-      "The widget on its right": "右側的小工具"
+      "The widget on its right": "右側的小工具",
+      "Hide when there is no session (the widgets next to it take its place)": "沒有工作階段時隱藏（相鄰的小工具會佔用它的位置）"
     }
   },
   "fa": {
@@ -287,7 +310,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "When hidden, give its space to": "هنگام پنهان بودن، جایش را بده به",
       "The widget above or below it": "ویجتِ بالا یا پایین آن",
       "The widget on its left": "ویجتِ سمت چپ آن",
-      "The widget on its right": "ویجتِ سمت راست آن"
+      "The widget on its right": "ویجتِ سمت راست آن",
+      "Hide when there is no session (the widgets next to it take its place)": "پنهان کردن وقتی نشستی نیست (ویجت‌های کناری جایش را می‌گیرند)"
     }
   }
 }));

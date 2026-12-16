@@ -94,3 +94,43 @@ test('lyrics that arrive while the widget is hidden come back with the sung line
   });
   expect(inView).toBe(true);
 });
+
+test('AI sessions hides with no session at all and gives its columns to the widget on its left, then takes them back', async ({ page }) => {
+  await openPanel(page, [
+    { id: 'n', type: 'note', x: 0, y: 0, w: 8, h: 6, options: { text: 'left' } },
+    { id: 's', type: 'sessions', x: 8, y: 0, w: 4, h: 6, options: { autoHide: true, giveTo: 'left' } },
+  ]);
+  // stop the demo's work poll and drop any answer still on its way (loadWork() takes a new epoch), or its sessions can
+  // replace the fixture between two steps
+  await page.evaluate(async () => {
+    window.onAppPause(true);
+    await (await import('/panel/main.js')).loadWork();
+  });
+  const set = (sessions) => page.evaluate(async (sessions) => {
+    const main = await import('/panel/main.js');
+    main.D.work = { ...(main.D.work || {}), sessions };
+    main.emit('work');
+  }, sessions);
+  await set([]);
+  await expect(page.locator('.w-sessions')).toBeHidden();
+  expect(await area(page, 'note')).toBe('1/1/span6/span12');
+  // a finished session is still a session: the widget comes back
+  await set([{ id: 'x1', tool: 'claude', status: 'completed', name: 'work', project: 'demo', since: Date.now() - 60000 }]);
+  await expect(page.locator('.w-sessions')).toBeVisible();
+  expect(await area(page, 'note')).toBe('1/1/span6/span8');
+});
+
+test('AI sessions stays in place without the option', async ({ page }) => {
+  await openPanel(page, [
+    { id: 'n', type: 'note', x: 0, y: 0, w: 8, h: 6, options: { text: 'left' } },
+    { id: 's', type: 'sessions', x: 8, y: 0, w: 4, h: 6 },
+  ]);
+  await page.evaluate(async () => {
+    window.onAppPause(true); // as above: no poll and no late answer may put the demo's sessions back
+    const main = await import('/panel/main.js');
+    await main.loadWork();
+    main.D.work = { ...(main.D.work || {}), sessions: [] };
+    main.emit('work');
+  });
+  await expect(page.locator('.w-sessions')).toBeVisible();
+});
