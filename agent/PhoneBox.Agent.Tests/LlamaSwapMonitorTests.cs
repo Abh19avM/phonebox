@@ -708,7 +708,9 @@ public sealed class LlamaSwapMonitorTests : IDisposable
         Assert.False(mon.Snapshot()!.Connected); // offline, not the previous connected snapshot
         // the refresh cancelled the pending stream: a read that only ended on the wait's timeout was never stopped
         var ended = await Record.ExceptionAsync(() => read.WaitAsync(TimeSpan.FromSeconds(5)));
-        Assert.IsAssignableFrom<OperationCanceledException>(ended);
+        // (the stream stays open after its headers, so ending within the wait means the refresh stopped it; how it reports
+        // that, a cancellation or a quiet return, depends on which await the cancel reached first on a busy runner)
+        Assert.True(ended is null or OperationCanceledException, $"the pending stream was not stopped by the refresh: {ended}");
     }
 
     [Fact(DisplayName = "The old router's numbers do not ride on while a new router is still answering")]
