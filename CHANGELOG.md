@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.11.6 — 2026-12-16
+
+**New widget:** Audio devices, in the Control Deck category: output and microphone selection in one card, tap a device to make it the default.
+
 - **Android: standby for a panel paired over Wi-Fi (#1690)**: the Wi-Fi connection dialog of a directly paired dashboard has a new option, off by default. With it on, the panel lets go of its screen hold once the agent has stopped answering for the standby grace, and Android's own display timeout takes over. A panel whose last answer came over USB keeps its hold until Wi-Fi answers. The ADB standby modes behave as before. Translated into all 25 languages. Thanks @Framarow.
 - **Windows: local MCP clients can ask a question on the phone (#1684)**: Codex and other local MCP clients get an `ask_on_phone` tool. The phone shows the question as a card, and the answer is one of up to six choices or, with a second switch, typed text. Both switches are off by default. *Copy private MCP address* in Settings makes a per-install key and copies the address marked as sensitive; the agent only accepts loopback callers with that key. After a skip or timeout further questions stay in chat for 10 seconds. Setup is in docs/GUIDE.md and the data flow in PRIVACY.md. Registering the tool in Codex from Settings follows separately. Thanks @VladPechenkovsky.
 - **Shortcuts: a key can open a sub page (#1668)**: a page can be switched to **Sub page** under Page settings in Pages, and a shortcut key can then open it (*Opens sub page* on the key): a tap runs the key and opens the page on that phone, holding the key only opens it (or tick *Only when held*), and a key with no command only opens its page. **Back** takes the place of the page dots, and a sub page can open other sub pages. Sub pages stay out of swiping, the page dots, the overview, page rotation, Pages in a ring, the home page and the pages chosen per phone; rules, webhooks, a macro's `page:` step and a Page buttons widget that has the page ticked can still open one. At least one shown page always stays an ordinary page. Translated into all 25 languages. Thanks @jvnvn.
