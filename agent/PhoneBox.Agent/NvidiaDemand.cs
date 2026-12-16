@@ -21,11 +21,13 @@ internal static class NvidiaDemand
 
     /// <summary>
     /// Whether an enabled page (or an enabled Smart Stack child) shows GPU data: the GPU and Meters widgets, the Pet while
-    /// it reacts to the computer (it pulls a face at a hot GPU), and any widget whose metric or metrics name a GPU metric.
+    /// it reacts to the computer (it pulls a face at a hot GPU), the Games widget while its hardware section is on,
+    /// and any widget whose metric or metrics name a GPU metric.
     /// </summary>
     public static bool WidgetShown(AgentConfig cfg) => cfg.Widgets(enabledPagesOnly: true).Any(w =>
         w.Type is "gpu" or "meters"
         || (w.Type == "pet" && w.Bool("reactPc") != false)
+        || (w.Type == "games" && w.Bool("hardware") != false)
         || NamesGpuMetric(w.Opt("metric")) || NamesGpuMetric(w.Opt("metrics")));
 
     private static bool NamesGpuMetric(JsonElement? value) => value switch

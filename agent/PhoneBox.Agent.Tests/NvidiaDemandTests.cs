@@ -23,6 +23,8 @@ public sealed class NvidiaDemandTests
     [InlineData("""[{"type":"meters"}]""", true)]                                           // shows the GPU memory
     [InlineData("""[{"type":"pet"}]""", true)]                                              // reacts to a hot GPU by default
     [InlineData("""[{"type":"pet","options":{"reactPc":false}}]""", false)]
+    [InlineData("""[{"type":"games"}]""", true)]                                              // shows the GPU hardware by default
+    [InlineData("""[{"type":"games","options":{"hardware":false}}]""", false)]
     [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"stat","options":{"metric":"hotspot"}}]}}]""", true)]
     [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"gpu","enabled":false}]}}]""", false)]
     [InlineData("""[{"type":"note","options":{"text":"gpu"}}]""", false)]                  // only a metric option counts

@@ -2882,6 +2882,91 @@ body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.
 .ly-credit { position: absolute; right: 10px; top: 9px; font-size: 9px; letter-spacing: .1em; color: var(--dim); }
 [dir="rtl"] .ly-credit { right: auto; left: 10px; }
 
+/* games widget: live FPS and play time pushed by the Games Tab collector (see GUIDE) */
+.w-games { padding: 9px 12px; display: flex; flex-direction: column; overflow: hidden; }
+.gm-root { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; }
+.gm-tabs { display: none; gap: 6px; }
+.gm-tab, .gm-chip, .gm-game-chip, .gm-back { color: inherit; background: #ffffff0d; border: 1px solid #ffffff20; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; touch-action: manipulation; }
+.gm-tab.on, .gm-chip.on, .gm-game-chip.on { border-color: var(--accent); background: #60a5fa25; }
+.gm-picker { display: flex; gap: 6px; flex-wrap: wrap; flex: none; }
+.gm-picker[hidden] { display: none; }
+.gm-body { flex: 1; min-height: 0; display: flex; gap: 14px; }
+.gm-col { min-width: 0; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+.gm-id { width: 152px; flex: none; }
+.gm-fpscol { flex: 1; min-width: 170px; }
+.gm-totals { width: 196px; flex: none; }
+.gm-sys { width: 172px; flex: none; gap: 10px; overflow-y: auto; scrollbar-width: none; }
+.gm-sys::-webkit-scrollbar { display: none; }
+.gm-lbl { font-size: 10px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+.gm-accent { color: var(--accent); }
+.gm-warn { color: #fbbf24; font-size: 12px; }
+.gm-name { font-size: clamp(14px, 5.5cqh, 20px); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.gm-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.gm-tag { font-size: 10px; padding: 1px 6px; border-radius: 6px; background: #ffffff14; color: var(--muted); }
+.gm-tag-bg { color: #fbbf24; }
+.gm-cover { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #ffffff10; display: flex; align-items: center; justify-content: center; flex: none; }
+.gm-art { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.gm-cover.has-art .gm-art, .gm-thumb .gm-art { opacity: 1; }
+.gm-initials { font-weight: 800; opacity: .45; }
+.gm-timer { font-size: clamp(22px, 8cqh, 34px); font-weight: 700; line-height: 1; }
+.gm-sub { font-size: 12px; color: var(--muted); }
+.gm-sub b { color: var(--text); font-weight: 700; }
+.gm-fpsbox { display: flex; align-items: baseline; gap: 6px; }
+.gm-fps { font-size: clamp(44px, 17cqh, 84px); font-weight: 800; line-height: .95; }
+.gm-fps.good { color: #4ade80; }
+.gm-fps.mid { color: #fbbf24; }
+.gm-fps.bad { color: #f87171; }
+.gm-fps-unit { font-size: 13px; color: var(--muted); font-weight: 700; }
+.gm-ft { margin-inline-start: auto; }
+.gm-kpis { display: flex; gap: 7px; }
+.gm-kpi { flex: 1; background: #ffffff08; border-radius: 8px; padding: 5px 4px; text-align: center; min-width: 0; }
+.gm-kpi-value { font-size: clamp(15px, 6cqh, 22px); font-weight: 800; line-height: 1.1; }
+.gm-kpi-value.good { color: #4ade80; }
+.gm-kpi-value.mid { color: #fbbf24; }
+.gm-kpi-value.bad { color: #f87171; }
+.gm-kpi-label { font-size: 9px; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
+.gm-chart { flex: 1; min-height: 52px; display: flex; flex-direction: column; gap: 2px; position: relative; }
+.gm-canvas { flex: 1; width: 100%; min-height: 0; }
+.gm-meter { display: flex; align-items: center; gap: 7px; font-size: 11px; }
+.gm-meter-label { flex: none; width: 42px; color: var(--muted); }
+.gm-meter .track { flex: 1; order: 2; }
+.gm-meter-value { order: 3; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gm-sys-group { display: flex; flex-direction: column; gap: 3px; }
+.gm-totals-head { display: flex; gap: 6px; flex: none; }
+.gm-trows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 3px; }
+.gm-trows::-webkit-scrollbar { display: none; }
+.gm-trow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; color: inherit; background: transparent; border: 0; border-radius: 8px; padding: 4px; font: inherit; cursor: pointer; touch-action: manipulation; }
+.gm-trow:active { background: #ffffff10; }
+.gm-thumb { position: relative; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; background: #ffffff10; display: flex; align-items: center; justify-content: center; flex: none; font-size: 12px; }
+.gm-trow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.gm-trow-name { font-size: 12.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-trow-bar { display: block; height: 4px; border-radius: 2px; background: #ffffff12; overflow: hidden; }
+.gm-trow-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.gm-trow-meta { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.gm-trow-time { font-size: 12.5px; font-weight: 700; }
+.gm-trow-avg { font-size: 10.5px; color: var(--muted); }
+.gm-sessions { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.gm-sessions::-webkit-scrollbar { display: none; }
+.gm-session-row { display: flex; gap: 10px; width: 100%; font-size: 12.5px; padding: 3px 4px; border-radius: 6px; background: #ffffff07; }
+.gm-session-when { color: var(--muted); flex: 1; }
+.gm-session-len { font-weight: 700; }
+.gm-session-fps { color: var(--muted); }
+.gm-idle { margin: auto; text-align: center; color: var(--muted); font-size: 13px; }
+.gm-today { font-size: clamp(28px, 10cqh, 44px); font-weight: 800; line-height: 1; }
+.gm-note { margin: auto; max-width: 340px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.gm-note code { color: var(--text); }
+@container (max-height: 150px) { .w-games .gm-chart, .w-games .gm-sys, .w-games .gm-totals { display: none; } }
+@container (max-width: 740px) {
+  .w-games .gm-tabs { display: flex; }
+  .w-games .gm-body { flex-direction: column; overflow-x: hidden; overflow-y: auto; }
+  .w-games .gm-col { width: auto; flex: none; }
+  .w-games .gm-id, .w-games .gm-fpscol, .w-games .gm-totals, .w-games .gm-sys { display: none; }
+  .w-games .gm-root[data-tab="session"] .gm-id, .w-games .gm-root[data-tab="session"] .gm-fpscol { display: flex; }
+  .w-games .gm-root[data-tab="totals"] .gm-totals { display: flex; flex: 1; }
+  .w-games .gm-root[data-tab="pc"] .gm-sys { display: flex; flex: 1; }
+  .w-games .gm-cover { width: 132px; }
+}
+
 /* llama-swap widget: the local LLM router's loaded models, the requests in flight, and usage */
 .w-llama-swap { padding: 10px 12px; display: flex; flex-direction: column; }
 .ls-list { flex: 1; min-height: 0; display: grid; gap: 7px; overflow-y: auto; align-content: start; padding: 2px 0; }
