@@ -609,7 +609,9 @@ middle, from [LRCLIB](https://lrclib.net), a free and open lyrics database. It i
 the agent shows in Now playing (title, artist, album, length and position), whichever player reports it.
 
 Nothing is looked up until you turn on the widget's **Look up lyrics on LRCLIB** (off by default); each widget has its
-own switch. Then the agent (never the phone) asks LRCLIB once per song, only for a widget with the option on while it
+own switch. The **Now playing** widget can instead show just the line being sung under its title with its own
+**Look up lyrics on LRCLIB** option on (the same lookup and disclosure); that line ignores the lyrics widget's *Timing offset*
+and *Timing offset per player*, and shows nothing for untimed lyrics. Then the agent (never the phone) asks LRCLIB once per song, only for a widget with the option on while it
 is on an enabled page, and sends the title, artist, album and length, nothing about you. Answers stay in memory, never on disk; after a failure the agent
 leaves LRCLIB alone for a while (1 minute, doubling up to 30, or as long as LRCLIB asks).
 

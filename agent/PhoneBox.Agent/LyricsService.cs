@@ -13,7 +13,7 @@ public sealed record LyricsResult(string Status, string? Title = null, string? A
 /// <summary>
 /// Lyrics from LRCLIB (https://lrclib.net), a free and open lyrics database that needs no account or key. The agent asks
 /// it, not the phone, and only for a Synced lyrics widget on an enabled page whose "Look up lyrics on LRCLIB" is turned on
-/// (off by default, per widget); it
+/// (off by default, per widget) or a media widget with its "Look up lyrics on LRCLIB" option on; it
 /// sends the title, artist, album and length of the track playing now, nothing else. Answers are kept in memory only
 /// (a found track for 6 hours, a miss for 30 minutes, at most <see cref="CacheSize"/> songs), so a song is looked up
 /// once however often the phones ask. After a failure no request goes to LRCLIB for a while, longer after each failure
@@ -58,10 +58,11 @@ public sealed partial class LyricsService : IDisposable
     /// <summary>
     /// The lookup is per widget and off by default: <paramref name="widget"/> ("pageId/widgetId", or "pageId/stackId:cardId"
     /// for a Smart Stack card) must be a Synced lyrics widget on an enabled page this phone shows, with "Look up lyrics on
-    /// LRCLIB" explicitly turned on. Another widget's option does not count.
+    /// LRCLIB" explicitly turned on, or a media widget with its "Look up lyrics on LRCLIB" option on. Another widget's option does not count.
     /// </summary>
     public bool Wanted(string? deviceId, string? widget) =>
-        PanelWidgets.Find(_config.Get(), deviceId, widget, "lyrics")?.Bool("lookup") == true;
+        PanelWidgets.Find(_config.Get(), deviceId, widget, "lyrics")?.Bool("lookup") == true
+        || PanelWidgets.Find(_config.Get(), deviceId, widget, "media")?.Bool("lyrics") == true;
 
     /// <summary>The lyrics of the track playing now (or paused), as the asking widget shows them.</summary>
     public async Task<LyricsResult> ForAsync(MediaSnapshot? media, string? deviceId, string? widget, CancellationToken ct)
@@ -231,7 +232,7 @@ public sealed partial class LyricsService : IDisposable
             // a failure of another lookup may have started a back-off meanwhile: no further request during it
             if (PausedFor() is > 0 and var left) throw new LrclibPausedException(left);
             // no widget wants lyrics any more (its option was turned off while the exact lookup ran): no further request
-            if (!_config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == "lyrics" && w.Bool("lookup") == true))
+            if (!_config.Get().Widgets(enabledPagesOnly: true).Any(w => (w.Type == "lyrics" && w.Bool("lookup") == true) || (w.Type == "media" && w.Bool("lyrics") == true)))
                 return new LyricsResult("off");
             var search = $"/api/search?track_name={Uri.EscapeDataString(queryTitle)}"
                 + (queryArtist.Length > 0 ? $"&artist_name={Uri.EscapeDataString(queryArtist)}" : "");

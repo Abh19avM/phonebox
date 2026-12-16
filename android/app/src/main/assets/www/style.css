@@ -621,6 +621,7 @@ body.night #navCard, body.night #navChip { display: none; }
 .m-skip { flex: 0 0 auto; min-width: 44px; padding: 4px 8px; border-radius: 999px; border: 1px solid #ffffff20; background: #ffffff0d; color: inherit; font: inherit; font-size: 11px; cursor: pointer; touch-action: manipulation; }
 .m-skip:active { background: var(--accent,#60a5fa); color: #111827; }
 .m-skip:disabled { opacity: .35; cursor: default; }
+.m-lyric { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vol-slide .volr { pointer-events: none; }
 .vol-guard { position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; touch-action: pan-x pan-y; cursor: pointer; }
 .volume-unavailable .vol-guard { pointer-events: none; }
@@ -637,7 +638,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 .offline-msg b { font-size: 15px; color: var(--text); font-weight: 600; }
 body.offline .offline-msg { display: flex; }
 body.offline .w-media.phone-song .offline-msg { display: none; }
-@container (max-height: 150px) { .w-media .m-progress { display: none; } .w-media .m-skips { display: none; } }
+@container (max-height: 150px) { .w-media .m-progress { display: none; } .w-media .m-skips { display: none; } .w-media .m-lyric { display: none; } }
 @container (max-height: 110px) { .w-media .m-top { display: none; } .w-media { justify-content: center; } }
 /* These widths are the widget's content box, so its inner padding counts against them. The transport buttons take
    150px and the volume row 68px plus the slider: a narrow widget drops the number first and keeps a 32px slider (#858). */
