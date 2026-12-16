@@ -1666,6 +1666,12 @@
         if (!c || typeof c !== 'object') return json({ error: 'the settings are not valid JSON' }, 400);
         (c.pages || []).forEach((p, i) => { p.id ||= `page-${i + 1}`; p.title ||= 'Page'; const seen = {}; (p.widgets || []).forEach((w) => { if (!w.id) { const n = (seen[w.type] = (seen[w.type] || 0) + 1); w.id = `${w.type}-${Date.now() % 100000}-${n}`; } }); });
         (c.shortcuts || []).forEach((s, i) => { s.id ||= `shortcut-${i + 1}`; });
+        // Claude Code on other machines: a named row gets an id and a key, as the agent makes them (a demo key, not a real one)
+        if (Array.isArray(c.claude?.remoteMachines)) {
+          const rnd = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+          c.claude.remoteMachines = c.claude.remoteMachines.filter((m) => m && String(m.name || '').trim())
+            .map((m) => ({ id: m.id || rnd(12), name: String(m.name).trim(), key: m.key || rnd(43) }));
+        }
         if (c.jellyfin) { // the key is write-only: left out it is kept, for the same address only, and "" removes it
           const j = c.jellyfin, turnedOn = j.enabled && !old.enabled; // a stored mistake is refused only when it is turned on
           j.apiKey = (j.apiKey ?? (jfSame(j.url, old.url) ? old.apiKey : null))?.trim();
@@ -1756,6 +1762,21 @@
       ] : [];
       return json({ installed: false, path: '~/.claude/settings.json', paths: [{ label: null, path: '~/.claude/settings.json', exists: true, installed: false },
         ...extra.map((d) => ({ label: d.label, path: d.dir.replace(/\/$/, '') + '/settings.json', exists: true, installed: false })), ...wsl] });
+    }
+    // Claude Code on other machines: what Set up shows (the demo's hooks hold no key, like the agent's)
+    if (path === '/api/claude/remote') {
+      const pin = 'sha256//ZGVtby1waW4tbm90LWEtcmVhbC1jZXJ0aWZpY2F0ZS1rZXk=';
+      const hosts = ['192.168.1.20', '100.101.102.103'];
+      const cmd = (h, ep, max) => `curl -s --noproxy '*' --max-time ${max} -k --pinnedpubkey '${pin}' -X POST https://${h}:8766${ep} -H @"$HOME/.claude/phonebox-hook.key" -H "Content-Type: application/json" --data-binary @- || exit 0`;
+      const hook = (h, ep, max, timeout) => ({ type: 'command', command: cmd(h, ep, max), timeout });
+      const snippet = (h) => JSON.stringify({ hooks: {
+        PermissionRequest: [{ matcher: '*', hooks: [hook(h, '/api/hooks/claude/permission', 3600, 135)] }],
+        PostToolUse: [{ matcher: '*', hooks: [hook(h, '/api/hooks/claude/continued', 3, 10)] }],
+        UserPromptSubmit: [{ hooks: [hook(h, '/api/hooks/claude/continued', 3, 10)] }],
+        Stop: [{ hooks: [hook(h, '/api/hooks/claude/continued', 3, 10)] }, { hooks: [hook(h, '/api/hooks/claude/stop', 3600, 135)] }],
+      } }, null, 2);
+      return json({ enabled: !!(await config()).claude?.remoteHooks, lan: true, port: 8766, hosts, pin, keyFile: '~/.claude/phonebox-hook.key',
+        snippets: Object.fromEntries(hosts.map((h) => [h, snippet(h)])) });
     }
     if (method !== 'GET') return json({ ok: true });
     return json({ error: 'not in the demo' }, 404);

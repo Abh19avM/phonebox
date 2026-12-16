@@ -145,18 +145,28 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
                     return;
                 }
             }
+            var claude = config.Get().Claude;
             var access = Lan.AuthorizeRequest(lan, ctx.Request.Method, ctx.Request.Path, origin,
-                ctx.Request.Headers.Authorization, ctx.Request.Query["token"]);
+                ctx.Request.Headers.Authorization, ctx.Request.Query["token"], claude);
             if (access == Lan.LanAccess.Denied)
             {
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
-            if (access is Lan.LanAccess.PairingClaim or Lan.LanAccess.Webhook)
+            if (access is Lan.LanAccess.PairingClaim or Lan.LanAccess.Webhook or Lan.LanAccess.RemoteHook)
             {
-                // pairing claims and webhooks must not touch phone registry, app version or "phone connected" updates
+                // pairing claims, webhooks and remote hooks must not touch phone registry, app version or "phone connected" updates
                 if (access == Lan.LanAccess.PairingClaim)
                     ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = 1024;
+                // a Claude Code hook from another machine: its cards name the machine whose key matched (never a name the
+                // request gives) and say they are remote
+                if (access == Lan.LanAccess.RemoteHook)
+                {
+                    // a Write's whole file content comes with the request; a bigger one fails and is asked on that machine
+                    ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = 8 * 1024 * 1024;
+                    ctx.Items[ClaudeHook.RemoteMachineItem] = Lan.RemoteHookMachine(lan, claude, ctx.Request.Method, ctx.Request.Path,
+                        origin, ctx.Request.Headers.Authorization);
+                }
                 ctx.Response.Headers.CacheControl = "no-store";
                 await next();
                 return;

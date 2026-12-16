@@ -2275,7 +2275,12 @@ export function renderApproval() {
   // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk, Vibe's star
   $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆';
   $('apLogo').className = `ap-logo ${sourceKind}`;
-  $('apSource').textContent = source;
+  // Claude Code on another machine: the machine's name (from the key it asked with, set on the PC) and a remote mark,
+  // so a request from a server never reads as one from this PC
+  const machine = typeof a.machine === 'string' && a.machine ? a.machine : '';
+  $('apSource').textContent = machine ? `${source} · ${machine}` : source;
+  $('apRemote').textContent = machine ? t('panel.remote') : '';
+  $('apRemote').hidden = !machine;
   $('apProject').textContent = a.project || a.session || '';
   // a long path keeps its end, which tells projects apart; the whole path is in the title
   $('apCwd').textContent = (a.cwd || '').length > 140 ? '…' + a.cwd.slice(-139) : (a.cwd || '');

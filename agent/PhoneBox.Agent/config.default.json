@@ -27,7 +27,8 @@
   // chat's title on the phone (without it only the folder name is shown and no title is read); "shareConversation" lets the phone
   // open a session's recent messages and steps (nothing is read from a chat file and nothing is sent). Windows: "watchWsl" also shows the sessions
   // of Claude Code inside the running WSL distros, and uses its sign-in there for the quota when Windows has none (off by default).
-  "claude": { "shareSessionTitles": false, "shareConversation": false, "replyOnStop": false, "answerQuestions": false, "typedAnswers": false, "codexQuestions": false, "codexTypedAnswers": false, "watchWsl": false, "extraCredentialDirs": [] },
+  // "remoteHooks" takes the hooks of Claude Code on other machines over the Wi-Fi port, each with its own key from "remoteMachines" (off by default; set up in Settings).
+  "claude": { "shareSessionTitles": false, "shareConversation": false, "replyOnStop": false, "answerQuestions": false, "typedAnswers": false, "codexQuestions": false, "codexTypedAnswers": false, "watchWsl": false, "extraCredentialDirs": [], "remoteHooks": false, "remoteMachines": [] },
 
   // Phone bridge (macOS): all off, because they move what you copy and the text of your messages between this computer and the
   // paired phone; the PhoneBox app has its own switch too, and both must be on. "clipboard" shares copied text both ways;

@@ -1507,34 +1507,66 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     }
 });
 
-// Claude Code PermissionRequest hook (local only): waits for Allow / Deny from the phone, prints nothing otherwise.
+// Claude Code's hooks come from this computer (the local port) or, with Settings › Claude Code on other machines on, from
+// another machine over the Wi-Fi port with that machine's own key (Lan.RemoteHookMachine). RequestGate left the machine
+// whose key matched; its name is what the card shows.
+static ClaudeRemoteMachine? RemoteMachine(HttpContext ctx) => ctx.Items[ClaudeHook.RemoteMachineItem] as ClaudeRemoteMachine;
+// a remote machine's answer goes back only while it may still have one (see ClaudeHook.StillAllowed)
+static IResult HookOutput(object? output, HttpContext ctx, ConfigStore cfg) =>
+    output is null || (RemoteMachine(ctx) is { } m && !ClaudeHook.StillAllowed(m, cfg.Get().Claude)) ? Results.Text("") : Results.Json(output);
+
+// Claude Code PermissionRequest hook: waits for Allow / Deny from the phone, prints nothing otherwise.
 app.MapPost(ClaudeHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
 {
     JsonElement input;
     try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
     catch (JsonException) { return Results.Text(""); }
-    var output = await ClaudeHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
-    return output is null ? Results.Text("") : Results.Json(output);
+    var output = await ClaudeHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted, RemoteMachine(req.HttpContext));
+    return HookOutput(output, req.HttpContext, cfg);
 });
-// Claude Code Stop hook (local only): with Reply from the phone on, waits for a typed reply, prints nothing otherwise.
+// Claude Code Stop hook: with Reply from the phone on, waits for a typed reply, prints nothing otherwise.
 app.MapPost(ClaudeHook.StopEndpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
 {
     JsonElement input;
     try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
     catch (JsonException) { return Results.Text(""); }
-    var output = await ClaudeHook.HandleStopAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
-    return output is null ? Results.Text("") : Results.Json(output);
+    var output = await ClaudeHook.HandleStopAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted, RemoteMachine(req.HttpContext));
+    return HookOutput(output, req.HttpContext, cfg);
 });
-// Claude Code went on without the phone (answered in its own window): withdraw that card (local only)
+// Claude Code went on without the phone (answered in its own window): withdraw that card. A remote machine withdraws
+// only its own cards.
 app.MapPost(ClaudeHook.ContinuedEndpoint, async (HttpRequest req, ApprovalStore approvals) =>
 {
     try
     {
         using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted);
-        ClaudeHook.Continued(doc.RootElement, approvals);
+        ClaudeHook.Continued(doc.RootElement, approvals, RemoteMachine(req.HttpContext));
     }
     catch (JsonException) { }
     return Results.Text("");
+});
+// Settings › Claude Code on other machines (local only): what to put on another machine. The hooks hold no key; the
+// page shows each machine's key from the settings it already has.
+app.MapGet("/api/claude/remote", (ConfigStore cfg) =>
+{
+    var c = cfg.Get();
+    if (lanCert is null) return Results.Json(new { enabled = c.Claude.RemoteHooks, lan = false });
+    var pin = ClaudeHook.PublicKeyPin(lanCert);
+    // the configured extra addresses too (a NAT address the other machine reaches), as /api/lan offers them; they are
+    // private IPv4 only (Lan.NormalizeExtraHosts), so nothing else reaches the shell command in the hooks
+    var hosts = Lan.Addresses(c.Lan.ExtraHosts).Distinct().ToList();
+    return Results.Json(new
+    {
+        enabled = c.Claude.RemoteHooks,
+        lan = true,
+        port = lanCfg.Port,
+        hosts,
+        pin,
+        keyFile = ClaudeHook.RemoteKeyFile,
+        // one per address of this computer: the page offers the one the other machine can reach
+        snippets = hosts.ToDictionary(h => h, h => ClaudeHook.RemoteHooksSnippet(h, lanCfg.Port, pin, c.Claude.TimeoutSec)
+            .ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })),
+    });
 });
 app.MapAiActivity(Port); // Claude Code's tool calls, for the Pet widget (its own hook, off until installed)
 app.MapPetSprites(configDir); // the Pet widget's characters from PNG frames

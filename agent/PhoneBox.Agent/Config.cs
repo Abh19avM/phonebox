@@ -773,6 +773,48 @@ public sealed class ClaudeConfig
     /// <summary>Other Claude Code config folders (CLAUDE_CONFIG_DIR) whose sign-ins get a quota card each, next to
     /// ~/.claude. Read only, like the default one. Paths stay on this computer; the phone only sees the labels.</summary>
     public ClaudeCredentialDir[] ExtraCredentialDirs { get; set; } = [];
+    /// <summary>Also take permission, reply and withdrawal hooks from Claude Code on other machines (a server, a NAS, a
+    /// VM) over the Wi-Fi port's TLS, each with its own key from <see cref="RemoteMachines"/>. Their cards name the
+    /// machine and say they are remote. Off until you turn it on.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool RemoteHooks { get; set; }
+    /// <summary>The other machines Claude Code's hooks may come from, one named key each, removable on its own.</summary>
+    public List<ClaudeRemoteMachine> RemoteMachines { get; set; } = [];
+}
+
+/// <summary>
+/// One machine allowed to send Claude Code's hooks (<see cref="ClaudeConfig.RemoteHooks"/>). Its key opens only the three
+/// Claude Code hook endpoints on the Wi-Fi port, in the Authorization header; the card's machine name comes from the key
+/// that matched, never from the request.
+/// </summary>
+public sealed class ClaudeRemoteMachine
+{
+    public const int MaxName = 32;
+    public const int Max = 20;
+    /// <summary>A random id that is not secret: a save without the key (a redacted read) keeps the key of this id.</summary>
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>The machine's key. Empty = make a new one on save.</summary>
+    public string? Key { get; set; }
+
+    /// <summary>A name the card can show: trimmed, without control or invisible formatting characters (zero-width and
+    /// direction marks, which could make one name look like another), at most <see cref="MaxName"/>.</summary>
+    internal static string CleanName(string? name)
+    {
+        var s = new string((name ?? "").Where(ch => !char.IsControl(ch)
+            && System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.Format).ToArray()).Trim();
+        return s.Length <= MaxName ? s : s[..MaxName].TrimEnd();
+    }
+
+    internal static bool ValidId(string? id) => id is { Length: >= 8 and <= 32 } && id.All(char.IsAsciiLetterOrDigit);
+
+    internal static string NewId() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
+
+    /// <summary>A key kept as it is: 32 to 128 base64url characters, as made by the agent. A hand-written key that is shorter
+    /// or holds other characters (a quote, a space) is replaced on save, so a key is never guessable and never breaks the
+    /// shell line that writes it to the other machine.</summary>
+    internal static bool StrongKey([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? key) => key is { Length: >= 32 and <= 128 }
+        && key.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_');
 }
 
 public sealed class ClaudeCredentialDir
@@ -2219,6 +2261,7 @@ public sealed partial class ConfigStore(string path)
         c.Lan.BrowserHosts = PhoneBox.Agent.BrowserPanel.NormalizeHosts(c.Lan.BrowserHosts);
         if (string.IsNullOrWhiteSpace(c.Lan.Token)) c.Lan.Token = NewToken();
         if (string.IsNullOrWhiteSpace(c.Lan.WebhookToken)) c.Lan.WebhookToken = NewToken();
+        c.Claude.RemoteMachines = NormalizeRemoteMachines(c.Claude.RemoteMachines, c.Lan);
         c.Night.Brightness = Math.Clamp(c.Night.Brightness, 0.01, 1);
         c.Night.Torch = c.Night.Torch?.Trim().ToLowerInvariant() switch { "flash" => "flash", "screen" => "screen", _ => "off" };
         if (!NightConfig.TorchMinutes.Contains(c.Night.TorchMin)) c.Night.TorchMin = 5;
@@ -2715,6 +2758,34 @@ public sealed partial class ConfigStore(string path)
     internal static string NewToken() =>
         Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
+    /// <summary>
+    /// The remote Claude Code machines as the agent uses them: a name each (blank rows dropped, one machine per name in any
+    /// letter case), an id each (made when missing), at most <see cref="ClaudeRemoteMachine.Max"/>. A key that is missing,
+    /// weak (see <see cref="ClaudeRemoteMachine.StrongKey"/>), or equal to the phone's key, the webhook key or another machine's, is replaced with a new one: one key must never
+    /// open two things.
+    /// </summary>
+    internal static List<ClaudeRemoteMachine> NormalizeRemoteMachines(IEnumerable<ClaudeRemoteMachine?>? machines, LanConfig lan)
+    {
+        var list = new List<ClaudeRemoteMachine>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        if (!string.IsNullOrEmpty(lan.Token)) keys.Add(lan.Token);
+        if (!string.IsNullOrEmpty(lan.WebhookToken)) keys.Add(lan.WebhookToken);
+        foreach (var m in machines ?? [])
+        {
+            if (m is null || list.Count >= ClaudeRemoteMachine.Max) continue;
+            var name = ClaudeRemoteMachine.CleanName(m.Name);
+            if (name.Length == 0 || !names.Add(name)) continue;
+            var id = ClaudeRemoteMachine.ValidId(m.Id) && !ids.Contains(m.Id) ? m.Id : ClaudeRemoteMachine.NewId();
+            ids.Add(id);
+            var key = m.Key?.Trim();
+            if (!ClaudeRemoteMachine.StrongKey(key) || !keys.Add(key)) { key = NewToken(); keys.Add(key); }
+            list.Add(new ClaudeRemoteMachine { Id = id, Name = name, Key = key });
+        }
+        return list;
+    }
+
     /// <summary>Makes sure the generated Wi-Fi token is written to disk so it stays stable across restarts.</summary>
     public void PersistGenerated()
     {
@@ -2732,7 +2803,10 @@ public sealed partial class ConfigStore(string path)
             var onDisk = JsonSerializer.Deserialize<AgentConfig>(File.ReadAllText(path), ReadOpts);
             var damagedIcons = (onDisk?.Pages ?? []).Any(p => p is not null && IconText.Repair(p.Icon) != p.Icon)
                 || (onDisk?.Shortcuts ?? []).Any(s => s is not null && IconText.Repair(s.Icon) != s.Icon);
-            if (!damagedIcons && onDisk?.Lan?.Token == c.Lan.Token && onDisk?.Lan?.WebhookToken == c.Lan.WebhookToken) return;
+            // a remote machine's key or id made at load (a hand-edited file) is written too, or it would change at each start
+            var sameMachines = (onDisk?.Claude?.RemoteMachines ?? []).Select(m => (m?.Id, m?.Name, m?.Key))
+                .SequenceEqual(c.Claude.RemoteMachines.Select(m => ((string?)m.Id, (string?)m.Name, m.Key)));
+            if (!damagedIcons && sameMachines && onDisk?.Lan?.Token == c.Lan.Token && onDisk?.Lan?.WebhookToken == c.Lan.WebhookToken) return;
         }
         catch { }
         Save(JsonSerializer.Serialize(c, WriteOpts), version);

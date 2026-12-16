@@ -278,11 +278,49 @@ public static class Lan
         return id.Length > 0 && !id.Contains('/') && !id.Equals("history", StringComparison.OrdinalIgnoreCase);
     }
 
-    internal enum LanAccess { Denied, Phone, Webhook, PairingClaim }
+    /// <summary>
+    /// Claude Code's own hooks, for Claude Code on another machine (<see cref="ClaudeConfig.RemoteHooks"/>): the permission
+    /// prompt, the reply card and the withdrawal. They are not on <see cref="AllowedOverLan"/>: the phone's key and the
+    /// webhook key never open them, only a remote machine's key does (<see cref="RemoteHookMachine"/>).
+    /// </summary>
+    public static bool IsRemoteHook(PathString path) =>
+        path == ClaudeHook.Endpoint || path == ClaudeHook.StopEndpoint || path == ClaudeHook.ContinuedEndpoint;
 
-    internal static LanAccess AuthorizeRequest(LanConfig lan, string method, PathString path, string origin, string? authorization, string? queryToken)
+    /// <summary>
+    /// The remote machine a Claude Code hook comes from: the one whose key the request carries as "Authorization: Bearer
+    /// …" (never in the URL, which ends up in logs), or null. Only with Wi-Fi and Claude Code on other machines on, for a
+    /// POST with no Origin. A key that is the phone's or the webhook key, or that two machines share, opens nothing
+    /// (Normalize replaces such a key, this holds for a config read any other way too). Every key is compared, in
+    /// constant time, so the time taken does not tell which one came close.
+    /// </summary>
+    internal static ClaudeRemoteMachine? RemoteHookMachine(LanConfig lan, ClaudeConfig claude, string method, PathString path,
+        string origin, string? authorization)
     {
-        if (!lan.Enabled || origin != "" || !AllowedOverLan(path)) return LanAccess.Denied;
+        if (!lan.Enabled || !claude.RemoteHooks || origin != "" || method != "POST" || !IsRemoteHook(path)) return null;
+        ClaudeRemoteMachine? found = null;
+        var matches = 0;
+        foreach (var m in claude.RemoteMachines ?? [])
+        {
+            if (m is null || !ClaudeRemoteMachine.StrongKey(m.Key) || string.IsNullOrEmpty(m.Name)) continue;
+            if (!Matches(authorization, m.Key)) continue;
+            matches++;
+            found = m;
+        }
+        if (matches != 1 || found!.Key == lan.Token || found.Key == lan.WebhookToken) return null;
+        return found;
+    }
+
+    internal enum LanAccess { Denied, Phone, Webhook, PairingClaim, RemoteHook }
+
+    internal static LanAccess AuthorizeRequest(LanConfig lan, string method, PathString path, string origin, string? authorization,
+        string? queryToken, ClaudeConfig? claude = null)
+    {
+        if (!lan.Enabled || origin != "") return LanAccess.Denied;
+        // the Claude Code hook paths answer only to a remote machine's key: no other key, and no key at all, opens them
+        if (IsRemoteHook(path))
+            return claude is not null && RemoteHookMachine(lan, claude, method, path, origin, authorization) is not null
+                ? LanAccess.RemoteHook : LanAccess.Denied;
+        if (!AllowedOverLan(path)) return LanAccess.Denied;
         // A hand-edited config can give both keys the same value. Every webhook sender then holds the phone key too,
         // and the agent cannot tell them apart, so that value is not trusted as a phone key until one of them changes.
         var sharedKey = string.Equals(lan.Token, lan.WebhookToken, StringComparison.Ordinal);

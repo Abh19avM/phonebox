@@ -33,6 +33,10 @@ internal static class SettingsSecrets
     {
         foreach (var (section, field) in Fields)
             if (settings[section] is JsonObject o) o.Remove(field);
+        // each remote Claude Code machine's key; its id and name stay, so a save without the key keeps it (see Keep)
+        if (settings["claude"] is JsonObject claude && claude["remoteMachines"] is JsonArray machines)
+            foreach (var m in machines)
+                if (m is JsonObject mo) mo.Remove("key");
     }
 
     /// <summary>
@@ -54,6 +58,11 @@ internal static class SettingsSecrets
         proposed.Lan ??= new();
         proposed.Lan.Token = Or(proposed.Lan.Token, stored.Lan.Token);
         proposed.Lan.WebhookToken = Or(proposed.Lan.WebhookToken, stored.Lan.WebhookToken);
+        // a remote Claude Code machine sent without its key keeps the stored key of the same id ("" makes a new one)
+        if (proposed.Claude?.RemoteMachines is { } machines && stored.Claude?.RemoteMachines is { } oldMachines)
+            foreach (var m in machines)
+                if (m is not null && m.Key is null && oldMachines.FirstOrDefault(o => o.Id.Length > 0 && o.Id == m.Id) is { } old)
+                    m.Key = Or(m.Key, old.Key);
         if (proposed.HomeAssistant is { } ha && stored.HomeAssistant is { } oldHa)
             ha.Token = Or(ha.Token, oldHa.Token, SameAddress(ha.Url, oldHa.Url));
         if (proposed.Obs is { } obs && stored.Obs is { } oldObs)
