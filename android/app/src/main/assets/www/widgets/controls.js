@@ -527,11 +527,116 @@ function actionsView(box, options, type) {
       const b = button('', async () => { await deckCommand(item.kind === 'profile' ? 'profile' : 'action', { id: item.id, op: item.kind === 'radio' ? 'toggle' : (type === 'app-dock' ? 'focus' : '') }); signature = ''; });
       b.disabled = item.available === false;
       b.append(label, state);
-      if (type === 'dev-servers') return h('div', 'deck-task', b, button(tp('Stop'), () => deckCommand('action', { id: item.id, op: 'stop' }), tp('Stop') + ' ' + item.name));
       if (type === 'soundboard') return h('div', 'deck-task', b, button(tp('Stop'), () => deckCommand('sound-stop', { id: item.id }), tp('Stop') + ' ' + item.name));
       return b;
     }));
   };
+}
+
+// Development servers: each server shows its state and only the action that state allows, Start or Stop. The agent
+// reports "Not started", "Starting", "Running", "Completed", "Failed (n)", "Stopped", "Timed out" or "Failed to start";
+// a server that ended by itself reads as stopped with its exit code. Cards stay the default, as the grid the widget
+// drew before: the whole card is the switch, and it can take the running and stopped colours set in the widget's
+// options. The list layout gives each server a row with its own Start or Stop button. The option is `layout`, as on
+// the other list widgets, and a widget saved without it keeps the cards.
+const DEV_RUNNING = new Set(['Starting', 'Running', 'Stopping']);
+function devServerStatus(state) {
+  if (state === 'Running') return ['on', tp('Running')];
+  if (state === 'Starting') return ['busy', tp('Starting')];
+  if (state === 'Stopping') return ['busy', tp('Stopping')];
+  if (state === 'Stopped') return ['off', tp('Stopped')];
+  if (state === 'Completed') return ['off', tpv('Stopped (Exit code {code})', { code: 0 })];
+  const failed = /^Failed \((-?\d+)\)$/.exec(state || '');
+  if (failed) return ['err', tpv('Stopped (Exit code {code})', { code: failed[1] })];
+  if (state === 'Timed out') return ['err', tp('Stopped (Timed out)')];
+  if (state === 'Failed to start') return ['err', tp('Failed to start')];
+  return ['off', !state || state === 'Not started' ? tp('Not started') : tp(state)];
+}
+
+// A chosen card colour as the tint, the border and the dot's ring. Worked out here rather than with CSS color-mix(),
+// which WebViews before Chromium 111 drop (83 to 86 is where many phones are stuck).
+function devCardColours(box, prefix, hex) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  if (!m) return;
+  const rgb = m.slice(1).map(x => parseInt(x, 16)).join(',');
+  box.style.setProperty(prefix, hex);
+  for (const [part, alpha] of [['bg', .22], ['line', .65], ['ring', .3]]) box.style.setProperty(`${prefix}-${part}`, `rgba(${rgb},${alpha})`);
+}
+
+let devServersSeen = 0;
+function devServersView(box, options) {
+  const cards = options.layout !== 'list';
+  const uid = 'dev-servers-' + (++devServersSeen);
+  box.classList.add('dev-servers', cards ? 'dev-cards' : 'dev-rows');
+  if (cards && options.customColors === true) {
+    box.classList.add('dev-custom');
+    devCardColours(box, '--dev-on', options.runningColor);
+    devCardColours(box, '--dev-off', options.stoppedColor);
+  }
+  const root = h('div', cards ? 'deck-actions' : 'deck-list'); box.append(root);
+  // A stop is asked for at once, but the agent reports the server running until its process tree is gone.
+  const stopping = new Map();
+  // Each poll that changes something redraws the controls. Focus that was on a server's control (a keyboard or a screen
+  // reader user who just pressed it, or is resting on it) moves to its new control, so it is not dropped onto the page,
+  // and the new control's name, with the new state, is read out.
+  let signature = '', refocus = null;
+  const render = data => {
+    const now = Date.now();
+    let items = (data.actions || []).filter(item => item.kind === 'server');
+    if (options.ids?.length) items = items.filter(item => options.ids.includes(item.id));
+    items = items.map(item => {
+      const until = stopping.get(item.id);
+      if (until && (now > until || !DEV_RUNNING.has(item.state))) stopping.delete(item.id);
+      return stopping.has(item.id) ? { ...item, state: 'Stopping' } : item;
+    });
+    const key = JSON.stringify(items); if (key === signature) return; signature = key;
+    if (!items.length) { empty(root, 'Assign controls in the computer’s Control Deck settings'); return; }
+    const focused = root.contains(document.activeElement) ? document.activeElement.closest('[data-dev-server]') : null;
+    const target = focused ? focused.dataset.devServer : refocus;
+    let next = null;
+    root.replaceChildren(...items.map((item, index) => {
+      const running = DEV_RUNNING.has(item.state);
+      const [tone, text] = devServerStatus(item.state);
+      const verb = running ? tp('Stop') : tp('Start');
+      const status = h('small', 'dev-state', text);
+      status.id = `${uid}-${index}`;
+      // Stopping stays focusable (aria-disabled), so focus is not lost while the agent ends the process tree
+      const stoppingNow = item.state === 'Stopping';
+      const locked = () => item.available === false;
+      let el = null, control = null;
+      const toggle = async () => {
+        if (stoppingNow) return;
+        if (root.contains(document.activeElement)) refocus = item.id;
+        if (running) stopping.set(item.id, Date.now() + 10000);
+        else { status.textContent = tp('Starting'); el.classList.replace('dev-' + tone, 'dev-busy'); }
+        try { await deckCommand('action', { id: item.id, op: running ? 'stop' : '' }); }
+        catch (e) { stopping.delete(item.id); throw e; }
+        finally { signature = ''; deckState(true).then(render).catch(() => {}); }
+      };
+      const head = [h('i', 'dev-dot'), h('span', 'dev-name', item.name)];
+      if (cards) {
+        el = control = button('', toggle, `${item.name} · ${text} · ${verb}`, locked);
+        el.classList.add('dev-card', 'dev-' + tone);
+        el.classList.toggle('is-on', running);
+        el.append(h('span', 'dev-head', ...head), status, h('span', 'dev-hint', icon(running ? 'square' : 'play'), verb));
+      } else {
+        control = button(icon(running ? 'square' : 'play'), toggle, verb + ' ' + item.name, locked);
+        control.classList.add('dev-act', running ? 'is-stop' : 'is-start');
+        control.title = verb;
+        control.setAttribute('aria-describedby', status.id);
+        el = h('div', 'dev-row dev-' + tone, head[0], h('div', 'dev-info', head[1], status), control);
+      }
+      control.dataset.devServer = item.id;
+      control.disabled = locked();
+      // a press does nothing then; not through button(), whose disabling while it waits would drop the focus
+      if (stoppingNow) { control.setAttribute('aria-disabled', 'true'); control.onclick = null; }
+      if (item.id === target) next = control;
+      return el;
+    }));
+    if (next && !next.disabled) next.focus();
+    refocus = null;
+  };
+  return render;
 }
 
 function radioInitials(label) {
@@ -1069,6 +1174,7 @@ export function registerDeckWidget(type, title, mode = type) {
             const row = rows.get(m.id); row.input.disabled = m.brightness == null; row.set(m.brightness || 0); if (m.brightness == null) row.number.textContent = tp('DDC/CI unavailable'); return row.el; }));
         };
       } else if (mode === 'radio') render = radioView(box, o);
+      else if (type === 'dev-servers') render = devServersView(box, o);
       else render = actionsView(box, o, type);
       return {
         async update() {

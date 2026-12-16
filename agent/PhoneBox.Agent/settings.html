@@ -1814,6 +1814,7 @@ codex</pre>
 <script src="../panel/locale-zz-sonix.js"></script>
 <script src="../panel/locale-zz-ring-pages.js"></script>
 <script src="../panel/locale-zz-page-animations.js"></script>
+<script src="../panel/locale-zz-dev-servers.js"></script>
 <script src="../panel/locale-zz-output-icons.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -2266,10 +2267,14 @@ function optVal(w, o) {
  * An option can depend on a sibling's value (is / not) or on what's selected (includesAny: one of the choices picked
  * in a multi-choice list, or a single choice that is one of them).
  */
-function optionShown(w, d, o) {
+function optionShown(w, d, o, seen = new Set()) {
   if (!o.showWhen) return true;
   const { key, is, not, includesAny } = o.showWhen;
   const driver = d.options.find((x) => x.key === key);
+  // an option hangs off a hidden one too: the card colours show only while the cards layout is chosen. A plugin's
+  // options may name each other in a loop (a on b, b on a); the chain is followed once round, then only values count.
+  seen.add(o.key);
+  if (driver && !seen.has(driver.key) && !optionShown(w, d, driver, seen)) return false;
   const v = driver ? optVal(w, driver) : undefined;
   if (includesAny) return Array.isArray(v) ? includesAny.some((choice) => v.includes(choice)) : includesAny.includes(v);
   if (is !== undefined) return v === is;

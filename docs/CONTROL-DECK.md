@@ -150,7 +150,9 @@ Plex control needs a Plex Companion player such as Caldera Amp on this computer.
 
 Tasks and development servers use executable shortcut IDs. Only processes launched by that binding are stopped;
 output is bounded to the latest 64 KiB and readable only from desktop settings. Task timeout is thirty minutes;
-development-server timeout is twenty-four hours. Foreground shortcuts type/send keys to the current application;
+development-server timeout is twenty-four hours. The Development servers widget sends a stop only for a server the
+agent reports as starting or running, and a start otherwise; it reads an exit of its own as stopped with the exit
+code. Foreground shortcuts type/send keys to the current application;
 configure application/global shortcuts appropriately. Presentation bindings target PowerPoint or LibreOffice.
 
 ## Platforms and connection behavior

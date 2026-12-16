@@ -39,6 +39,12 @@ To give each output a picture, select **Output selection** in **Settings → Pag
 use the icon button beside an output to pick a built-in icon or upload a PNG, WEBP or SVG (up to 512 KB).
 Leave the boxes unticked to keep showing all devices. Save to see the icons alongside the labels.
 
+The **Development servers** widget shows each server's state and only the action that state allows: a server that is
+not running offers **Start**, a running one **Stop**. One that ended by itself reads **Stopped** with its exit code
+(**Stopped (Exit code 1)**) or **Stopped (Timed out)**, and a red dot marks an exit that was not clean. Under
+**Layout**, **Cards** (the default) makes the whole card the switch; **List** gives each server a row with its own
+button. With cards, **Custom card colours** sets the colour of running and stopped cards.
+
 The audio device list, microphone controls, per-application volume, balance and switching the default device use
 Windows Core Audio on Windows and `pactl` on Linux (PulseAudio, or PipeWire through pipewire-pulse); on macOS, and on
 Linux without `pactl`, the deck controls the system output's volume and mute and the media player, and those widgets
