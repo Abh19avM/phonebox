@@ -236,6 +236,7 @@ public sealed class MediaMonitor : BackgroundService
                 return;
             }
             if (_macArtKey.Length > 0) { _macArtKey = ""; _macArtEncoded = ""; _artUrl = "\0"; }
+            if (OperatingSystem.IsLinux()) art = SandboxedArtUrl(art, _readPlayer, PlayerRoot);
             var artKey = ArtKey(art);
             var trusted = OperatingSystem.IsLinux() && IsTrustedArtOrigin(art, _config?.Get().MediaArtworkOrigin);
             // a local server's artwork that could not be read (the server was restarting) is tried again after a wait
@@ -1079,6 +1080,46 @@ public sealed class MediaMonitor : BackgroundService
         var path = Uri.UnescapeDataString(uri.AbsolutePath);
         if (!File.Exists(path) && uri.IsFile) path = uri.LocalPath;
         return HasAllowedArtExtension(path) && File.Exists(path) ? path : null;
+    }
+
+    /// <summary>
+    /// A sandboxed player's art file, as the agent can read it. A browser installed as a Snap has a /tmp of its own, so
+    /// the file:///tmp/... it names is not there for the agent (#1216); the same file is under the player's root,
+    /// /proc/PID/root, which the user can read. Only a name the allow-list already lets through
+    /// (<see cref="HasAllowedArtExtension"/>) is looked for there, and only when it is missing on this side. Tested with
+    /// Snap only: a Flatpak player is untested.
+    /// </summary>
+    internal static string SandboxedArtUrl(string url, string? player, Func<string, string?> rootOf)
+    {
+        if (player is null || !url.StartsWith("file://", StringComparison.OrdinalIgnoreCase)
+            || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.IsUnc) return url;
+        var path = Uri.UnescapeDataString(uri.AbsolutePath);
+        if (!IsAbsolutePosix(path) || !HasAllowedArtExtension(path) || File.Exists(path) || rootOf(player) is not { } root) return url;
+        return File.Exists(root + path) ? "file://" + root + uri.AbsolutePath : url;
+    }
+
+    /// <summary>The player whose root was last looked up, that root, and when (TickCount64), so D-Bus is asked at most once
+    /// a minute per player.</summary>
+    private (string Player, string? Root, long At) _playerRoot = ("", null, 0);
+
+    /// <summary>
+    /// /proc/PID/root of the process that owns the player's MPRIS bus name, as the bus itself reports it (a name such as
+    /// "chromium.instance1234" is the player's own choice). Null when that can't be read; when a later lookup fails, the
+    /// previous root while it is still there.
+    /// </summary>
+    private string? PlayerRoot(string player)
+    {
+        // looked up again a minute later: the lookup failed, the player restarted, or its name went to another process
+        if (_playerRoot.Player != player || Environment.TickCount64 - _playerRoot.At >= 60_000)
+        {
+            var reply = Sh.Run("busctl", "--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                "GetConnectionUnixProcessID", "s", "org.mpris.MediaPlayer2." + player)?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            // a lookup that failed (busctl failed or timed out) keeps the player's root while that process is still there
+            var kept = _playerRoot.Player == player && _playerRoot.Root is { } old && Directory.Exists(old) ? old : null;
+            _playerRoot = (player, reply is ["u", var pid] && int.TryParse(pid, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
+                ? $"/proc/{id}/root" : kept, Environment.TickCount64);
+        }
+        return _playerRoot.Root;
     }
 
     internal static bool IsTrustedArtOrigin(string url, string? origin) =>

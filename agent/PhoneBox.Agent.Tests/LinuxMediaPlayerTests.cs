@@ -223,6 +223,41 @@ public sealed class LinuxMediaPlayerTests
     }
 
     [Fact]
+    public void ASnapPlayersArtIsReadFromItsOwnRoot()
+    {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
+        // a Snap browser names its private /tmp (#1216): the file is only under the player's root
+        var root = Directory.CreateTempSubdirectory("phonebox-snap-root-").FullName;
+        try
+        {
+            var name = $".org.chromium.Chromium.{Guid.NewGuid():N}"[..29];
+            Directory.CreateDirectory(Path.Combine(root, "tmp"));
+            File.WriteAllBytes(Path.Combine(root, "tmp", name), [0x89, 0x50, 0x4e, 0x47]);
+            File.WriteAllBytes(Path.Combine(root, "tmp", "notes.txt"), [0x89, 0x50, 0x4e, 0x47]);
+            var asked = new List<string>();
+            string? RootOf(string player) { asked.Add(player); return root; }
+
+            var mapped = MediaMonitor.SandboxedArtUrl($"file:///tmp/{name}", "chromium.instance42", RootOf);
+            Assert.Equal(new Uri(Path.Combine(root, "tmp", name)).AbsoluteUri, mapped);
+            Assert.Equal(["chromium.instance42"], asked);
+            Assert.NotEqual(mapped, MediaMonitor.ArtKey(mapped)); // found, so keyed by its time and size
+
+            // only a name the allow-list lets through, and nothing without a player or its root
+            foreach (var url in new[] { "file:///tmp/notes.txt", "https://example.com/a.png" })
+                Assert.Equal(url, MediaMonitor.SandboxedArtUrl(url, "chromium.instance42", RootOf));
+            Assert.Equal($"file:///tmp/{name}", MediaMonitor.SandboxedArtUrl($"file:///tmp/{name}", null, RootOf));
+            Assert.Equal($"file:///tmp/{name}", MediaMonitor.SandboxedArtUrl($"file:///tmp/{name}", "chromium.instance42", _ => null));
+            Assert.Single(asked);
+
+            // a file the agent can already see is read where it is
+            var local = new Uri(Path.Combine(root, "tmp", name)).AbsoluteUri;
+            Assert.Equal(local, MediaMonitor.SandboxedArtUrl(local, "chromium.instance42", RootOf));
+            Assert.Single(asked);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void DecodesDataUriArtAndRecognizesBrowserTempFiles()
     {
         byte[] png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
