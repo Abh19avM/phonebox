@@ -1309,6 +1309,165 @@ W.sessions = {
     const list = h('div', 's-list' + (o.layout === 'list' ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
     box.append(head, list);
     box.style.setProperty('--c', '#d97757');
+
+    // WorkBuddy history fold-out: the time the user was away. Lives on its own path, keeps its own store,
+    // and is never handed to notifyTransitions — a history row is not a live session and must not trip a
+    // toast or the status dot. The toggle is only shown while the WorkBuddy sessions switch is on: the
+    // server refuses the read while it is off, so offering the button then would only promise an error.
+    // A widget option (workBuddyHistory, default on) lets a sessions widget drop the fold-out entirely.
+    const histOn = o.workBuddyHistory !== false;
+    const histWrap = h('div', 'wb-history');
+    const histToggle = h('button', 'wb-history-toggle', tp('WorkBuddy history'));
+    histToggle.type = 'button';
+    histToggle.setAttribute('aria-expanded', 'false'); // the fold starts closed; updated on every toggle and reset (#1693)
+    const histBody = h('div', 'wb-history-body');
+    histBody.hidden = true;
+    histWrap.append(histToggle, histBody);
+    if (histOn) box.append(histWrap);
+    let histOpen = false;
+    let histLoaded = false;
+    let histCursor = null;
+    let histBeforeMs = null;
+    let histNowMs = 0; // the agent's clock from the last answer: the phone's own clock may be wrong (#1693)
+    let histNowAt = 0; // phone's Date.now() when histNowMs was set, so ages advance between frames (#1693)
+    let histGen = 0; // bumped when the title switch moves, so an answer in flight cannot repaint stale rows
+    let histPending = false; // synchronous in-flight guard: a rapid second click cannot start a parallel read
+    let histFetchSeq = 0; // only the newest in-flight fetch may clear the guard (#1693)
+    let histPendingGen = 0; // the generation the in-flight request belongs to: an obsolete one can be replaced (#1693)
+    let histTitlesOn = cfg.workBuddy?.shareSessionTitles === true;
+    // Fetched rows are kept by id separate from what is on screen: a row filtered out
+    // because its chat is still live must come back when the chat leaves the live list,
+    // without refetching. Live ids never enter this map — only rows read from a page do. #1693
+    const histRows = new Map(); // id -> row data as the server returned it
+    const histIds = new Set(); // dedupe by id: a row may appear both live and in history, or across overlapping pages
+    const histStatus = (s) => s === 'completed' ? t('sess.completed')
+      : s === 'failed' ? t('sess.failed')
+      : s === 'stopped' ? t('sess.stopped')
+      : s === 'unfinished' ? tp('Not marked ended') // a turn left open is not "working": no verdict was given
+      : tp('unknown');
+    const histRow = (r) => {
+      // The row's age is measured against the agent's clock from this answer's `now`, never against the phone's:
+      // a clock the user set wrong must not turn a fresh chat into "2h ago". Elapsed phone time is added so the
+      // age advances between frames without relying on the agent's clock being polled again. #1693
+      const elapsed = histNowAt ? Date.now() - histNowAt : 0;
+      const diff = Math.max(0, (histNowMs + elapsed) - (r.since || 0));
+      const when = !r.since ? '' : diff < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(diff) });
+      const row = h('div', 'sess ' + r.status + ' wb-hist-row',
+        h('span', 'st'),
+        h('span', 'tl workbuddy', '❖'),
+        h('span', 'sess-main',
+          h('span', 'nm', r.title || tp('Untitled session')),
+          h('span', 'sess-meta', histStatus(r.status) + (when ? ' · ' + when : ''))));
+      return row;
+    };
+    // A WorkBuddy chat still live is already drawn in the session list above; the same id in
+    // history must not be drawn a second time below. Rebuilt from the current live frame on
+    // every paint: once a chat leaves the live list it is history again, and its kept row
+    // comes back without a refetch. Only WorkBuddy rows are live candidates — match on the
+    // tool when present, and fall back to the id prefix when a frame has no tool field. #1693
+    const liveIds = () => new Set((D.work?.sessions || [])
+      .filter((s) => (s.tool === 'workbuddy' || !s.tool) && String(s.id || '').startsWith('workbuddy:'))
+      .map((s) => s.id));
+    // One paint for the fold: rows in server order minus the ones currently live, then at
+    // most one trailing control (Load more when a page follows, Retry after a failure, an
+    // empty note when there is nothing). Called by every path that can change visibility.
+    const histPaint = (more, retry) => {
+      const live = liveIds();
+      const kids = [];
+      for (const [id, r] of histRows) {
+        if (live.has(id)) continue; // hidden while live, kept so it returns when the chat ends
+        kids.push(histRow(r));
+      }
+      if (more) kids.push(more);
+      else if (retry) kids.push(retry);
+      else if (!kids.length) kids.push(h('div', 'empty', tp('No history yet')));
+      // A keyboard or switch user may hold the trailing control's focus. Even though the node
+      // is reused, replaceChildren's DOM removal steps reset focus, and Enter would no longer
+      // reach Load more — so give the focus back when it was there before the repaint. #1693
+      const hadFocus = more && document.activeElement === more;
+      histBody.replaceChildren(...kids);
+      if (hadFocus) more.focus();
+    };
+    const histRender = (data, append, gen) => {
+      if (gen !== histGen) return; // a title-switch change made this answer stale while it was in flight (#1693)
+      if (Number(data.now)) { histNowMs = Number(data.now); histNowAt = Date.now(); } // set before the rows are built: they read it for their age
+      if (!data.enabled) { histBody.replaceChildren(h('div', 'empty', tp('WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.'))); return; }
+      if (!data.available) { histBody.replaceChildren(h('div', 'empty', tp('WorkBuddy history is not available on this computer.'))); return; }
+      if (!append) histRows.clear(); // a fresh first page replaces everything read before
+      for (const r of data.items || []) if (!histIds.has(r.id)) { histIds.add(r.id); histRows.set(r.id, r); }
+      // The cursor alone decides whether another page exists. `total` is from a snapshot that drifts while pages
+      // are read, so total-loaded can neither reliably show nor hide the button. #1693
+      let more = null;
+      if (data.next) {
+        more = h('button', 'wb-history-more', tp('Load more'));
+        more.type = 'button';
+        more.addEventListener('click', () => { if (!histPending) histFetch(true, more); });
+      }
+      histPaint(more, null);
+      // the cursor rides on the response, never built from a number the phone guesses
+      histCursor = data.next;
+      if (data.next) { const parts = data.next.split(':'); histBeforeMs = Number(parts[1]); }
+      else histBeforeMs = null;
+    };
+    const histFail = (append, gen) => {
+      if (gen !== histGen) return; // superseded by a newer setting or request
+      // A failed page must not strand the fold in a "loaded" state with no way back. Keep rows already read,
+      // drop the stale button, and offer a Retry for the same page; clearing histLoaded also lets a close/reopen
+      // start over — and an unavailable answer stops being final the same way. #1693
+      histLoaded = false;
+      const retry = h('button', 'wb-history-more', tp('Retry'));
+      retry.type = 'button';
+      // the click handler re-checks the guard too: dispatchEvent can fire on a disabled button, and a second
+      // click landing before this one's fetch settles must not start a parallel first-page read. #1693
+      retry.addEventListener('click', () => {
+        if (histPending) return;
+        histLoaded = true;
+        histFetch(append, retry);
+      });
+      if (append) {
+        // rows already read stay; the note rides beside them and the Retry replaces the
+        // old trailing control (a Load more of the page that failed). #1693
+        const kept = Array.from(histBody.children).filter((el) => el.classList.contains('wb-hist-row'));
+        histBody.replaceChildren(...kept, h('div', 'empty', tp('The computer did not answer')), retry);
+      } else {
+        // a failed first page has no rows: the note plus Retry is the whole body
+        histRows.clear();
+        histBody.replaceChildren(h('div', 'empty', tp('The computer did not answer')), retry);
+      }
+    };
+    // `btn` is the button that triggered this fetch, disabled synchronously until it settles. `force` is only
+    // for the title-switch refetch, which deliberately supersedes an older in-flight answer.
+    const histFetch = (append, btn, force) => {
+      // A request still in flight belongs to a generation: in its own generation it is a
+      // guard (rapid clicks must not stack), but a request left over from an older generation
+      // is obsolete — reopening after a title flip must be allowed to replace it, or the
+      // fold would stay empty until a settings reset. #1693
+      const obsolete = histPending && histPendingGen !== histGen;
+      if (histPending && !obsolete && !force) return;
+      if (histPending && obsolete) histPending = false; // the old answer can no longer repaint: drop it here
+      const seq = ++histFetchSeq;
+      histPending = true;
+      histPendingGen = histGen;
+      if (btn) btn.disabled = true;
+      if (!append) { histIds.clear(); histCursor = null; histBeforeMs = null; }
+      const q = '?window=d7' + (append && histCursor ? '&beforeMs=' + histBeforeMs + '&beforeId=' + encodeURIComponent(histCursor.split(':')[2]) : '');
+      const gen = histGen;
+      api('/work/history' + q, 'GET', 5000).then((data) => histRender(data, append, gen), () => histFail(append, gen))
+        .finally(() => {
+          // a newer fetch (the title-switch refetch) owns the guard now; its predecessor must not free it
+          if (seq !== histFetchSeq) return;
+          histPending = false;
+          if (btn) btn.disabled = false;
+        });
+    };
+    histToggle.addEventListener('click', () => {
+      histOpen = !histOpen;
+      histBody.hidden = !histOpen;
+      histWrap.classList.toggle('open', histOpen);
+      histToggle.setAttribute('aria-expanded', String(histOpen)); // screen-reader users can tell whether the section is open (#1693)
+      if (histOpen && !histLoaded) { histLoaded = true; histFetch(false); }
+    });
+    histWrap.hidden = true; // revealed in update() only while WorkBuddy sessions are on
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const statusText = (s) => s.status === 'busy' ? t('sess.working') : s.status === 'waiting' ? t('sess.waiting') : s.status === 'shell' ? t('sess.shell') : s.status === 'completed' ? t('sess.completed') : s.status === 'failed' ? t('sess.failed') : s.status === 'stopped' ? t('sess.stopped') : s.status === 'unknown' ? tp('unknown') : s.outcome === 'completed' ? t('sess.completed') : s.outcome === 'failed' ? t('sess.failed') : s.outcome === 'aborted' ? t('sess.aborted') : t('sess.idle');
     // The tool each session comes from: one glyph in the list, a glyph and a name in the details panel.
@@ -1573,6 +1732,42 @@ W.sessions = {
     return {
       update() {
         const sessions = D.work?.sessions;
+        // The history fold-out is offered only while the WorkBuddy sessions switch is on. Turning the switch
+        // off closes it and drops what it had read, so a later turn-on fetches fresh instead of showing a
+        // list from before the switch went off ("off means forgotten"). A widget with the history option
+        // off never built the fold, so none of this runs there.
+        if (histOn) {
+        const wbOn = cfg.workBuddy?.sessions === true;
+        if (!wbOn && histLoaded) {
+          histLoaded = false; histOpen = false; histBody.hidden = true; histWrap.classList.remove('open'); histIds.clear(); histRows.clear();
+          histToggle.setAttribute('aria-expanded', 'false');
+        }
+        // Title sharing governs whether the agent sends chat titles at all. A flip invalidates everything read
+        // under the old switch: bump the generation so an in-flight answer is dropped, forget the rows (which may
+        // carry titles), and refetch if the fold is open so the next read uses the new setting. #1693
+        const titlesOn = cfg.workBuddy?.shareSessionTitles === true;
+        if (titlesOn !== histTitlesOn) {
+          histTitlesOn = titlesOn;
+          histGen++;
+          histIds.clear();
+          histRows.clear();
+          histCursor = null;
+          histBeforeMs = null;
+          histLoaded = false;
+          histBody.replaceChildren();
+          // a title flip supersedes the older answer on purpose: force past the in-flight guard (#1693)
+          if (histOpen) { histLoaded = true; histFetch(false, null, true); }
+        } else if (histOpen && histRows.size) {
+          // A live chat's row is hidden, not dropped: when it leaves the live list its kept
+          // history row must come back without a refetch. Nothing else repaints the fold on a
+          // frame, so this is the one place visibility is reconciled — the rows are already
+          // in the map, so the repaint only rebuilds a handful of DOM nodes and carries the
+          // trailing button over. This runs even when histLoaded is false (e.g. after a failed
+          // append): the rows already read stay visible and their live/hidden state stays current. #1693
+          histPaint(histBody.querySelector('.wb-history-more'), null);
+        }
+        histWrap.hidden = !wbOn;
+        }
         // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
         // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
         if (!sessions) { if (light) light.hidden = true; return; }

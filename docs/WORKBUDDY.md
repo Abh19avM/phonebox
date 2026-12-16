@@ -62,6 +62,23 @@ honestly that they are busy or unknown, and reliable finish detection has its ow
 [roadmap](ROADMAP.md#contributions-in-progress). When WorkBuddy writes such a state, the toast can fire from it without
 a second source of truth.
 
+## The chat history fold-out
+
+Every AI sessions widget that shows WorkBuddy sessions also carries a **WorkBuddy history**
+toggle above its live list, shown whenever **Show WorkBuddy sessions** is on. The toggle
+defaults to on; a widget option, `workBuddyHistory: false`, drops the fold-out for that one
+widget, so no history toggle appears even when **Show WorkBuddy sessions** is on. Expanding
+it lists the recent past chats of the computer: the seven days the agent keeps, in WorkBuddy's
+own order, with Load more reading page by page. A chat that is still live is drawn once, in
+the live list, and its row returns to the history the moment it ends.
+
+What a row shows follows the same privacy switches as the live list: a chat's title appears
+only while **Show step, file and chat names (they are read from your chat)** is on, and
+otherwise the row falls back to **Untitled session**. A row marked
+*Not marked ended* means WorkBuddy never recorded the chat ending — the transcript's last
+turn was left open — not that the chat is still running; the agent reads history from
+records, so it can only repeat what was written, never judge a running state from it.
+
 ## What it does not do
 
 The session rows and the finish toast never answer a WorkBuddy prompt, never send it a tool call, never ask it to do or

@@ -16918,6 +16918,35 @@
   for (const [lang, label] of Object.entries(VIBE_APPROVAL_LABEL)) {
     CATALOG[lang] = { ...CATALOG[lang], 'Allow Vibe approvals on the phone': label };
   }
+  const WORKBUDDY_HISTORY_LABEL = {
+    "tr": "WorkBuddy geçmişi",
+    "de": "WorkBuddy-Verlauf",
+    "fr": "Historique WorkBuddy",
+    "es": "Historial de WorkBuddy",
+    "it": "Cronologia WorkBuddy",
+    "pt": "Histórico do WorkBuddy",
+    "pt-BR": "Histórico do WorkBuddy",
+    "ro": "Istoricul WorkBuddy",
+    "nl": "WorkBuddy-geschiedenis",
+    "pl": "Historia WorkBuddy",
+    "ru": "История WorkBuddy",
+    "el": "Ιστορικό WorkBuddy",
+    "vi": "Lịch sử WorkBuddy",
+    "zh": "WorkBuddy 历史",
+    "ja": "WorkBuddy 履歴",
+    "ko": "WorkBuddy 기록",
+    "id": "Riwayat WorkBuddy",
+    "th": "ประวัติ WorkBuddy",
+    "uk": "Історія WorkBuddy",
+    "hi": "WorkBuddy इतिहास",
+    "cs": "Historie WorkBuddy",
+    "ar": "سجل WorkBuddy",
+    "fa": "تاریخچه WorkBuddy",
+    "zh-Hant": "WorkBuddy 記錄"
+  };
+  for (const [lang, label] of Object.entries(WORKBUDDY_HISTORY_LABEL)) {
+    CATALOG[lang] = { ...CATALOG[lang], 'WorkBuddy history': label };
+  }
   const GUBA_CATALOG = {
     "en": {
       "Stock forum": "Stock forum",

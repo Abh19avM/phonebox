@@ -3328,3 +3328,20 @@ body[data-theme="white"] :is(.hm-chip.done b, .hm-column.hm-done .hm-column-name
 #browserPair button { margin-top: 8px; font: inherit; font-weight: 600; padding: 12px; border-radius: 10px; border: 0; background: #3b82f6; color: #fff; }
 #browserPair button:disabled { opacity: .6; }
 #browserPair .bp-status { min-height: 1.4em; margin: 4px 0 0; color: #f87171; }
+
+/* WorkBuddy history fold-out in the sessions widget: a compact list of the chats that ended while the user was
+   away. Reuses the .sess row look; the wrappers only add the toggle and a scrollable body. */
+.wb-history { margin-top: 8px; border-top: 1px solid var(--line); }
+.wb-history[hidden] { display: none; }
+.wb-history-toggle, .wb-history-more {
+  display: block; width: 100%; padding: 8px 10px; border: 0; background: transparent;
+  color: var(--muted); font: inherit; font-size: 11px; text-align: left; cursor: pointer; letter-spacing: .02em;
+}
+.wb-history-toggle::after { content: ' ▾'; float: right; }
+.wb-history.open .wb-history-toggle::after { content: ' ▴'; }
+/* The fold shares the widget's height with the live .s-list above it. Cap it and let it scroll so a 20-row
+   page (and its "Load more" button) stays reachable without squeezing the session list to nothing (#1693). */
+.wb-history-body { padding: 0 2px 6px; max-height: 34cqh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.wb-history-body[hidden] { display: none; }
+.wb-hist-row { padding: 6px 8px; margin: 3px 0; border-radius: 6px; background: var(--inset, rgba(127,127,127,.08)); }
+.wb-history-more { color: var(--accent, #d97757); text-align: center; }

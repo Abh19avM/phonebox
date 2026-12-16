@@ -1191,6 +1191,7 @@ list stays, so it can still be cleared. Claude Code's card keeps its two buttons
 
 **Show WorkBuddy sessions** is a separate switch. It reads the live process status files under `~/.workbuddy/sessions`
 and displays the workspace name and activity. No chat titles or conversation text are read from those files.
+The AI sessions widget then also offers a **WorkBuddy history** fold-out listing the last seven days of past chats.
 
 Pi and Gentle Shell ask through a Pi extension, not another session source: they share one session format and one
 reader, so a machine with both shows one entry each, and the approval options sit in the same permission-prompt card

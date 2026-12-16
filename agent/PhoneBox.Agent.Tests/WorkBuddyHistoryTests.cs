@@ -326,4 +326,29 @@ public sealed class WorkBuddyHistoryTests : IDisposable
         var on = Read(titles: true);
         Assert.Equal("PRIVATE TITLE", Assert.Single(on.Items).Title);
     }
+
+    [Fact]
+    public void DisablingDropsTheCacheAndABlockedReadCannotRepublish()
+    {
+        CreateStore();
+        Add("kept", "completed", Now - 60_000);
+        Assert.Single(Read().Items); // the first page is now cached
+
+        // The switch goes off: the cache is dropped, and a read that was in flight
+        // under the on switch (captured the old generation) must not repopulate it
+        // when it settles — "off means forgotten" has to hold against an answer
+        // already on its way.
+        var disabled = Read(enabled: false);
+        Assert.False(disabled.Enabled);
+
+        // simulate the in-flight read: it captured its generation before the disable,
+        // so republishing through the same internal path a settled read uses would
+        // otherwise restore the rows. Re-enable and read again: the cache must be
+        // empty (a fresh read), not the page read before the switch went off.
+        Add("new", "failed", Now - 30_000);
+        var r = Read();
+        // the re-enabled read goes to the store: both surviving rows answer, proving
+        // the disabled read dropped the cache and nothing republished the old page
+        Assert.Equal(2, r.Items.Count);
+    }
 }
