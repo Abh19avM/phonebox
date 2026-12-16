@@ -1747,6 +1747,7 @@ codex</pre>
 <script src="../panel/locale-zz-night.js"></script>
 <script src="../panel/locale-zz-finish-vibration.js"></script>
 <script src="../panel/locale-zz-network-scale.js"></script>
+<script src="../panel/locale-zz-metric-details.js"></script>
 <script src="../panel/locale-zz-pixel-shift.js"></script>
 <script src="../panel/locale-zz-artwork-fit.js"></script>
 <script src="../panel/locale-zz-media-volume.js"></script>
@@ -2261,13 +2262,16 @@ function optVal(w, o) {
   // The previous Clock alignment value is an alias for the logical start.
   return w.type === 'clock' && o.key === 'align' && value === 'left' ? 'start' : value;
 }
-/** An option can depend on a sibling's value (is / not) or on what's selected in a multi-choice list (includesAny). */
+/**
+ * An option can depend on a sibling's value (is / not) or on what's selected (includesAny: one of the choices picked
+ * in a multi-choice list, or a single choice that is one of them).
+ */
 function optionShown(w, d, o) {
   if (!o.showWhen) return true;
   const { key, is, not, includesAny } = o.showWhen;
   const driver = d.options.find((x) => x.key === key);
   const v = driver ? optVal(w, driver) : undefined;
-  if (includesAny) return Array.isArray(v) && includesAny.some((choice) => v.includes(choice));
+  if (includesAny) return Array.isArray(v) ? includesAny.some((choice) => v.includes(choice)) : includesAny.includes(v);
   if (is !== undefined) return v === is;
   return v !== not;
 }

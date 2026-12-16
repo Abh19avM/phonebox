@@ -1,0 +1,28 @@
+// Widget editor label for the Metric tile's model and extra sensors (CPU and GPU).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": { "Show the model and more sensors": "Show the model and more sensors" } },
+  "tr": { "catalog": { "Show the model and more sensors": "Modeli ve daha fazla sensörü göster" } },
+  "de": { "catalog": { "Show the model and more sensors": "Modell und weitere Sensoren anzeigen" } },
+  "fr": { "catalog": { "Show the model and more sensors": "Afficher le modèle et plus de capteurs" } },
+  "es": { "catalog": { "Show the model and more sensors": "Mostrar el modelo y más sensores" } },
+  "it": { "catalog": { "Show the model and more sensors": "Mostra il modello e altri sensori" } },
+  "pt": { "catalog": { "Show the model and more sensors": "Mostrar o modelo e mais sensores" } },
+  "pt-BR": { "catalog": { "Show the model and more sensors": "Mostrar o modelo e mais sensores" } },
+  "ro": { "catalog": { "Show the model and more sensors": "Afișează modelul și mai mulți senzori" } },
+  "nl": { "catalog": { "Show the model and more sensors": "Model en meer sensoren tonen" } },
+  "pl": { "catalog": { "Show the model and more sensors": "Pokaż model i więcej czujników" } },
+  "ru": { "catalog": { "Show the model and more sensors": "Показывать модель и другие датчики" } },
+  "el": { "catalog": { "Show the model and more sensors": "Εμφάνιση του μοντέλου και περισσότερων αισθητήρων" } },
+  "vi": { "catalog": { "Show the model and more sensors": "Hiển thị mẫu và thêm cảm biến" } },
+  "zh": { "catalog": { "Show the model and more sensors": "显示型号和更多传感器" } },
+  "ja": { "catalog": { "Show the model and more sensors": "モデル名と追加のセンサーを表示" } },
+  "ko": { "catalog": { "Show the model and more sensors": "모델명과 추가 센서 표시" } },
+  "id": { "catalog": { "Show the model and more sensors": "Tampilkan model dan sensor lainnya" } },
+  "th": { "catalog": { "Show the model and more sensors": "แสดงรุ่นและเซ็นเซอร์เพิ่มเติม" } },
+  "uk": { "catalog": { "Show the model and more sensors": "Показувати модель і інші датчики" } },
+  "hi": { "catalog": { "Show the model and more sensors": "मॉडल और अधिक सेंसर दिखाएँ" } },
+  "cs": { "catalog": { "Show the model and more sensors": "Zobrazit model a další senzory" } },
+  "ar": { "catalog": { "Show the model and more sensors": "إظهار الطراز والمزيد من المستشعرات" } },
+  "zh-Hant": { "catalog": { "Show the model and more sensors": "顯示型號和更多感測器" } },
+  "fa": { "catalog": { "Show the model and more sensors": "نمایش مدل و حسگرهای بیشتر" } }
+}));

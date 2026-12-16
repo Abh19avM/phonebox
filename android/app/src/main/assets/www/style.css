@@ -661,6 +661,8 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .t-val small { font-size: clamp(10px, 14cqh, 15px); color: var(--muted); margin-left: 2px; }
 .t-sub { position: relative; font-size: clamp(9.5px, 13cqh, 13px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-height: 60px) { .w-stat .t-sub { display: none; } }
+.stat-named .t-label { overflow: hidden; text-overflow: ellipsis; }
+@container (max-height: 74px) { .w-stat .t-sub2 { display: none; } }
 @container (max-height: 60px) {
   /* The RAM capacity line is the only place that shows the amount used. */
   .stat-ram :is(.t-label, .t-val) { display: inline-block; line-height: 1; }
