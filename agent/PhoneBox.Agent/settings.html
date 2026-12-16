@@ -8156,30 +8156,84 @@ function fillDefaults() {
   cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
 }
 
-async function load({ keepView = false } = {}) {
+const sameSettingsValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const settingsRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const settingsIdList = rows => rows.every(row => typeof row?.id === 'string' && row.id)
+  && new Set(rows.map(row => row.id)).size === rows.length;
+
+// Replay only edits newer than the PUT. The returned settings can include normalized fields, newly assigned ids or another tab's changes.
+function rebaseSettings(submitted, draft, server) {
+  if (sameSettingsValue(submitted, draft)) return server;
+  if (settingsRecord(submitted) && settingsRecord(draft) && settingsRecord(server)) {
+    const values = new Map(Object.entries(server));
+    for (const key of Object.keys(submitted)) if (!Object.prototype.hasOwnProperty.call(draft, key)) values.delete(key);
+    for (const [key, value] of Object.entries(draft)) {
+      if (!sameSettingsValue(submitted[key], value)) values.set(key, rebaseSettings(submitted[key], value, server[key]));
+    }
+    const result = Object.fromEntries(values);
+    if (Object.getOwnPropertyDescriptor(draft, 'removing')?.enumerable === false) markRemoving(result);
+    return result;
+  }
+  if ([submitted, draft, server].every(Array.isArray)) {
+    if ([submitted, draft, server].every(settingsIdList)) {
+      const before = new Map(submitted.map(row => [row.id, row]));
+      const local = new Map(draft.map(row => [row.id, row]));
+      const latest = new Map(server.map(row => [row.id, row]));
+      const reordered = submitted.length !== draft.length || submitted.some((row, i) => row.id !== draft[i]?.id);
+      const order = reordered ? [...local.keys(), ...latest.keys()] : [...latest.keys(), ...local.keys()];
+      return [...new Set(order)].flatMap(id => {
+        const original = before.get(id), edited = local.get(id), savedRow = latest.get(id);
+        if (!edited) return !original && savedRow ? [savedRow] : [];
+        const row = rebaseSettings(original, edited, savedRow);
+        return row === undefined ? [] : [row];
+      });
+    }
+    // Newly added rows may still have blank ids when sent. If the lists keep their shape, use the id assigned at that position.
+    if (submitted.length === draft.length && submitted.length === server.length && submitted.every((row, i) =>
+      typeof row?.id === 'string' && settingsRecord(server[i]) && row.id === draft[i]?.id && (!row.id || row.id === server[i].id))) {
+      return draft.map((row, i) => rebaseSettings(submitted[i], row, server[i]));
+    }
+  }
+  return draft;
+}
+
+function renderSettings() {
+  fillDefaults();
+  // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
+  // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
+  if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
+  else localizeCatalog();
+  renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
+}
+
+async function load({ keepView = false, submitted } = {}) {
   // next to the settings page as ../panel/ (the agent serves the panel there, so does the web demo)
   if (!gridLib) gridLib = await import('../panel/grid.js');
   if (!catalogRaw) catalogRaw = await (await fetch('/api/catalog')).json();
   const res = await fetch('/api/settings');
   // the version only with a body that was read whole: a version kept over the old settings would let a later Save write
   // them back over a newer save (a Disconnect's new Wi-Fi key and block list among them)
+  if (!res.ok) throw new Error('Settings could not be read');
   const fresh = await res.json();
+  if (!settingsRecord(fresh)) throw new Error('Invalid settings response');
+  const edits = submitted !== undefined && JSON.stringify(cfg) !== submitted ? cfg : null;
+  const selection = [selPage, selWidget];
   cfgVersion = res.headers.get('X-Config-Version');
   cfg = fresh;
   takeMailSaved(cfg); // before the Mail rows are drawn
-  fillDefaults();
-  // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
-  // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
-  if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
-  else localizeCatalog();
-  forgetDeckPics(); // the settings were just re-read: an icon may have been uploaded or removed elsewhere
-  forgetPagePics(); // and so may a page's own picture
-  jellyfinSavedUrl = cfg.jellyfin.url || ''; // the address the saved key belongs to
-  renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
+  forgetDeckPics();
+  forgetPagePics();
+  jellyfinSavedUrl = cfg.jellyfin?.url || ''; // the address the saved key belongs to
+  renderSettings();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
   // get back to a clean state
   saved = JSON.stringify(cfg);
+  if (edits) {
+    cfg = rebaseSettings(JSON.parse(submitted), edits, cfg);
+    [selPage, selWidget] = selection;
+    renderSettings();
+  }
   changed(); loadInfo(); loadPhones(); refreshSoundRevs();
   // the Appearance and Control Deck cards are drawn by their editors, so the index is rebuilt once they exist
   buildIndex({ keepView }); route({ keepView });
@@ -8220,9 +8274,10 @@ async function doSave() {
   if (badRelease) { toast(badRelease.validationMessage || t('s.couldNotSave'), true); badRelease.reportValidity(); return false; }
   const headers = { 'Content-Type': 'application/json' };
   if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+  const submitted = JSON.stringify(cfg);
   let r;
   try {
-    r = await fetch('/api/settings', { method: 'PUT', headers, body: JSON.stringify(cfg) });
+    r = await fetch('/api/settings', { method: 'PUT', headers, body: submitted });
   } catch (_) {
     toast(t('s.couldNotSave'), true);
     return false;
@@ -8230,7 +8285,11 @@ async function doSave() {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || t('s.couldNotSave'), true); return false; }
   picsBefore.clear(); // only a save keeps the new pictures: Phone mic's Set up reads the settings again too
-  await load({ keepView: true }); // the settings were just read again: the same field stays under the pointer
+  try { await load({ keepView: true, submitted }); } // the settings were just read again: the same field stays under the pointer
+  catch (_) {
+    toast(t('s.couldNotSave'), true);
+    return false;
+  }
   // Another tab may have disabled an opt-in during installation. Refresh status only, never retry the write.
   if ($('codexMcpRegistration').open && $('codexMcpBtn').dataset.state === 'disabled'
       && cfg.claude?.phoneApprovals && cfg.claude?.codexQuestions) codexMcp('status');

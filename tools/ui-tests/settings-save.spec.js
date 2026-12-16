@@ -217,3 +217,58 @@ test('the settings of a Trackpad inside a Smart Stack have its groups and hide t
   await expect(config.getByText('Haptic feedback')).toBeVisible();
   await expect(config.getByText('Tick while scrolling')).toHaveCount(0);
 });
+
+test('edits during a save and its reload stay dirty on top of the new server version', async ({ page }) => {
+  const submittedTheme = await editTheme(page);
+  const nextTheme = submittedTheme === 'graphite' ? 'warm' : 'graphite';
+  await page.evaluate(() => {
+    const original = window.fetch;
+    const saved = window.settingsSaveFixture = { puts: [], reading: false };
+    const putGate = new Promise(resolve => { saved.releasePut = resolve; });
+    const readGate = new Promise(resolve => { saved.releaseRead = resolve; });
+    window.fetch = async (url, options) => {
+      if (String(url) !== '/api/settings') return original(url, options);
+      if (options?.method === 'PUT') {
+        const body = JSON.parse(options.body);
+        saved.puts.push({ display: body.display, version: options.headers['X-Config-Version'] });
+        if (saved.puts.length === 1) await putGate;
+        return original(url, options);
+      }
+      const response = await original(url, options);
+      if (saved.puts.length !== 1) return response;
+      saved.reading = true;
+      await readGate;
+      const server = await response.json();
+      server.display.idleReturnSec = 45;
+      server.pages[0].icon = '🧭';
+      return Response.json(server, { headers: response.headers });
+    };
+    saved.first = save();
+  });
+  await page.waitForFunction(() => window.settingsSaveFixture.puts.length === 1);
+  await page.locator('[data-bind="display.theme"]').selectOption(nextTheme);
+  await page.evaluate(() => window.settingsSaveFixture.releasePut());
+  await page.waitForFunction(() => window.settingsSaveFixture.reading);
+  await page.evaluate(() => {
+    const accent = document.querySelector('[data-bind="display.accent"]');
+    accent.value = '#225588';
+    accent.dispatchEvent(new Event('input'));
+    cfg.pages[0].title = 'Edited during reload';
+    changed();
+    window.settingsSaveFixture.releaseRead();
+  });
+
+  expect(await page.evaluate(() => window.settingsSaveFixture.first)).toBe(true);
+  await expect(page.locator('[data-bind="display.theme"]')).toHaveValue(nextTheme);
+  await expect(page.locator('[data-bind="display.accent"]')).toHaveValue('#225588');
+  expect(await page.evaluate(() => cfg.display.idleReturnSec)).toBe(45);
+  expect(await page.evaluate(() => cfg.pages[0])).toMatchObject({ title: 'Edited during reload', icon: '🧭' });
+  await expect(page.locator('#save')).toBeEnabled();
+
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const [first, second] = await page.evaluate(() => window.settingsSaveFixture.puts);
+  expect(first.display.theme).toBe(submittedTheme);
+  expect(second.display).toMatchObject({ theme: nextTheme, accent: '#225588', idleReturnSec: 45 });
+  expect(second.version).not.toBe(first.version);
+});
