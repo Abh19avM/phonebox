@@ -1026,14 +1026,56 @@ W.meters = {
   },
 };
 
+// A token count, short: 1.2M, 3.4k.
+const quotaTokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
+
+// The card of one provider, shared by the quotas and CodexBar widgets in both layouts: the layout only changes how the
+// cards are placed, not what a card looks like.
+function quotaCard(p, { flex, sessionDetails }) {
+  const limits = Array.isArray(p.limits) ? p.limits : [];
+  const st = Q_STYLE[String(p.id || '').split('@')[0]] || { color: '#94a3b8', logo: '●' };
+  const card = h('div', 'q-card' + (limits.length >= 4 ? ' q-card-compact' : ''));
+  card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
+  if (flex) card.style.flex = flex;
+  card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan),
+    p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
+  const compact = limits.length >= 4;
+  const rings = h('div', 'q-rings' + (compact ? ' q-rings-grid' : ''));
+  rings.style.setProperty('--n', String(Math.max(1, limits.length)));
+  for (const l of limits) {
+    const pace = paceInfo(l);
+    const dial = h('div', 'q-dial');
+    if (l.percent >= 95 || l.severity === 'critical') dial.style.setProperty('--qc', 'var(--err)');
+    else if (l.percent >= 80 || l.severity === 'warning') dial.style.setProperty('--qc', 'var(--warn)');
+    dial.innerHTML = ringSvg(l.percent, pace?.elapsed); // numbers only
+    dial.appendChild(h('div', 'q-pct', String(Math.round(l.percent)), h('small', null, '%')));
+    rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-meta', h('div', 'q-label', quotaText(l.label)), p.id === 'codex' ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', fmtReset(l.resetsAt) || quotaText(l.resetDescription) || ''),
+      pace ? h('div', 'q-pace ' + pace.cls, pace.text) : null)));
+  }
+  if (!limits.length) rings.appendChild(h('div', 'q-reset', tp('No data')));
+  card.append(rings);
+  if (p.id === 'codex' && p.codex && sessionDetails) {
+    const c = p.codex;
+    const details = h('div', 'q-details');
+    if (c.model) details.append(h('div', 'q-detail', h('span', null, tp('Latest local session')), h('strong', null, c.model + (c.effort ? ` · ${c.effort}` : ''))));
+    if (c.totalTokens != null) details.append(h('div', 'q-detail', h('span', null, tp('Session tokens')), h('strong', null, quotaTokens(c.totalTokens))));
+    if (c.totalInput != null || c.totalOutput != null) details.append(h('div', 'q-detail q-breakdown', tpv('In {in} · Out {out} · Cached {cached} · Reasoning {reasoning}', { in: quotaTokens(c.totalInput), out: quotaTokens(c.totalOutput), cached: quotaTokens(c.totalCached), reasoning: quotaTokens(c.totalReasoning) })));
+    if (c.lastInput != null && c.contextWindow) details.append(h('div', 'q-detail q-breakdown', tpv('Last input {n} / {max} context window', { n: quotaTokens(c.lastInput), max: quotaTokens(c.contextWindow) })));
+    if (details.childNodes.length) card.append(details);
+  }
+  card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', p.error) : h('span')));
+  return card;
+}
+
 W.quotas = {
   needs: ['quotas', 'tick'],
   /**
-   * Creates the AI Quotas widget instance with optional paged provider rotation.
+   * Creates the AI Quotas widget instance: a grid of rotating cards, or (layout: list) one scrolling list of every card.
    */
   create(box, { o }) {
-    const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
-    const grid = h('div', 'q-grid', h('div', 'empty', tp('Quota data arrives once the computer is connected.')));
+    // "list" puts every card in one scrolling list instead of the rotating grid of cards
+    const isList = o.layout === 'list';
+    const grid = h('div', isList ? 'q-list' : 'q-grid', h('div', 'empty', tp('Quota data arrives once the computer is connected.')));
     box.append(grid);
     let last = 0;
     let offset = 0;
@@ -1100,14 +1142,14 @@ W.quotas = {
       ));
       const summary = h('div', 'q-ov-hero',
         h('div', 'q-ov-stat', h('span', 'q-ov-lbl', tp('Estimated spend')), h('strong', 'q-ov-val', fmtCurrency(ov.totalCost, ov.currencyCode))),
-        h('div', 'q-ov-stat', h('span', 'q-ov-lbl', tp('Recorded tokens')), h('strong', 'q-ov-val', tokens(ov.totalTokens || 0)))
+        h('div', 'q-ov-stat', h('span', 'q-ov-lbl', tp('Recorded tokens')), h('strong', 'q-ov-val', quotaTokens(ov.totalTokens || 0)))
       );
       card.appendChild(summary);
       const details = h('div', 'q-details q-ov-details');
       for (const s of (ov.subscriptions || []).slice(0, 3)) {
         details.appendChild(h('div', 'q-detail',
           h('span', null, s.name),
-          h('strong', null, `${tokens(s.tokens)} · ${fmtCurrency(s.cost, s.currencyCode || ov.currencyCode)}`)
+          h('strong', null, `${quotaTokens(s.tokens)} · ${fmtCurrency(s.cost, s.currencyCode || ov.currencyCode)}`)
         ));
       }
       for (const m of (ov.topModels || []).slice(0, 2)) {
@@ -1126,8 +1168,19 @@ W.quotas = {
       if (!D.quotas) return;
       const want = getProviders();
       const list = getItems();
+      const top = isList ? grid.scrollTop : 0; // a list redraw (the tick every 30 s) keeps the place in it
       grid.replaceChildren();
       if (!list.length) { grid.appendChild(h('div', 'empty', want.length ? tp('Quota data is unavailable for the selected providers') : tp('No quota providers enabled'))); return; }
+
+      if (isList) {
+        // the list never rotates and never pages: every card is in it, in the providers' order
+        for (const p of list) {
+          if (p.isOverview) grid.appendChild(renderOverviewCard(p.overview, '0 0 auto'));
+          else grid.appendChild(quotaCard(p, { sessionDetails: isSessionDetailsEnabled() }));
+        }
+        grid.scrollTop = top;
+        return;
+      }
 
       const ps = getPageSize();
       const needsPaging = isRotateEnabled() && ps > 0 && list.length > ps;
@@ -1146,39 +1199,7 @@ W.quotas = {
           grid.appendChild(renderOverviewCard(p.overview, needsPaging && ps === 2 ? '1 1 0' : '1.5'));
           continue;
         }
-        const st = Q_STYLE[p.id.split('@')[0]] || { color: '#94a3b8', logo: '●' };
-        const card = h('div', 'q-card' + (p.limits.length >= 4 ? ' q-card-compact' : ''));
-        card.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
-        card.style.flex = needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, p.limits.length) + 0.3);
-        card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.id === 'ollama' ? quotaText(p.plan) : p.plan),
-          p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
-        const compact = p.limits.length >= 4;
-        const rings = h('div', 'q-rings' + (compact ? ' q-rings-grid' : ''));
-        rings.style.setProperty('--n', String(Math.max(1, p.limits.length)));
-        for (const l of p.limits) {
-          const pace = paceInfo(l);
-          const dial = h('div', 'q-dial');
-          if (l.percent >= 95 || l.severity === 'critical') dial.style.setProperty('--qc', 'var(--err)');
-          else if (l.percent >= 80 || l.severity === 'warning') dial.style.setProperty('--qc', 'var(--warn)');
-          dial.innerHTML = ringSvg(l.percent, pace?.elapsed); // numbers only
-          dial.appendChild(h('div', 'q-pct', String(Math.round(l.percent)), h('small', null, '%')));
-          rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-meta', h('div', 'q-label', quotaText(l.label)), p.id === 'codex' ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', fmtReset(l.resetsAt) || quotaText(l.resetDescription) || ''),
-            pace ? h('div', 'q-pace ' + pace.cls, pace.text) : null)));
-        }
-        if (!p.limits.length) rings.appendChild(h('div', 'q-reset', tp('No data')));
-        card.append(rings);
-        if (p.id === 'codex' && p.codex && isSessionDetailsEnabled()) {
-          const c = p.codex;
-          const details = h('div', 'q-details');
-          if (c.model) details.append(h('div', 'q-detail', h('span', null, tp('Latest local session')), h('strong', null, c.model + (c.effort ? ` · ${c.effort}` : ''))));
-          if (c.totalTokens != null) details.append(h('div', 'q-detail', h('span', null, tp('Session tokens')), h('strong', null, tokens(c.totalTokens))));
-          if (c.totalInput != null || c.totalOutput != null) details.append(h('div', 'q-detail q-breakdown', tpv('In {in} · Out {out} · Cached {cached} · Reasoning {reasoning}', { in: tokens(c.totalInput), out: tokens(c.totalOutput), cached: tokens(c.totalCached), reasoning: tokens(c.totalReasoning) })));
-          if (c.lastInput != null && c.contextWindow) details.append(h('div', 'q-detail q-breakdown', tpv('Last input {n} / {max} context window', { n: tokens(c.lastInput), max: tokens(c.contextWindow) })));
-          if (details.childNodes.length) card.append(details);
-        }
-        card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', p.error) : h('span')));
-
-        grid.appendChild(card);
+        grid.appendChild(quotaCard(p, { flex: needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, (p.limits || []).length) + 0.3), sessionDetails: isSessionDetailsEnabled() }));
       }
 
       if (needsPaging) {
@@ -1199,6 +1220,7 @@ W.quotas = {
     };
 
     grid.onclick = () => {
+      if (isList) return;
       const ps = getPageSize();
       const list = getItems();
       if (ps > 0 && list.length > ps) {
@@ -1220,7 +1242,7 @@ W.quotas = {
        */
       update(kind) {
         if (kind === 'tick') {
-          const sec = getRotateInterval();
+          const sec = isList ? 0 : getRotateInterval();
           if (isStackPaused()) {
             lastRotate = Date.now();
           } else if (sec > 0 && Date.now() - lastRotate >= sec * 1000) {

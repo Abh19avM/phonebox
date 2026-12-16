@@ -726,6 +726,11 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 /* ---------- AI quotas ---------- */
 .w-quotas { background: none; border: 0; }
 .q-grid { height: 100%; display: flex; gap: 10px; }
+/* The List layout: every card in one list that scrolls. The cards keep their own height, so the rings inside them are
+   drawn by the card and not by the widget, and the list grows instead of turning pages. */
+.q-list { height: 100%; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; touch-action: pan-x pan-y; }
+.q-list > .q-card { flex: 0 0 auto; height: 200px; }
+.q-list > .q-card.q-card-compact { height: 262px; }
 .q-card {
   position: relative; display: flex; flex-direction: column; padding: 10px 14px; min-width: 0; min-height: 0; overflow: hidden;
   border: 1px solid var(--line); border-radius: 18px;
