@@ -1440,15 +1440,14 @@ W.sessions = {
       const timer = setInterval(render, 1000);
       return () => clearInterval(timer);
     };
-    // WorkBuddy's usage: what the model calls cost, today and this month, plus the busiest
-    // models. Everything comes from the agent's own "work" frame (D.work.workbuddy.usage,
-    // sent only while Settings has it on — the agent reads the usage transcripts then, and
-    // sends nothing otherwise), so the card follows the same frames the check above follows
-    // and never phones home. A null block means the switch is off or the agent is older: it
-    // says nothing rather than "you used nothing" — that is a claim, not an absence.
-    // Values go in with textContent only. With no block the card is not drawn at all — not even its heading — and it
-    // appears on the next frame that carries one.
-    const workbuddyUsage = (panel) => {
+    // One WorkBuddy task's usage, for the details panel this block lives in. Unlike the whole-home
+    // card this replaces, it is about the task whose row was opened: which models answered it and
+    // what it cost today, this month and all time. It comes from the agent's own /work/usage, read
+    // read-only from that task's transcript and sent only while both WorkBuddy switches are on —
+    // the phone never reads WorkBuddy's files itself. A null answer means off / not found / an older
+    // agent: the block says nothing rather than claiming "you used nothing".
+    // Values go in with textContent only. The block is drawn empty until the first answer arrives.
+    const workbuddyUsage = (panel, s) => {
       const box = h('div', 'session-conv wb-check wb-usage');
       box.hidden = true;
       panel.append(box);
@@ -1462,25 +1461,46 @@ W.sessions = {
       const num = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
       const tokenText = (n) => tpv('{n} tokens', { n: compact.format(num(n)) });
       const creditText = (n) => tpv('{n} credits', { n: decimal.format(num(n)) });
+      // the session id carries the "workbuddy:" prefix; the agent wants the bare id, which is
+      // the transcript's file name. Nothing else from the row is sent.
+      const sid = (s.id || '').startsWith('workbuddy:') ? s.id.slice('workbuddy:'.length) : (s.id || '');
+      let data = null;
+      let gone = false;
+      const period = (label, p) => h('div', 'wb-check-row', h('span', null, label),
+        h('strong', null, p == null ? '—' : `${tokenText(p.tokens)} · ${creditText(p.credit)} · ${tpv('{n} calls', { n: count.format(num(p.calls)) })}`));
       const render = () => {
-        const u = D.work?.workbuddy?.usage || null;
-        box.hidden = !u;
-        if (!u) { box.replaceChildren(); return; }
-        const period = (label, p) => h('div', 'wb-check-row', h('span', null, label),
-          h('strong', null, p == null ? '—' : `${tokenText(p.tokens)} · ${creditText(p.credit)} · ${tpv('{n} calls', { n: count.format(num(p.calls)) })}`));
-        const kids = [h('div', 'conv-h', tp('WorkBuddy usage')), period(tp('Today'), u.today), period(tp('This month'), u.month)];
+        // an answer that is off, not found or from an older agent leaves no card at all — the
+        // panel already says what the task is, so an empty "you used nothing" would only mislead.
+        if (!data || !data.enabled || !data.found || !data.usage) { box.hidden = true; box.replaceChildren(); return; }
+        box.hidden = false;
+        const u = data.usage;
+        const kids = [
+          h('div', 'conv-h', tp('WorkBuddy usage')),
+          period(tp('Today'), u.today),
+          period(tp('This month'), u.month),
+          period(tp('All time'), u.allTime),
+        ];
         const models = Array.isArray(u.models) ? u.models : [];
-        // the file's per-model totals are not split by day or month: the heading says they cover all time
-        if (models.length > 0) kids.push(h('div', 'conv-h', tp('Busiest models, all time')));
+        if (models.length > 0) kids.push(h('div', 'conv-h', tp('Models in this task')));
         for (const m of models) {
           kids.push(h('div', 'wb-check-row wb-usage-model', h('span', null, m.name || '—'),
-            h('strong', null, `${tokenText(m.tokens)} · ${creditText(m.credit)}`)));
+            h('strong', null, `${tokenText(m.tokens)} · ${creditText(m.credit)} · ${tpv('{n} calls', { n: count.format(num(m.calls)) })}`)));
         }
         box.replaceChildren(...kids);
       };
+      // fetch once when the panel opens and again every 2 min while a live task keeps spending.
+      // A task-level read parses the whole transcript, so poll sparingly; a dismissed panel stops
+      // asking and a late answer after dismissal is dropped.
+      const refresh = () => {
+        if (gone || !sid) return;
+        api('/work/usage?id=' + encodeURIComponent(sid), 'GET', 8000).then((d) => {
+          if (!gone) { data = d; render(); }
+        }, () => { /* an unanswered poll keeps the last answer, if any */ });
+      };
       render();
-      const timer = setInterval(render, 1000);
-      return () => clearInterval(timer);
+      refresh();
+      const timer = setInterval(refresh, 120000);
+      return () => { gone = true; clearInterval(timer); };
     };
     const openDetails = (s) => {
       haptic();
@@ -1526,8 +1546,8 @@ W.sessions = {
       if (s.tool === 'codex' || s.tool === 'grok' || s.tool === 'vibe' || (s.tool === 'antigravity' && s.totalTokens != null) || ((s.tool === 'pi' || s.tool === 'gentle-shell' || s.tool === 'hermes') && s.totalTokens != null)) panel.append(h('p', 'session-note', tp('Token totals are for this local session, not your account allowance.')));
       if (s.tool === 'workbuddy') {
         stopConversation = workbuddyCheck(panel, s);
-        // the usage block under the check card, from the same frames the check follows
-        stopUsage = workbuddyUsage(panel);
+        // this task's own usage under the check card, fetched from that task's transcript
+        stopUsage = workbuddyUsage(panel, s);
       }
       // WorkBuddy step list: each step's name and status, shown when titles are shared
       const prog = D.work?.progress?.[s.id];

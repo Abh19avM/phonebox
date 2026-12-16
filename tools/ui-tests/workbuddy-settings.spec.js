@@ -14,7 +14,7 @@ test('the usage switch sits with the WorkBuddy options, off by default and trans
   await expect(usage).toBeVisible();
   await expect(usage).not.toBeChecked();
   const label = page.locator('[data-i18n="s.workbuddy.showUsage"]');
-  await expect(label).toHaveText('Show token and credit totals in the session details (today, this month, busiest models)');
+  await expect(label).toHaveText("Show this task's token and credit totals in its details (today, this month, models used)");
   // every language carries its own label, never the English one
   const { langs, missing } = await page.evaluate(() => {
     const I = window.PhoneBoxI18n;

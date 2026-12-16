@@ -1,8 +1,10 @@
 const { test, expect } = require('@playwright/test');
 
-// The WorkBuddy usage card in a chat's details panel (#1219): today's and this month's tokens, credit and calls, and the
-// busiest models, from workbuddy.usage in the agent's "work" frame. With no usage block (the switch off, or an older
-// agent) there is no card at all, not an empty one.
+// One WorkBuddy task's usage in its details panel: which models answered it and what it cost
+// today, this month and all time. The numbers come from the agent's /work/usage (read from that
+// task's transcript, sent only while both WorkBuddy switches are on). An off / not-found answer
+// draws no card at all, not an empty one — the panel still names the task above it.
+
 async function load(page, language = 'en') {
   await page.goto('/panel/');
   await page.evaluate((lang) => {
@@ -15,52 +17,79 @@ async function load(page, language = 'en') {
   await page.reload();
 }
 
-// Through the app's own applyWork, as a live "work" frame arrives: it advances the work epoch, so a loadWork that was
-// already in flight when the frame was injected is dropped instead of overwriting it on its return.
-const setWork = (page, usage) => page.evaluate(async (usage) => {
+// One WorkBuddy row, so the details panel can open on it. The row's id carries the sid the
+// panel asks the agent about.
+const setWork = (page) => page.evaluate(async () => {
   const { applyWork, agentClock } = await import('/panel/main.js');
   window.onAppPause(true);
   const now = agentClock();
   applyWork({
-    sessions: [{ id: 'workbuddy:plan', tool: 'workbuddy', name: 'plan', project: 'plan', status: 'busy', waitingFor: null,
+    sessions: [{ id: 'workbuddy:plan-1234', tool: 'workbuddy', name: 'plan', project: 'plan', status: 'busy', waitingFor: null,
       since: now - 60_000, startedAt: now - 120_000, heartbeat: now - 5_000, recent: true, outcome: null, pid: 100 }],
     github: { user: null, notifications: 0, reviewRequests: [], myPrs: [], error: null },
-    workbuddy: { installed: true, approvals: false, sessions: true, ...(usage === undefined ? {} : { usage }) },
+    workbuddy: { installed: true, approvals: false, sessions: true },
   });
-}, usage);
+});
 
 const usage = {
-  today: { calls: 876, tokens: 100371128, credit: 2.5 },
-  month: { calls: 12854, tokens: 1204823119, credit: 28.4 },
-  models: [
-    { name: 'glm-5.3-flash', calls: 22793, tokens: 3555574468, credit: 1.67 },
-    { name: 'claude-sonnet-4-5', calls: 6102, tokens: 402118773, credit: 12.4 },
-    { name: 'gpt-5.2-codex', calls: 3811, tokens: 187330412, credit: 9.9 }],
+  enabled: true, available: true, found: true,
+  usage: {
+    today: { calls: 876, tokens: 100371128, credit: 2.5 },
+    month: { calls: 12854, tokens: 1204823119, credit: 28.4 },
+    allTime: { calls: 42847, tokens: 6214832158, credit: 91.7 },
+    models: [
+      { name: 'glm-5.3-flash', calls: 22793, tokens: 3555574468, credit: 1.67 },
+      { name: 'claude-sonnet-4-5', calls: 6102, tokens: 402118773, credit: 12.4 },
+      { name: 'gpt-5.2-codex', calls: 3811, tokens: 187330412, credit: 9.9 },
+    ],
+  },
 };
 
-test('the card shows today, this month and the busiest models with their units', async ({ page }) => {
+// Answer /work/usage inside the page: the demo replaces fetch with its own offline mock, so a
+// Playwright route would never see the call. The real fetch is kept for everything else.
+async function answer(page, body) {
+  await page.evaluate((payload) => {
+    const real = window.fetch;
+    window.__usageIds = [];
+    window.fetch = async (...args) => {
+      const url = String(args[0]);
+      if (!url.includes('/work/usage')) return real(...args);
+      window.__usageIds.push(new URL(url, location.href).searchParams.get('id'));
+      return new Response(JSON.stringify(payload), { headers: { 'Content-Type': 'application/json' } });
+    };
+  }, body);
+}
+
+test('the card shows the task today, month, all time and its models with units', async ({ page }) => {
   await load(page);
-  await setWork(page, usage);
+  await answer(page, usage);
+  await setWork(page);
   await page.locator('button.sess').click();
+  await expect(page.locator('.wb-usage')).toBeVisible();
+
+  // only the bare sid goes to the agent — never the session row's other fields
+  expect(await page.evaluate(() => window.__usageIds)).toContain('plan-1234');
+
   const card = page.locator('.wb-usage');
   await expect(card).toBeVisible();
   await expect(card.locator('.conv-h').first()).toHaveText('WorkBuddy usage');
   const rows = card.locator('.wb-check-row');
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(6); // three periods + three models
   await expect(rows.nth(0).locator('span')).toHaveText('Today');
-  // compact token totals in the panel locale's own short form (English as the panel speaks it is en-GB: "100.4m", "1.2bn")
   await expect(rows.nth(0).locator('strong')).toHaveText(/^100\.4m tokens · 2\.50 credits · 876 calls$/i);
   await expect(rows.nth(1).locator('span')).toHaveText('This month');
   await expect(rows.nth(1).locator('strong')).toHaveText(/^1\.2(b|bn) tokens · 28\.40 credits · 12,854 calls$/i);
-  // the per-model totals in the file are not split by period, and the heading says so
-  await expect(card.locator('.conv-h').nth(1)).toHaveText('Busiest models, all time');
-  await expect(rows.nth(2).locator('span')).toHaveText('glm-5.3-flash');
-  await expect(rows.nth(2).locator('strong')).toHaveText(/^3\.6(b|bn) tokens · 1\.67 credits$/i);
+  await expect(rows.nth(2).locator('span')).toHaveText('All time');
+  await expect(rows.nth(2).locator('strong')).toHaveText(/^6\.2(b|bn) tokens · 91\.70 credits · 42,847 calls$/i);
+  await expect(card.locator('.conv-h').nth(1)).toHaveText('Models in this task');
+  await expect(rows.nth(3).locator('span')).toHaveText('glm-5.3-flash');
+  await expect(rows.nth(3).locator('strong')).toHaveText(/^3\.6(b|bn) tokens · 1\.67 credits · 22,793 calls$/i);
 });
 
-test('with no usage block there is no card, and it appears with the first frame that carries one', async ({ page }) => {
+test('off, not-found and unavailable answers draw no card', async ({ page }) => {
   await load(page);
-  await setWork(page, undefined);
+  await answer(page, { enabled: false, available: false, found: false, usage: null });
+  await setWork(page);
   await page.locator('button.sess').click();
   await expect(page.locator('.session-panel')).toBeVisible();
   const card = page.locator('.wb-usage');
@@ -68,26 +97,28 @@ test('with no usage block there is no card, and it appears with the first frame 
   await expect(card.locator('*')).toHaveCount(0);
   // the WorkBuddy check above it keeps its own three rows
   await expect(page.locator('.wb-check-row')).toHaveCount(3);
+});
 
-  // a null block (the agent's answer with the switch off) is the same
-  await setWork(page, null);
-  await expect(card).toBeHidden();
-
-  // the switch turned on while the panel is open: the next frame brings the card
-  await setWork(page, usage);
-  await expect(card).toBeVisible();
-  await expect(card.locator('.wb-check-row')).toHaveCount(5);
+test('a not-found answer also draws no card', async ({ page }) => {
+  await load(page);
+  await answer(page, { enabled: true, available: true, found: false, usage: null });
+  await setWork(page);
+  await page.locator('button.sess').click();
+  await expect(page.locator('.wb-usage')).toBeHidden();
 });
 
 test('labels and numbers follow the panel language', async ({ page }) => {
   await load(page, 'de');
-  await setWork(page, usage);
+  await answer(page, usage);
+  await setWork(page);
   await page.locator('button.sess').click();
   const card = page.locator('.wb-usage');
   await expect(card.locator('.conv-h').first()).toHaveText('WorkBuddy-Nutzung');
   const rows = card.locator('.wb-check-row');
   await expect(rows.nth(0).locator('span')).toHaveText('Heute');
   await expect(rows.nth(1).locator('span')).toHaveText('Diesen Monat');
+  await expect(rows.nth(2).locator('span')).toHaveText('Gesamt');
+  await expect(card.locator('.conv-h').nth(1)).toHaveText('In dieser Aufgabe verwendete Modelle');
   // German groups with a dot and writes decimals with a comma
   await expect(rows.nth(0).locator('strong')).toContainText('2,50 Credits');
   await expect(rows.nth(1).locator('strong')).toContainText('12.854 Aufrufe');
@@ -97,7 +128,8 @@ test('a narrow screen wraps a long model name instead of overflowing', async ({ 
   await page.setViewportSize({ width: 320, height: 640 });
   await load(page);
   const long = 'a-very-long-custom-model-name-for-testing'.slice(0, 40) + '…';
-  await setWork(page, { ...usage, models: [{ name: long, calls: 1, tokens: 123456789012, credit: 12345.67 }] });
+  await answer(page, { ...usage, usage: { ...usage.usage, models: [{ name: long, calls: 1, tokens: 123456789012, credit: 12345.67 }] } });
+  await setWork(page);
   await page.locator('button.sess').click();
   const panel = page.locator('.session-panel');
   const card = page.locator('.wb-usage');
@@ -107,4 +139,15 @@ test('a narrow screen wraps a long model name instead of overflowing', async ({ 
   for (const right of fits) expect(right).toBeLessThanOrEqual(box.x + box.width + 0.5);
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('no models means no model heading', async ({ page }) => {
+  await load(page);
+  await answer(page, { ...usage, usage: { ...usage.usage, models: [] } });
+  await setWork(page);
+  await page.locator('button.sess').click();
+  const card = page.locator('.wb-usage');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.conv-h')).toHaveCount(1); // heading only
+  await expect(card.locator('.wb-check-row')).toHaveCount(3); // the three periods
 });

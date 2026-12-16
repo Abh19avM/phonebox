@@ -87,9 +87,10 @@
   // "full" expands every step under the row (needs showProgress; the names need shareSessionTitles too). "alwaysAllow" (off)
   // offers Always allow on a read-only request's approval card and remembers it per workspace and tool in
   // ~/.workbuddy/phonebox-always.json; while it is off nothing remembered is applied and nothing new is remembered
-  // "showUsage" puts what the model calls cost on the phone: today's and this month's tokens and credit, plus
-  // the busiest models, read from the usage transcripts (aggregates only). Off by default: spending is yours
-  // alone, and while it (or "sessions") is off that file is not read at all
+  // "showUsage" puts what the model calls cost on the phone: today's, this month's and all-time tokens and
+  // credit, plus the busiest models, read from one task's own transcript (numbers and model names only). Off by
+  // default: spending is yours alone. Task-usage transcript reads need both this and "sessions" on; while
+  // either is off those reads stop, but session discovery may still read transcript tails while "sessions" is on.
   "workBuddy": { "sessions": false, "showProgress": false, "shareSessionTitles": false, "showUsage": false, "phoneApprovals": false, "answerElicitations": false, "onlyWhenAway": false, "timeoutSec": 90, "alwaysAllow": false, "alwaysCountdownSec": 10, "progressDetail": "off" },
   // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name.
   // "gameMode" (off) sends the keys as hardware scan codes, for games that ignore ordinary key events (#1647)

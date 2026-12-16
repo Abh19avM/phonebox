@@ -530,8 +530,7 @@
           { repo: 'acme/web', title: 'Dark mode for the dashboard', type: 'PullRequest', reason: 'review_requested', number: 1288, updated: n - 4 * 60e3 },
           { repo: 'acme/api', title: 'Deploy failed on main', type: 'CheckSuite', reason: 'ci_activity', number: 0, updated: n - 20 * 60e3 },
           { repo: 'acme/cli', title: 'Crash when the config file is empty', type: 'Issue', reason: 'mention', number: 61, updated: n - 3 * 3600e3 }] },
-      // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults),
-      // plus the usage aggregates the details panel draws (showUsage on: today, this month, the busiest models)
+      // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults)
          hermes: { online: true, titles: true, agents: [
          { name: 'arquitecto', status: 'idle', tokens: 412000, cost: 1.24, sessions: 12, lastActive: now() - 3 * 3600e3, model: 'upstage/solar-mini-4-5:free' },
          { name: 'backend', status: 'busy', tokens: 187000, cost: 0.52, sessions: 5, lastActive: now() - 40e3, model: 'upstage/solar-mini-4-5:free' },
@@ -1011,6 +1010,26 @@
       return json({});
     }
     if (path === '/api/quotas') return json(quotas());
+    // One WorkBuddy task's usage, as /api/work/usage answers it: which models answered this
+    // task and what it cost today, this month and all time. The demo answers for the wb rows
+    // (workbuddy:12/13/14); an unknown id says "not found", the shape the panel hides on.
+    if (path === '/api/work/usage') {
+      const id = q.get('id') || '';
+      const sid = id.startsWith('workbuddy:') ? id.slice('workbuddy:'.length) : id;
+      const known = ['12', '13', '14'].includes(sid);
+      return json(known ? {
+        enabled: true, available: true, found: true,
+        usage: {
+          today: { calls: 12, tokens: 205_513, credit: 0.42 },
+          month: { calls: 154, tokens: 2_468_301, credit: 4.98 },
+          allTime: { calls: 154, tokens: 2_468_301, credit: 4.98 },
+          models: [
+            { name: 'glm-5.3-flash', calls: 96, tokens: 1_566_024, credit: 2.41 },
+            { name: 'claude-sonnet-4-5', calls: 58, tokens: 902_277, credit: 2.57 },
+          ],
+        },
+      } : { enabled: true, available: true, found: false, usage: null });
+    }
     // made-up recent messages and steps of a Claude Code session (the real ones come from its chat file, and only when switched on)
     if (path === '/api/work/conversation') {
       const n = Date.now();

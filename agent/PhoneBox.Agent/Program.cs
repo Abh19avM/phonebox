@@ -1586,6 +1586,39 @@ app.MapGet("/api/claude/hook", (ConfigStore cfg) =>
 app.MapPost("/api/claude/hook", (ConfigStore cfg) => ClaudeHook.ConfigureAll(true, Port, cfg.Get().Claude) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/claude/hook", (ConfigStore cfg) => ClaudeHook.ConfigureAll(false, Port, cfg.Get().Claude) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 
+// One WorkBuddy task's own usage, for the task-details panel: which models answered it and what it
+// cost today / this month / all time. Off until Settings › General › WorkBuddy › "Show WorkBuddy
+// sessions" is on; while off the transcript tree is never touched. A missing transcript answers
+// found:false; an unreadable one available:false; a bad id 400 — never a 500.
+app.MapGet("/api/work/usage", (string? id, ConfigStore cfg) =>
+{
+    var sid = id is { } raw && raw.StartsWith("workbuddy:", StringComparison.Ordinal)
+        ? raw["workbuddy:".Length..] : id;
+    if (sid is null || !WorkBuddyIds.Usable(sid))
+        return Results.BadRequest(new { error = "invalid session id" });
+    var settings = cfg.Get().WorkBuddy;
+    // same two switches that gate the frame's whole-home usage: turning "show usage" off must
+    // hide this task's usage too, not just the aggregate card.
+    var result = WorkBuddyTaskUsage.Read(sid, settings.Sessions && settings.ShowUsage);
+    if (!result.Enabled) return Results.Json(new { enabled = false, available = false, found = false, usage = (object?)null });
+    if (!result.Found || result.Usage is null)
+        return Results.Json(new { enabled = true, available = result.Available, found = false, usage = (object?)null });
+    var u = result.Usage;
+    return Results.Json(new
+    {
+        enabled = true,
+        available = true,
+        found = true,
+        usage = new
+        {
+            today = new { calls = u.Today.Calls, tokens = u.Today.Tokens, credit = u.Today.Credit },
+            month = new { calls = u.Month.Calls, tokens = u.Month.Tokens, credit = u.Month.Credit },
+            allTime = new { calls = u.AllTime.Calls, tokens = u.AllTime.Tokens, credit = u.AllTime.Credit },
+            models = u.Models.Select(m => new { name = m.Name, calls = m.Calls, tokens = m.Tokens, credit = m.Credit }),
+        },
+    });
+});
+
 // Recent WorkBuddy chats for the phone's history fold-out, read read-only from ~/.workbuddy/workbuddy.db.
 // Off until Settings › General › WorkBuddy › "Show WorkBuddy sessions" is on; while off the store is never
 // opened. A missing/old store degrades to available:false and a bad parameter to 400 — never a 500.

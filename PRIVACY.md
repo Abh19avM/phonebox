@@ -696,18 +696,19 @@ What each of the two folders is read for:
 
 Both are per-chat facts about your own work, so both switches start off. `~/.workbuddy/models.json` is never opened: it
 holds API keys in plain text, and no part of PhoneBox reads it — not even the model names in it. The model names the
-usage card below shows come from the usage file, not from it.
+per-task usage block below shows come from that task's own transcript, not from it.
 
-WorkBuddy usage totals are off by default too. They are turned on by Settings › General › WorkBuddy › *Show token and
-credit totals in the session details (today, this month, busiest models)*, and are read only while that switch and
-**Show WorkBuddy sessions** are both on; otherwise `~/.workbuddy/model-usage-transcripts.json` is not opened. With both
-on, the agent reads that file (one over 4 MB is skipped unread) and sends the phone, inside the WorkBuddy "work"
-frame: today's and this month's calls, tokens and credit (by the computer's local date), and the three most-called
-models, each with its name, calls, tokens and credit. Model names are sent and nothing else that names something: the
-file's per-project section, whose entries name folders on this computer, is parsed with the rest of the file but
-nothing in it is kept or sent, and a model name that looks like a local path is cut to its last part. The file holds no
-prompt or chat text. The parsed totals are kept in memory and read again only when the file's write time or size
-changes or the date turns; nothing is written to disk.
+The per-task usage block in a WorkBuddy chat's details panel is gated by two switches: until both *Show
+token and credit totals in the session details* and **Show WorkBuddy sessions** are on, the phone's `/api/work/usage`
+request opens no transcript at all. With both on, the agent lists the transcript file names under
+`~/.workbuddy/projects/` to find its index, then opens only the one transcript named after the chat whose
+details you opened — `~/.workbuddy/projects/<workspace>/<session-id>.jsonl` — and walks it line by line. A file over
+256 MB is skipped unread. The whole file is parsed, but only each assistant turn's total tokens and credit, the day it
+happened, and up to six model names are kept; those numbers and names are all that leaves this computer. Prompt text,
+replies, tool output and every project path in the transcript are parsed past and never kept or sent, and a model name
+that looks like a local path is cut to its last part. Other chats' transcripts are only listed by name, never opened
+for this block. These are that one task's own totals, counted only from its transcript. The parsed answer is held in
+memory and reused while the file's size, write time and the date stay unchanged; nothing is written to disk.
 
 ## Connections made by default
 

@@ -13,8 +13,8 @@ step's subject, the names of the files a turn changed and the title WorkBuddy ga
 go out and each chat is named by its workspace's display name or folder. **Steps on the session
 row itself** chooses how much of a chat's step list the row draws: *Off* (the default: the count and the running step),
 *Compact* (a bar with one segment per step in its state) or *Full* (every step with its state and, with the names
-switch on, its name, under the row); with either of the last two the details panel lists the steps too. **Show token
-and credit totals in the session details (today, this month, busiest models)** adds a usage card to a WorkBuddy chat's
+switch on, its name, under the row); with either of the last two the details panel lists the steps too. **Show this
+task's token and credit totals in its details (today, this month, models used)** adds a usage card to a WorkBuddy chat's
 details panel; it needs **Show WorkBuddy sessions** on too, since the card lives there. The PRIVACY row for WorkBuddy in
 [PRIVACY.md](../PRIVACY.md) lists what the agent reads and what it does not.
 
@@ -41,14 +41,19 @@ the tool's own summary sentence are parsed but not kept or sent, and the recorde
 own name leaves. The status row on the card turns from idle to busy while WorkBuddy is doing something the agent
 can see, and back when it stops.
 
-With the usage switch on, the agent reads the per-day and per-model aggregates in
-`~/.workbuddy/model-usage-transcripts.json` and sends today's and this month's calls, tokens and credit, and the three
-most-called models by name with their own totals. "Today" and "this month" follow the computer's local date. The
-per-model totals are the file's own, which are not split by day, so the card labels them *all time*. Credit is shown as
-the bare figure WorkBuddy writes, with the word *credits* as its unit. The file's per-project section names folders on
-the computer and nothing from it is sent; a model name that looks like a local path is cut to its last part. The file
-is parsed again only when its write time or size changes or the date turns, and a file over 4 MB is skipped unread.
-With the switch off the file is not opened and the card is not drawn.
+With the usage switch on, the agent reads the task's own transcript — the `.jsonl` whose name is
+the chat's session id, the same file the row itself is built from — and groups its assistant turns
+by the model that answered them and by the day they happened. Only three numbers leave a turn: its
+total tokens, its credit and the model's name; no prompt, reply or tool output is copied. The panel
+shows today's and this month's calls, tokens and credit for this task, and the models that answered
+it, busiest by tokens first. "Today" and "this month" follow the computer's local date. Whole-home
+aggregates (`~/.workbuddy/model-usage-transcripts.json`) are not read by this card — the
+transcript is the only place the machine records which model a task used. Reading is streamed line
+by line so a long task's transcript (tens of megabytes) costs a flat memory, and a file over
+256 MB is skipped unread as a guard against a stall. Totals are as counted in the transcript: a
+line WorkBuddy wrote twice (an amended turn re-appended) is counted twice, because the file
+carries no turn id to dedupe by. With the switch off the transcript is not opened for usage and
+the card is not drawn.
 
 A row that is busy or unknown — for example, a chat whose status file does not say it has finished — does **not**
 show a finish or failed toast. The toast only fires when the WorkBuddy file carries a `status` or `outcome` of

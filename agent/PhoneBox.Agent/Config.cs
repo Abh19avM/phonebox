@@ -1028,10 +1028,11 @@ public sealed class WorkBuddyConfig
     // config (and so the previous value of this switch) in force
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShowProgress { get; set; }
-    /// <summary>Show what WorkBuddy's model calls cost on the phone: today's and this month's
-    /// tokens and credit, plus the busiest models. Read from
-    /// ~/.workbuddy/model-usage-transcripts.json (aggregates only; the per-request
-    /// archive is never touched). Off by default — spending is yours alone, like
+    /// <summary>Show what one WorkBuddy task's model calls cost on the phone: today's and this
+    /// month's tokens and credit, plus the models that answered in that task. Read from the
+    /// selected task's own transcript — the <c>.jsonl</c> file whose name is the session id,
+    /// under <c>~/.workbuddy/projects/&lt;project&gt;/&lt;sessionId&gt;.jsonl</c> (see
+    /// <see cref="WorkBuddyTaskUsage"/>). Off by default — spending is yours alone, like
     /// the sessions and the progress above. It needs <see cref="Sessions"/> too: the totals are
     /// drawn in a WorkBuddy row's details panel, and without rows the file is not read.</summary>
     // a hand-edited "showUsage": 0 must read as off rather than fail the whole file, which would leave the
