@@ -16,7 +16,6 @@ internal sealed class MacAppNotifier : IMacNotifier, IWarmable, IDisposable
     internal delegate Task<(int Exit, string Output)> Run(string file, IReadOnlyList<string> args, string? stdin, TimeSpan timeout, CancellationToken ct);
 
     private static readonly TimeSpan PostTimeout = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan BuildTimeout = TimeSpan.FromSeconds(240);
     private static readonly TimeSpan AuthorizeTimeout = TimeSpan.FromSeconds(180); // the person has to answer macOS's question
     private const long RecheckEveryMs = 10 * 60_000;     // a permission question left open is asked again this often
     private const long RecheckDeniedEveryMs = 60_000;     // a refusal is looked at (never asked) this often, so allowing it in System Settings works within a minute
@@ -132,14 +131,8 @@ internal sealed class MacAppNotifier : IMacNotifier, IWarmable, IDisposable
         {
             if (_inputs() is not { } inputs) { SetState(NotifierState.Unavailable, "its files are missing"); return; }
             var version = NotifierBundle.Version(inputs.Source, inputs.Icon);
-            // the mode overload throws on Windows, where the tests (with a fake runner) run this too; there is no notifier to protect there
-            if (OperatingSystem.IsWindows()) Directory.CreateDirectory(_dir);
-            else Directory.CreateDirectory(_dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            if (!NotifierBundle.DirectoryIsSafe(_dir)) { SetState(NotifierState.Unavailable, "its folder can be written by other users"); return; }
-            var stamp = Path.Combine(_dir, "version");
-            var built = File.Exists(ExecutablePath) && File.Exists(Path.Combine(_dir, "PhoneBox.app", "Contents", "Info.plist")) &&
-                File.Exists(stamp) && File.ReadAllText(stamp).Trim() == version;
-            if (!built)
+            if (!MacHelperApp.PrepareDirectory(_dir)) { SetState(NotifierState.Unavailable, "its folder can be written by other users"); return; }
+            if (!MacHelperApp.IsBuilt(_dir, "PhoneBox.app", "PhoneBoxNotifier", version))
             {
                 if (_swiftc() is null) { SetState(NotifierState.Unavailable, "Xcode or the command line tools are not installed"); return; }
                 if (!await BuildAsync(inputs.Source, inputs.Icon, version, ct)) { SetState(NotifierState.Unavailable, "it could not be built"); return; }
@@ -154,38 +147,8 @@ internal sealed class MacAppNotifier : IMacNotifier, IWarmable, IDisposable
         catch (Exception ex) { SetState(NotifierState.Unavailable, ex.GetType().Name); }
     }
 
-    internal async Task<bool> BuildAsync(string source, byte[] icon, string version, CancellationToken ct)
-    {
-        var stage = Path.Combine(_dir, "build");
-        var app = Path.Combine(_dir, "PhoneBox.app");
-        // The whole app is made and signed in the build folder and moved into place last, with the version stamp after it: a build
-        // cut short at any point leaves no stamp, so it is never taken for a finished one.
-        File.Delete(Path.Combine(_dir, "version"));
-        if (Directory.Exists(stage)) Directory.Delete(stage, true);
-        var staged = Path.Combine(stage, "PhoneBox.app");
-        var stagedExe = Path.Combine(staged, "Contents", "MacOS", "PhoneBoxNotifier");
-        Directory.CreateDirectory(Path.GetDirectoryName(stagedExe)!);
-        Directory.CreateDirectory(Path.Combine(staged, "Contents", "Resources"));
-        var big = Path.Combine(stage, "icon.png");
-        await File.WriteAllBytesAsync(big, icon, ct);
-        await File.WriteAllTextAsync(Path.Combine(stage, "main.swift"), source, ct);
-        var iconset = Path.Combine(stage, "PhoneBox.iconset");
-        Directory.CreateDirectory(iconset);
-        foreach (var (file, pixels) in NotifierBundle.IconsetSizes)
-            if ((await _run("/usr/bin/sips", ["-z", pixels.ToString(), pixels.ToString(), big, "--out", Path.Combine(iconset, file)], null, TimeSpan.FromSeconds(20), ct)).Exit != 0) return false;
-        if ((await _run("/usr/bin/iconutil", ["-c", "icns", iconset, "-o", Path.Combine(staged, "Contents", "Resources", "PhoneBox.icns")], null, TimeSpan.FromSeconds(20), ct)).Exit != 0) return false;
-        // through xcrun, which finds the compiler and the macOS SDK together (the compiler on its own cannot find the standard library);
-        // the developer folder was checked first, so xcrun has nothing to offer to install
-        if ((await _run("/usr/bin/xcrun", ["--sdk", "macosx", "swiftc", "-O", Path.Combine(stage, "main.swift"), "-o", stagedExe], null, BuildTimeout, ct)).Exit != 0) return false;
-        await File.WriteAllTextAsync(Path.Combine(staged, "Contents", "Info.plist"), NotifierBundle.InfoPlist(version), ct);
-        // an ad-hoc signature: Apple Silicon will not run an unsigned program, and notifications need an app with an identity
-        if ((await _run("/usr/bin/codesign", ["--force", "--deep", "-s", "-", staged], null, TimeSpan.FromSeconds(30), ct)).Exit != 0) return false;
-        if (Directory.Exists(app)) Directory.Delete(app, true);
-        Directory.Move(staged, app);
-        await File.WriteAllTextAsync(Path.Combine(_dir, "version"), version, ct);
-        Directory.Delete(stage, true);
-        return true;
-    }
+    internal Task<bool> BuildAsync(string source, byte[] icon, string version, CancellationToken ct) =>
+        MacHelperApp.BuildAsync(_run, _dir, "PhoneBox.app", "PhoneBoxNotifier", source, icon, NotifierBundle.InfoPlist(version), version, ct);
 
     private void SetState(NotifierState state, string? why = null)
     {
@@ -209,7 +172,7 @@ internal sealed class MacAppNotifier : IMacNotifier, IWarmable, IDisposable
         return NotifierBundle.LargestPng(bytes.ToArray()) is { } png ? (reader.ReadToEnd(), png) : null;
     }
 
-    private static async Task<(int Exit, string Output)> RunTool(string file, IReadOnlyList<string> args, string? stdin, TimeSpan timeout, CancellationToken ct)
+    internal static async Task<(int Exit, string Output)> RunTool(string file, IReadOnlyList<string> args, string? stdin, TimeSpan timeout, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(file);
         foreach (var a in args) psi.ArgumentList.Add(a);

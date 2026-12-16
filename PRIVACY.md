@@ -130,6 +130,11 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   memory for as long as adb lists the phone, are not written to disk or the log, and go only to this computer's local
   port (never to a phone or over Wi-Fi). The Settings › Phones card shows each phone's app version, taken from the version
   the app sends in its own requests.
+- **Calendars of this Mac** (macOS, only for the calendars you add with Settings › Calendars › *Add a calendar of this
+  Mac*): the agent builds a small reader app, `PhoneBox Calendar.app`, in `calendar-reader` next to `config.json`, and
+  macOS asks once whether PhoneBox may read your calendars. Every 10 minutes it reads the next two weeks of the calendars
+  you picked (title, times, location); nothing in your calendars is changed. The events go to your paired phones like an
+  iCal feed's; the list of your calendars is shown only on this computer's settings page.
 - **Game library**: the Game library widget reads Steam's own files on this computer (the installed games' manifests,
   `localconfig.vdf` for when each was last played, covers from Steam's library cache, and the game running now). On
   Windows it also reads what the Epic Games Launcher (its manifests), the EA app, GOG Galaxy, Ubisoft Connect and the

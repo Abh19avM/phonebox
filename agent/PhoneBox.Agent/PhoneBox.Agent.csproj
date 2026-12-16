@@ -66,6 +66,7 @@
     <EmbeddedResource Include="config.default.macos.json" LogicalName="config.default.macos.json" />
     <EmbeddedResource Include="phonebox.ico" LogicalName="phonebox.ico" />
     <EmbeddedResource Include="Unix/notifier.swift" LogicalName="notifier.swift" />
+    <EmbeddedResource Include="Unix/calendar.swift" LogicalName="calendar.swift" />
     <EmbeddedResource Include="settings.html" LogicalName="settings.html" />
     <EmbeddedResource Include="cast.html" LogicalName="cast.html" />
     <EmbeddedResource Include="widgets.json" LogicalName="widgets.json" />

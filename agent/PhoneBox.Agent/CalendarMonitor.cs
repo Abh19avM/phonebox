@@ -19,12 +19,13 @@ public sealed record CalendarSnapshot(IReadOnlyList<CalendarEvent> Events, long 
 
 /// <summary>
 /// Upcoming events from iCalendar (ICS) feeds — Google's "secret address in iCal format", Outlook's published
-/// calendar link, iCloud public calendars, any CalDAV server's export. Fetched every 10 minutes; the URLs stay on
+/// calendar link, iCloud public calendars, any CalDAV server's export — and, on a Mac, from the calendars of this Mac's
+/// Calendar app ("mac-calendar:" addresses, read by <see cref="IMacCalendars"/>). Fetched every 10 minutes; the URLs stay on
 /// this computer (they are secrets), the phone only gets the events of the next two weeks.
 /// Recurring events are expanded for the usual rules (daily / weekly / monthly / yearly, INTERVAL, COUNT, UNTIL,
 /// BYDAY, EXDATE, moved occurrences via RECURRENCE-ID).
 /// </summary>
-public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor> log) : BackgroundService
+public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor> log, IMacCalendars? mac = null) : BackgroundService
 {
     private const int DaysAhead = 14;
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
@@ -62,9 +63,36 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
         var errors = new List<string>();
         var from = DateTime.UtcNow.Date.AddDays(-1);
         var to = from.AddDays(DaysAhead + 1);
+        // the calendars of this Mac are read together, in one run of the calendar reader
+        var macSources = sources.Where(s => MacCalendarSource.IdOf(s.Url) is not null).ToList();
+        IReadOnlyList<MacCalendarEvent>? macEvents = null;
+        string? macError = null;
+        if (macSources.Count > 0)
+        {
+            try
+            {
+                if (mac is null) throw new InvalidOperationException("only on macOS");
+                macEvents = await mac.EventsAsync(macSources.Select(s => MacCalendarSource.IdOf(s.Url)!).Distinct().ToList(),
+                    new DateTimeOffset(from).ToUnixTimeMilliseconds(), new DateTimeOffset(to).ToUnixTimeMilliseconds(), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { macError = ex.Message; }
+        }
         foreach (var src in sources)
         {
             var name = string.IsNullOrWhiteSpace(src.Name) ? "Calendar" : src.Name;
+            if (MacCalendarSource.IdOf(src.Url) is { } id)
+            {
+                if (macEvents is null)
+                {
+                    errors.Add($"{name}: {macError}");
+                    if (_lastGood.TryGetValue(src.Url, out var kept)) events.AddRange(kept);
+                    continue;
+                }
+                var fromMac = MacEvents(macEvents, id, name, src.Color, CalendarEvent.SourceOf(src.Url));
+                _lastGood[src.Url] = fromMac;
+                events.AddRange(fromMac);
+                continue;
+            }
             try
             {
                 var url = src.Url.Trim();
@@ -86,6 +114,12 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
         _snap = new(events.OrderBy(e => e.Start).ThenBy(e => e.Title).ToList(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), errors);
         if (sources.Count > 0) log.LogInformation("calendars: {Count} events{Errors}", events.Count, errors.Count > 0 ? "; " + string.Join("; ", errors) : "");
     }
+
+    /// <summary>The events of one calendar of this Mac, named and coloured as its source in the settings.</summary>
+    internal static List<CalendarEvent> MacEvents(IEnumerable<MacCalendarEvent> events, string calendarId, string name, string? color, string source) =>
+        events.Where(e => e.Calendar == calendarId && e.End >= e.Start)
+            .Select(e => new CalendarEvent(e.Title, e.Start, e.End, e.AllDay, string.IsNullOrWhiteSpace(e.Location) ? null : e.Location, name, color ?? "#60a5fa") { Source = source })
+            .ToList();
 
     /// <summary>The event happening now (not all-day), if any, optionally only those whose title contains one of the names.</summary>
     public CalendarEvent? Current(string[] names)
