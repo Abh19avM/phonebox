@@ -1755,6 +1755,7 @@ export const Q_STYLE = {
   minimax: { color: '#f472b6', light: '#831843', logo: '◆' },
   cline: { color: '#7dd3fc', light: '#075985', logo: '⬡' },
   vibe: { color: '#9b59b6', light: '#6c3483', logo: '◇' },
+  kiro: { color: '#a78bfa', light: '#5b21b6', logo: 'ᗣ' },
 };
 
 export function fmtReset(ts) {

@@ -1547,6 +1547,9 @@ app.MapDelete("/api/claude/hook", (ConfigStore cfg) => ClaudeHook.ConfigureAll(f
 // turns on Settings › Claude Code › "Show the conversation on the phone"; only a session the monitor currently sees.
 app.MapGet("/api/work/conversation", (string id, ConfigStore cfg, SessionMonitor sessions) =>
 {
+    // a Kiro session: its own log and its own switch (Settings › Kiro › "Show the conversation on the phone")
+    if (id.StartsWith("kiro:", StringComparison.Ordinal))
+        return Results.Json(KiroTranscript.ForPhone(cfg.Get().Kiro.ShareConversation, sessions.Snapshot(), id, sessions.KiroSessionDir));
     // a session inside WSL keeps its chat file in the distro's home; a distro that stopped is not read (that would start it)
     var home = sessions.ConversationHome(id, out var usable);
     var (rows, claudeDir) = sessions.ConversationSource(id);

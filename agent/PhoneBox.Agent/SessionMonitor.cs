@@ -21,6 +21,10 @@ namespace PhoneBox.Agent;
 /// searching, working, testing, thinking, or for a few seconds tests_ok, tests_fail or error. Null for other tools.</param>
 /// <param name="ActivityId">With a result in <paramref name="Activity"/>, a mark that tells one result from the next (only
 /// compared for equality, never read as a time). Null otherwise.</param>
+/// <param name="Credits">The credits a session has used, for tools that bill in credits instead of tokens (Kiro). Null
+/// for other tools.</param>
+/// <param name="ContextPercent">How full the session's context window is, 0-100, when the tool reports a share
+/// instead of token counts (Kiro). Null for other tools.</param>
 public sealed record AgentSession(string Id, string Tool, string Name, string Project, string Status,
     string? WaitingFor, long Since, long StartedAt, int? Pid = null,
     string? Model = null, string? Effort = null, long? TotalTokens = null, long? InputTokens = null,
@@ -29,7 +33,9 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
     string? Outcome = null, string? LastTool = null, string? Title = null,
     long? Heartbeat = null, bool? Recent = null, long? CodexCompletedAt = null, string? UntitledName = null,
     string? Activity = null,
-    long? ActivityId = null);
+    long? ActivityId = null,
+    double? Credits = null,
+    double? ContextPercent = null);
 
 /// <summary>
 /// Watches running AI coding sessions (local and read-only):
@@ -49,6 +55,8 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
 ///  - Command Code (opt-in): recent sessions from the transcript files under ~/.commandcode/projects
 ///  - Hermes (opt-in): recent sessions from Hermes Agent's read-only SQLite store ($HERMES_HOME/state.db, %LOCALAPPDATA%\hermes on Windows)
 ///  - Cline (opt-in): recent sessions from Cline's own session store (CLINE_SESSION_DATA_DIR or ~/.cline/data/sessions)
+///  - Kiro (opt-in): recent sessions of the Kiro IDE and CLI from ~/.kiro/sessions (session.json and the end of
+///    messages.jsonl), with ~/.kiro/session-leases telling which ones a running Kiro holds
 /// </summary>
 public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigStore? config = null) : BackgroundService
 {
@@ -110,7 +118,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var commandCode = config?.Get().CommandCode.ShareSessionTitles ?? false;
         var hermes = config?.Get().Hermes.ShareSessionTitles ?? false;
         var cline = config?.Get().Cline.ShareSessionTitles ?? false;
-        if (claude && opencode && antigravity && pi && gentleShell && vibe && zcode && minimaxCode && commandCode && cline && workbuddy && hermes) return all;
+        var kiro = config?.Get().Kiro.ShareSessionTitles ?? false;
+        if (claude && opencode && antigravity && pi && gentleShell && vibe && zcode && minimaxCode && commandCode && cline && kiro && workbuddy && hermes) return all;
         return all.Select(s => s.Tool switch
         {
             "claude" when !claude => s with { Title = null },
@@ -123,6 +132,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             "minimax-code" when !minimaxCode => s with { Title = null, Name = s.UntitledName ?? s.Name },
             "commandcode" when !commandCode => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             "cline" when !cline => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
+            "kiro" when !kiro => s with { Title = null, Name = s.UntitledName ?? s.Name },
             "workbuddy" when !workbuddy => s with { Title = null, Name = s.UntitledName ?? s.Name, Project = s.UntitledName ?? s.Project },
             "hermes" when !hermes => s with { Title = null },
             _ => s,
@@ -265,12 +275,23 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 // The setting is off: what was read is forgotten, as the privacy page promises.
                 ClearClineCache();
             }
+            // Kiro sessions are off until Settings › General › Kiro sessions is enabled.
+            if (config?.Get().Kiro.Sessions == true)
+            {
+                try { list.AddRange(ReadKiro(titles: config!.Get().Kiro.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("kiro sessions: {Msg}", ex.Message); }
+            }
+            else
+            {
+                ClearKiroCache();
+            }
             // Claude Code and Cursor inside WSL (Windows only; each off until its "Also watch … in WSL" is on)
             var cfg = config?.Get();
             try { list.AddRange(ReadWsl(cfg?.Claude.WatchWsl == true, cfg?.Cursor.Sessions == true && cfg.Cursor.WatchWsl)); }
             catch (Exception ex) { log.LogDebug("wsl sessions: {Msg}", ex.Message); }
             _pub = new(list, extraDirs);
             ClaudeTranscript.Trim(list.Where(s => s.Tool == "claude").Select(s => s.Id["claude:".Length..]), config?.Get().Claude.ShareConversation ?? false);
+            KiroTranscript.Trim(list.Where(s => s.Tool == "kiro").Select(s => s.Id["kiro:".Length..]), config?.Get().Kiro.ShareConversation ?? false);
             await Task.Delay(2000, ct);
         }
     }

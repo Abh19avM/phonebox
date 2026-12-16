@@ -339,6 +339,29 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   short name. The status is the one Cline wrote, but a session whose process is gone is not shown as running. Titles are
   read only while **Show Cline session titles on the phone** is also on, and with it
   off no title is kept or sent. Turning the setting off stops the scan and forgets what was read.
+- **Kiro sessions** (off by default; **Settings › General › Kiro sessions**): while enabled, the agent scans the
+  session folders under `~/.kiro/sessions` (or `KIRO_HOME`), which the Kiro IDE and CLI share, and the leases a
+  running Kiro writes under `~/.kiro/session-leases` (only the process id is kept, to tell a running session from a
+  closed one; the lease's token is never kept). For each session it reads the record (`session.json`: the id, the
+  model, the workspace folder and the times) and the end of its log (`messages.jsonl`), where it only looks at the
+  turn markers, the pending approvals, the name of the last tool and the session's credit and context counters. Only
+  those values are kept for the panel, with the name of the workspace folder and a short id as the row's name; the
+  prompts, the replies and the tool arguments never go on the row. Nothing is sent anywhere but to the paired phone.
+  The title Kiro wrote for a chat is read only while **Show Kiro session titles on the phone** is also on; with it off
+  no title is kept or sent. **Show the conversation on the phone** (also off by default) lets the phone ask for one
+  shown session's recent messages and steps when you open it: the agent then reads the end of that session's
+  `messages.jsonl` and sends your recent prompts (without the editor context, hook output and steering rules Kiro adds
+  to them), Kiro's replies and, for its last steps, the step's name with only a file name, the program a command
+  starts with or a web host; never the full command, file contents or tool results. Only a session the monitor shows
+  can be opened, from the folder it was found in. That text is held in memory for at most a minute after the last
+  request and is never written to disk. Turning a setting off stops the read and forgets what was read.
+- **Kiro quota** (off by default): Kiro is not in the default provider list, so nothing is read until you tick it in
+  an AI quotas or CodexBar widget, a Clock's status line or a Quota ring. While an enabled page shows Kiro quotas, the
+  agent reads, once a minute, the end of the Kiro IDE's own client log (`q-client.log`, under `%APPDATA%\Kiro\logs` on
+  Windows, `~/Library/Application Support/Kiro/logs` on macOS and `~/.config/Kiro/logs` on Linux) and takes the last
+  usage answer the IDE got from its service: the credits used, the limit, the reset date and the plan's name. PhoneBox
+  sends no request for it and never opens Kiro's sign-in or tokens; the other fields of that log line (account ids,
+  profile ARN) are not kept. The reading is as fresh as the IDE's last check, about once an hour while it runs.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,

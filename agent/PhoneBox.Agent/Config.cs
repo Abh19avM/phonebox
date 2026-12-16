@@ -103,6 +103,10 @@ public sealed class AgentConfig
     /// Cline writes in its own data folder; nothing is asked of the network.</summary>
     [JsonPropertyName("cline")]
     public ClineConfig Cline { get; set; } = new();
+    /// <summary>Kiro sessions on the AI sessions widget, and their conversation on the phone (both off by default).
+    /// They are read from the session files Kiro writes under ~/.kiro; nothing is asked of the network.</summary>
+    [JsonPropertyName("kiro")]
+    public KiroConfig Kiro { get; set; } = new();
     /// <summary>Usage stats of the local llama-swap LLM router; off until its address is entered.</summary>
     [JsonConverter(typeof(LlamaSwapSectionJsonConverter))]
     public LlamaSwapConfig LlamaSwap { get; set; } = new();
@@ -358,6 +362,13 @@ public sealed class AgentConfig
     /// </summary>
     public bool ShowClineQuota() => Widgets(enabledPagesOnly: true)
         .Any(w => w.Type is "codexbar" or "quotas" && ProviderSelected(w, "cline"));
+
+    /// <summary>
+    /// True when an enabled page (including enabled Smart Stack children) shows Kiro quotas: a Quotas or CodexBar
+    /// widget, or a Clock with its status line, whose providers include Kiro, or a Quota ring set to Kiro.
+    /// Kiro is not in the default provider list, so this stays false until someone picks it.
+    /// </summary>
+    public bool ShowKiroQuota() => ShowProviderQuota("kiro");
 
     /// <summary>
     /// True when an enabled page (including enabled Smart Stack children) shows Vibe quotas: a Quotas or CodexBar
@@ -925,6 +936,22 @@ public sealed class HermesConfig
     /// small cap keeps a big board from flooding a panel. Defaults to 24.</summary>
     [JsonConverter(typeof(HermesTaskLimitJsonConverter))]
     public int TaskLimit { get; set; } = 24;
+}
+
+public sealed class KiroConfig
+{
+    /// <summary>Show recent Kiro sessions (IDE and CLI) on the AI sessions widget (off by default; a null or invalid
+    /// value reads as off).</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Sessions { get; set; }
+    /// <summary>Show each Kiro session's title on the phone. Kiro writes the title from the chat, so it stays off the
+    /// phone until you turn it on, like the other tools.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareSessionTitles { get; set; }
+    /// <summary>Let the phone open a Kiro session's recent messages and steps, read from its messages.jsonl on this
+    /// computer. They are your prompts and Kiro's replies, so this stays off until you turn it on.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareConversation { get; set; }
 }
 
 public sealed class ClineConfig
@@ -2037,8 +2064,8 @@ public sealed partial class ConfigStore(string path)
         c.CodexBar ??= new();
         c.Plugins ??= new(StringComparer.Ordinal);
         // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama, cb_vibe,
-        // cb_opencode, cb_zai, cb_minimax, cb_commandcode, cb_cline). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai" or "minimax" or "commandcode" or "cline").Distinct().ToArray();
+        // cb_opencode, cb_zai, cb_minimax, cb_commandcode, cb_cline, cb_kiro). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "vibe" or "opencode" or "zai" or "minimax" or "commandcode" or "cline" or "kiro").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();
@@ -2166,6 +2193,7 @@ public sealed partial class ConfigStore(string path)
         c.MiniMaxCode ??= new(); // a hand-edited "minimaxCode": null must not break the session monitor
         c.Hermes ??= new(); // a hand-edited "hermes": null must not break the sessions read
         c.Cline ??= new(); // a hand-edited "cline": null must not break the Cline sessions
+        c.Kiro ??= new(); // a hand-edited "kiro": null must not break the Kiro sessions
         c.OpenCode ??= new();
         c.CommandCode ??= new(); // a hand-edited "commandCode": null must not break the session monitor
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
