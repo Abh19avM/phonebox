@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Metric tile: Show the model and more sensors (#1736)**: a new option on the CPU and GPU Metric tiles, off by default, so saved dashboards look as before. With it on, the label names the processor or the graphics card ("CPU · Ryzen 9 7950X", "GPU · RTX 4080"); the CPU tile's line shows the temperature and power, and the GPU tile shows temperature, power and fan with a second line for memory and clock (dropped on a one-row tile). Intel processor names are shortened to the model ("Core i7-12700K"). Translated into all 25 languages. Thanks @PatrickSantoZZ.
+
 ## 0.11.6 — 2026-12-16
 
 **New widget:** Audio devices, in the Control Deck category: output and microphone selection in one card, tap a device to make it the default.
