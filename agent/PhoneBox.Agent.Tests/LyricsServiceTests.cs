@@ -365,6 +365,39 @@ public sealed class LyricsServiceTests : IDisposable
     }
 
     [Fact]
+    public void AVideoLongerThanTheSongStillGetsLyricsFromTheWiderWindow()
+    {
+        // a YouTube upload is the song plus its intro and credits, so its length is rarely the one LRCLIB recorded
+        using var doc = JsonDocument.Parse("""
+            [{"trackName":"Song","artistName":"Artist","duration":263,"syncedLyrics":"[00:01.00] wide"}]
+            """);
+        var best = LyricsService.Best(doc.RootElement, 279, "Song", "Artist");
+        Assert.Equal("[00:01.00] wide", best?.Synced);
+    }
+
+    [Fact]
+    public void TheExactWindowStillBeatsTheWiderOne()
+    {
+        using var doc = JsonDocument.Parse("""
+            [{"trackName":"Song","artistName":"Artist","duration":215,"syncedLyrics":"[00:01.00] wide"},
+             {"trackName":"Song","artistName":"Artist","duration":200,"plainLyrics":"exact"}]
+            """);
+        var best = LyricsService.Best(doc.RootElement, 200, "Song", "Artist");
+        Assert.Equal("exact", best?.Plain);
+        Assert.Null(best?.Synced);
+    }
+
+    [Fact]
+    public void NothingIsTakenFromARecordingMuchFurtherAway()
+    {
+        // 172 s is another cut, not the same video with an intro: its line timings would not fit
+        using var doc = JsonDocument.Parse("""
+            [{"trackName":"Song","artistName":"Artist","duration":172,"syncedLyrics":"[00:01.00] other cut"}]
+            """);
+        Assert.Null(LyricsService.Best(doc.RootElement, 200, "Song", "Artist"));
+    }
+
+    [Fact]
     public async Task AnErrorIsReportedAndNotRememberedForLong()
     {
         long now = 0;
@@ -398,6 +431,15 @@ public sealed class LyricsServiceTests : IDisposable
     [InlineData("Artist - Song [Lyrics]", "", "Song", "Artist")]
     [InlineData("Song - Remastered 2011", "The Beatles", "Song - Remastered 2011", "The Beatles")]
     [InlineData("Song (Live)", "Band - Topic", "Song (Live)", "Band")]
+    // a YouTube upload puts the show, the album or the featured artist after the song
+    [InlineData("Wren Evans - Thích Em Hơi Nhiều | NỔ The Album", "Wren Evans Official", "Thích Em Hơi Nhiều", "Wren Evans")]
+    [InlineData("Song | Live at Lab Radar | Zlab", "Artist", "Song", "Artist")]
+    [InlineData("Song ｜ Album", "Artist", "Song", "Artist")]
+    [InlineData("| Song", "Artist", "| Song", "Artist")]
+    [InlineData(" | Song", "Artist", "| Song", "Artist")]
+    [InlineData(" ｜ Song", "Artist", "｜ Song", "Artist")]
+    [InlineData("Song (ft. Itsnk)", "Artist", "Song", "Artist")]
+    [InlineData("Song (feat. A, B) [Official Audio]", "Artist", "Song", "Artist")]
     public void TitlesAreCleanedForTheSearch(string title, string artist, string expectedTitle, string expectedArtist)
     {
         var (t, a) = LyricsService.CleanQuery(title, artist);
