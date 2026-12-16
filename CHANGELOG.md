@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Development servers: each server's state and only Start or Stop (#1807)**: every server in the widget shows its state with a coloured dot (not started, starting, running, stopping, stopped with its exit code, failed to start), and the only action offered is the one that state allows. A new **Layout** option picks Cards (the default, so saved widgets keep their look) or List, and cards can take custom running and stopped colours.
+
+- **Now playing: reorder the phone's media players (#1794)**: the bar of the phone's media players can be put in your own order by dragging, with a Reset order button; the order is kept on the panel and nothing is sent to the computer.
+
 - **Antigravity quota with the newer sign-in (#1799)**: newer `agy` versions keep their sign-in in Windows Credential Manager (or the Linux Secret Service) as `gemini:antigravity-unified`. The agent only looked for `gemini:antigravity`, so a signed-in `agy` was started the cautious way, without its keyring, and the card showed "Could not read local Antigravity quotas". Both names are checked now (presence only, the secret is never read), and the agent log says why a read gave no quota.
 
 - **Metric tile: Show the model and more sensors (#1736)**: a new option on the CPU and GPU Metric tiles, off by default, so saved dashboards look as before. With it on, the label names the processor or the graphics card ("CPU · Ryzen 9 7950X", "GPU · RTX 4080"); the CPU tile's line shows the temperature and power, and the GPU tile shows temperature, power and fan with a second line for memory and clock (dropped on a one-row tile). Intel processor names are shortened to the model ("Core i7-12700K"). Translated into all 25 languages. Thanks @PatrickSantoZZ.
