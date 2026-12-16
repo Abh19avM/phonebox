@@ -15350,6 +15350,38 @@
     Object.assign(CATALOG[lang], { 'Show media sources': showSources, 'Hide widget title': hideTitle });
   }
 
+  const AGENDA_COUNTDOWN_CATALOG = {
+    "en": "Show time until next event",
+    "tr": "Sonraki etkinliğe kalan süreyi göster",
+    "de": "Restzeit bis zum nächsten Termin anzeigen",
+    "fr": "Afficher le temps avant le prochain événement",
+    "es": "Mostrar el tiempo hasta el próximo evento",
+    "it": "Mostra il tempo fino al prossimo evento",
+    "pt": "Mostrar o tempo até ao próximo evento",
+    "pt-BR": "Mostrar o tempo até o próximo evento",
+    "ro": "Afișează timpul rămas până la următorul eveniment",
+    "nl": "Tijd tot de volgende afspraak tonen",
+    "pl": "Pokaż czas do następnego wydarzenia",
+    "ru": "Показывать время до следующего события",
+    "el": "Εμφάνιση χρόνου μέχρι το επόμενο συμβάν",
+    "vi": "Hiện thời gian còn lại đến sự kiện tiếp theo",
+    "zh": "显示距下一个日程的剩余时间",
+    "ja": "次の予定までの時間を表示",
+    "ko": "다음 일정까지 남은 시간 표시",
+    "id": "Tampilkan waktu hingga acara berikutnya",
+    "th": "แสดงเวลาที่เหลือก่อนถึงกิจกรรมถัดไป",
+    "uk": "Показувати час до наступної події",
+    "hi": "अगले इवेंट तक का समय दिखाएँ",
+    "cs": "Zobrazit čas do další události",
+    "ar": "عرض الوقت المتبقي حتى الحدث التالي",
+    "fa": "نمایش زمان باقی‌مانده تا رویداد بعدی",
+    "zh-Hant": "顯示距離下一個行程的剩餘時間"
+  };
+  for (const [lang, label] of Object.entries(AGENDA_COUNTDOWN_CATALOG)) {
+    if (!CATALOG[lang]) CATALOG[lang] = {};
+    CATALOG[lang]['Show time until next event'] = label;
+  }
+
   // Power controls: which buttons the widget shows (#1308)
   const POWER_BUTTONS = {
     "tr": ["Uyku düğmesini göster", "Yeniden başlatma düğmesini göster", "Kapatma düğmesini göster", "Hazırda beklet düğmesini göster", "Basılı tut: hazırda beklet", "Uyku, hazırda beklet, yeniden başlatma veya kapatmayı onaylamak için basılı tutun; masaüstünde etkinleştirme gerektirir."],

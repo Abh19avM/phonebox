@@ -171,3 +171,50 @@ test('short time labels keep agenda titles aligned at the default font size', as
     titles.map(title => title.getBoundingClientRect().left));
   expect(titleStarts[0]).toBeCloseTo(titleStarts[1], 0);
 });
+
+for (const compact of [false, true]) {
+  for (const showCountdown of [undefined, false]) {
+    const mode = compact ? 'compact' : 'full';
+    test('Agenda ' + mode + ' countdown ' + (showCountdown === false ? 'can be hidden' : 'is on by default'), async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2026-03-10T19:00:00Z'));
+      await page.addInitScript(({ compact, showCountdown }) => {
+        const height = compact ? 1 : 6;
+        const options = { showCountdown };
+        const config = JSON.stringify({
+          night: { enabled: false }, rules: [], shortcuts: [],
+          display: { language: 'en', hour12: false },
+          pages: [{ id: 'agenda-countdown', title: 'Agenda', widgets: [
+            { id: 'agenda', type: 'agenda', x: 0, y: 0, w: 6, h: height, options },
+            { id: 'stack', type: 'stack', x: 6, y: 0, w: 6, h: height, options: {
+              widgets: [{ id: 'stack-agenda', type: 'agenda', options }],
+            } },
+          ] }],
+        });
+        localStorage.setItem('cfg', config);
+        localStorage.setItem('pb-demo-config', config);
+      }, { compact, showCountdown });
+      await page.goto('/panel/');
+      const cards = page.locator('[data-id="agenda-countdown"] .w-agenda');
+      await expect(cards).toHaveCount(2);
+      await page.evaluate(async () => {
+        const { D, emit } = await import('/panel/main.js');
+        const now = Date.now();
+        D.calendar = { updated: now, events: [
+          { title: 'Test event', start: now + 3_600_000, end: now + 7_200_000, calendar: 'Demo', color: '#60a5fa' },
+        ] };
+        emit('calendar');
+      });
+
+      for (const card of await cards.all()) {
+        await expect(card).toContainText('Test event');
+        await expect(card).toContainText('16:00');
+        if (showCountdown === false) {
+          if (compact) await expect(card.locator('.ag-big-s')).toHaveText('Today · 16:00');
+          else await expect(card.locator('.ag-when')).toBeEmpty();
+        } else {
+          await expect(card.locator(compact ? '.ag-big-s' : '.ag-when')).toContainText(/\bin 1 h/i);
+        }
+      }
+    });
+  }
+}

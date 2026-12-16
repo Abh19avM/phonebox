@@ -2299,6 +2299,7 @@ W.agenda = {
     const { o } = ctx;
     const hideWhenEmpty = emptyHider(ctx);
     const days = Math.max(1, Math.min(14, +o.days || 7));
+    const showCountdown = o.showCountdown !== false;
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     let lastKey = '';
     const hm = (ms) => fmtHM(new Date(ms));
@@ -2337,7 +2338,7 @@ W.agenda = {
         if (!e) { box.replaceChildren(h('div', 'ag-big-t', tp('No events')), h('div', 'ag-big-s', tpv('next {n} days', { n: days }))); return; }
         box.style.setProperty('--c', e.color);
         box.replaceChildren(
-          h('div', 'ag-big-s', e === cur ? tpv('Now · until {time}', { time: hm(e.end) }) : e.allDay ? dayName(e.start) + tp(' · all day') : `${dayName(e.start) === t('time.today') ? inMin(e.start) || t('time.today') : dayName(e.start)} · ${hm(e.start)}`),
+          h('div', 'ag-big-s', e === cur ? tpv('Now · until {time}', { time: hm(e.end) }) : e.allDay ? dayName(e.start) + tp(' · all day') : `${showCountdown && dayName(e.start) === t('time.today') ? inMin(e.start) || t('time.today') : dayName(e.start)} · ${hm(e.start)}`),
           h('div', 'ag-big-t', e.title));
         return;
       }
@@ -2353,7 +2354,7 @@ W.agenda = {
           h('span', 'ag-dot'),
           h('span', 'ag-time', e.allDay ? tp('all day') : hm(e.start)),
           h('span', 'ag-title', e.title, o.location !== false && e.location ? h('small', null, ' · ' + e.location) : null),
-          h('span', 'ag-when', isNow ? `until ${hm(e.end)}` : e === next ? inMin(e.start) : ''));
+          h('span', 'ag-when', isNow ? `until ${hm(e.end)}` : showCountdown && e === next ? inMin(e.start) : ''));
         row.style.setProperty('--c', e.color);
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
