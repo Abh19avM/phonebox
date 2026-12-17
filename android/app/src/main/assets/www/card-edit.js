@@ -3,7 +3,7 @@
 // a card's corner resizes it, snapped to the grid (a card is not moved). A drop sends the card's id and the new place to
 // the agent, which checks it again (grid, minimum size, other cards) and saves only that place.
 // The phone never sends anything else.
-import { BROWSER, PREVIEW, api, cfg, cfgVersion, h, haptic, isPortrait, loadConfig, noteFrameTouch, pager, t, toast } from './main.js';
+import { BROWSER, PREVIEW, api, cfg, cfgVersion, h, haptic, isPortrait, loadConfig, mounted, noteFrameTouch, pager, reflowPage, t, toast } from './main.js';
 import { landscapePlace, placeWidget } from './grid.js';
 
 const HOLD_MS = 600;
@@ -26,6 +26,11 @@ function gridSize() {
   return { cols: parseInt(cs.getPropertyValue('--pb-cols'), 10) || 12, rows: parseInt(cs.getPropertyValue('--pb-rows'), 10) || 6 };
 }
 
+/** Draws every page again: the cells hidden widgets gave away are taken back or handed over (see reflowPage). */
+function reflowAll() {
+  for (const pi of new Set(mounted.map((m) => m.pi))) reflowPage(pi);
+}
+
 function keepAlive() {
   noteFrameTouch(); // a touch for the idle return and dimming, which would otherwise end the edit mode under the finger
   clearTimeout(exitTimer);
@@ -36,6 +41,7 @@ function enter() {
   if (active || !allowed()) return;
   active = true;
   document.body.classList.add('card-edit');
+  reflowAll();
   bar = h('div', null, h('span', 'ce-text', t('cardEdit.bar')));
   bar.id = 'cardEditBar';
   const done = h('button', 'ce-done', t('cardEdit.done'));
@@ -61,6 +67,7 @@ export function exit() {
   watchers.clear();
   clearTimeout(exitTimer);
   document.body.classList.remove('card-edit');
+  reflowAll();
   bar?.remove();
   bar = null;
   pager.querySelectorAll('.ce-cover, .ce-ghost').forEach((el) => el.remove());

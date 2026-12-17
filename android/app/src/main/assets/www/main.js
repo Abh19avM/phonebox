@@ -3335,7 +3335,9 @@ export function reflowPage(pi) {
   const shown = items.filter((m) => !m.ctx.box.hidden);
   // A neighbour that grows can reach the next hidden widget (two hidden bars stacked above a widget), so the hidden
   // widgets are tried again until none is left or none moves.
-  let left = items.filter((m) => m.ctx.box.hidden);
+  // While the cards are being resized on the phone the saved layout is drawn: the preview and the overlap check
+  // describe what is on screen, and a hidden widget's cells stay empty (card-edit.js re-runs this when it starts and ends).
+  let left = document.body.classList.contains('card-edit') ? [] : items.filter((m) => m.ctx.box.hidden);
   for (let moved = true; moved && left.length;) {
     moved = false;
     left = left.filter((gone) => {

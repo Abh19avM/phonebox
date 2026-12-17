@@ -343,3 +343,55 @@ test('a card that left the page does not keep its cover alive in a loop when it 
   expect(await Promise.race([page.evaluate(() => 1), new Promise((r) => setTimeout(() => r('frozen'), 5000))])).toBe(1);
   await expect(page.locator('#cardEditBar')).toBeVisible();
 });
+
+// A widget that hides itself gives its cells to a neighbour; while the cards are resized the saved layout is drawn (#1877).
+const HIDDEN = [
+  { id: 'bar', type: 'inbox', x: 0, y: 0, w: 12, h: 3, options: { autoHide: true } },
+  { id: 'nt', type: 'note', x: 0, y: 3, w: 12, h: 3, options: { text: 'Hello' } },
+];
+const drawn = (page, id) => page.locator(`.w[data-wid="${id}"]`).evaluate((el) => el.style.gridArea.replace(/\s/g, ''));
+
+test('edit mode draws the saved layout while a widget is hidden, and the reflowed one comes back after', async ({ page }) => {
+  await setup(page, { widgets: HIDDEN });
+  await expect(page.locator('.w[data-wid="bar"]')).toBeHidden();
+  expect(await drawn(page, 'nt')).toBe('1/1/span6/span12'); // reflowed: rows 1-6
+  await longPress(page, '.w[data-wid="nt"]');
+  await expect(page.locator('#cardEditBar')).toBeVisible();
+  expect(await drawn(page, 'nt')).toBe('4/1/span3/span12'); // saved: rows 4-6
+  await expect(page.locator('.w[data-wid="bar"]')).toBeHidden();
+  // the ghost starts where the card is drawn
+  const c = await cell(page);
+  const grid = await page.locator('.grid').boundingBox();
+  const noteTop = (await page.locator('.w[data-wid="nt"]').boundingBox()).y;
+  expect(Math.abs(noteTop - (grid.y + 3 * c.y))).toBeLessThan(3);
+  await page.locator('.ce-done').click();
+  await expect(page.locator('#cardEditBar')).toHaveCount(0);
+  expect(await drawn(page, 'nt')).toBe('1/1/span6/span12');
+});
+
+test('Escape and the Back key also bring the reflowed layout back', async ({ page }) => {
+  await setup(page, { widgets: HIDDEN });
+  for (const leave of [() => page.keyboard.press('Escape'), () => page.evaluate(() => window.onAndroidBack())]) {
+    await longPress(page, '.w[data-wid="nt"]');
+    await expect(page.locator('#cardEditBar')).toBeVisible();
+    expect(await drawn(page, 'nt')).toBe('4/1/span3/span12');
+    await leave();
+    await expect(page.locator('#cardEditBar')).toHaveCount(0);
+    expect(await drawn(page, 'nt')).toBe('1/1/span6/span12');
+  }
+});
+
+test('turning the switch off on the computer brings the reflowed layout back', async ({ page }) => {
+  await setup(page, { widgets: HIDDEN });
+  await longPress(page, '.w[data-wid="nt"]');
+  expect(await drawn(page, 'nt')).toBe('4/1/span3/span12');
+  await page.evaluate(async () => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.display.phoneCardEdit = false;
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+    localStorage.setItem('pb-demo-version', '2');
+    await (await import('/panel/main.js')).loadConfig();
+  });
+  await expect(page.locator('#cardEditBar')).toHaveCount(0);
+  expect(await drawn(page, 'nt')).toBe('1/1/span6/span12');
+});
