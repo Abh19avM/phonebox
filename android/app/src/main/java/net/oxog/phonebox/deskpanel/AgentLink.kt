@@ -127,6 +127,40 @@ class AgentLink(private val context: Context, private val onConnectedRouteChange
     internal fun activePc(): Pc? = pcs.firstOrNull { it.id == activeId } ?: pcs.firstOrNull()
     internal fun getPinnedFactory(pin: String): SSLSocketFactory = pinnedFactory(pin)
 
+    internal class MonitorSocket(
+        val socket: javax.net.ssl.SSLSocket,
+        val hostHeader: String,
+        val token: String,
+        val deviceId: String,
+        val viaUsb: Boolean,
+    )
+
+    /** Opens a pinned TLS socket to the active agent (USB first, then Wi-Fi) for WebSocket streaming. */
+    internal fun openMonitorSocket(connectTimeoutMs: Int = 3000): MonitorSocket? {
+        val pin = UsbKey.pin(context)
+        if (pin != null && usbWorthTrying(pin)) {
+            try {
+                val s = usbFactoryFor(pin).createSocket() as javax.net.ssl.SSLSocket
+                s.connect(java.net.InetSocketAddress("127.0.0.1", USB_PORT), connectTimeoutMs)
+                s.soTimeout = 10000
+                s.startHandshake()
+                return MonitorSocket(s, "127.0.0.1:$USB_PORT", UsbKey.get(context), deviceId, viaUsb = true)
+            } catch (_: Exception) {}
+        }
+        val pc = activePc() ?: return null
+        val f = pinnedFactory(pc.id)
+        for (host in addresses(pc)) {
+            try {
+                val s = f.createSocket() as javax.net.ssl.SSLSocket
+                s.connect(java.net.InetSocketAddress(host, pc.port), connectTimeoutMs)
+                s.soTimeout = 10000
+                s.startHandshake()
+                return MonitorSocket(s, "$host:${pc.port}", pc.token, deviceId, viaUsb = false)
+            } catch (_: Exception) {}
+        }
+        return null
+    }
+
     /** The paired computers for the panel: [{"id", "name", "active"}], with "icon" and "color" when set on this phone. */
     fun pcsJson(): String {
         val active = activePc()?.id

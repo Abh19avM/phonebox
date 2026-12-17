@@ -97,6 +97,12 @@ class MainActivity : Activity(), SensorEventListener {
     private val haVoiceTts by haVoiceTtsLazy
     private lateinit var link: AgentLink
     private lateinit var stream: AgentStream
+    private var monitorView: SecondaryMonitorView? = null
+    @Volatile private var monitorEnabledOnPc = false
+    @Volatile private var monitorDismissedLocally = false
+    @Volatile private var monitorWidth = 1920
+    @Volatile private var monitorHeight = 1080
+    @Volatile private var monitorAlwaysOn = true
     private val haVoiceRequestGate = Any()
     private val haVoiceRequests = mutableMapOf<Int, Future<*>>()
     private val haVoiceExecutor = Executors.newCachedThreadPool { r ->
@@ -532,12 +538,24 @@ class MainActivity : Activity(), SensorEventListener {
         // attempt costs a connection, and the panel's own poll still notices the computer coming back
         stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS) { event, data ->
             markHostAnswer()   // a beat on the live stream is proof of life too
+            if (event == "monitor") handleMonitorStreamEvent(data)
             val js = "window.onAgentStream && window.onAgentStream(${JSONObject.quote(event)}, ${JSONObject.quote(data)})"
             runOnUiThread { if (!destroyed) web.evaluateJavascript(js, null) }
         }
 
         web = createPanelWebView() ?: run { showWebViewFailure(); return }
-        setContentView(web)
+        val root = android.widget.FrameLayout(this)
+        root.addView(web, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+        monitorView = SecondaryMonitorView(this, link) {
+            monitorDismissedLocally = true
+            hideSecondaryMonitor()
+        }.apply { visibility = View.GONE }
+        root.addView(monitorView, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(root)
         updateStandbyMode()
 
         if (panelPreferences.getBoolean(STORAGE_MOVED, false)) loadPanel() else moveStorage()
@@ -1149,6 +1167,45 @@ class MainActivity : Activity(), SensorEventListener {
         super.onPause()
     }
 
+    private fun handleMonitorStreamEvent(data: String) {
+        try {
+            val json = JSONObject(data)
+            val enabled = json.optBoolean("enabled", false)
+            val w = json.optInt("width", 1920)
+            val h = json.optInt("height", 1080)
+            val alwaysOn = json.optBoolean("alwaysOnPhone", true)
+            monitorWidth = w
+            monitorHeight = h
+            monitorAlwaysOn = alwaysOn
+
+            val wasEnabled = monitorEnabledOnPc
+            monitorEnabledOnPc = enabled
+            if (!enabled) {
+                monitorDismissedLocally = false
+                hideSecondaryMonitor()
+            } else if (!wasEnabled || !monitorDismissedLocally) {
+                showSecondaryMonitor(w, h, alwaysOn)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun showSecondaryMonitor(width: Int, height: Int, alwaysOn: Boolean) {
+        runOnUiThread {
+            if (destroyed) return@runOnUiThread
+            if (alwaysOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            monitorView?.start(width, height)
+            hideSystemUi()
+        }
+    }
+
+    private fun hideSecondaryMonitor() {
+        runOnUiThread {
+            if (destroyed) return@runOnUiThread
+            monitorView?.stop()
+            updateStandbyMode()
+        }
+    }
+
     override fun onDestroy() {
         destroyed = true
         resumed = false
@@ -1169,6 +1226,7 @@ class MainActivity : Activity(), SensorEventListener {
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
+        monitorView?.stop()
         link.trackpadSocket.close()
         link.close()
         if (hasWeb) {
@@ -1345,6 +1403,21 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface
         fun phoneMute(key: String): Boolean = ok(key) && phoneAudioAllowed() && PhoneMediaMonitor.toggleMute(applicationContext)
+
+        @JavascriptInterface
+        fun enterSecondaryMonitor(key: String): Boolean {
+            if (!ok(key) || !monitorEnabledOnPc) return false
+            monitorDismissedLocally = false
+            showSecondaryMonitor(monitorWidth, monitorHeight, monitorAlwaysOn)
+            return true
+        }
+
+        @JavascriptInterface
+        fun exitSecondaryMonitor(key: String) {
+            if (!ok(key)) return
+            monitorDismissedLocally = true
+            hideSecondaryMonitor()
+        }
 
         /** A button of the Now playing widget pressed while the phone's song is shown: playpause, next, prev or seek (to [ms]). */
         @JavascriptInterface

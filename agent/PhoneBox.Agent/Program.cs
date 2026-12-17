@@ -126,6 +126,8 @@ builder.Services.AddSingleton<PushStore>();
 builder.Services.AddSingleton<StockService>();
 // Phone bridge (macOS only): clipboard sharing with the paired phone. Every switch is off until Settings turns it on.
 builder.Services.AddSingleton<BridgeStream>();
+builder.Services.AddSingleton<SecondaryMonitorService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SecondaryMonitorService>());
 #if !WINDOWS
 if (OperatingSystem.IsMacOS())
 {
@@ -1394,6 +1396,7 @@ app.MapPost("/api/rules/test", (RuleConfig rule, RuleEngine rules) =>
 // are reachable only through the USB tunnel or the Wi-Fi port with the phone's key (RequestGate refuses them on the
 // local port); /api/bridge/notification/test is local only (Settings page). 403 while the switch is off, 501 off macOS.
 BridgeApi.Map(app, gate);
+MonitorApi.Map(app, gate, Port);
 
 // The phone reports its battery (charge guard); the settings show the guard's state and can switch the power to test it.
 app.MapPost("/api/phone/battery", (HttpRequest request, int level, bool plugged, double? temp, string? source, string? usb, int? viewWidth, int? viewHeight) =>
@@ -1426,7 +1429,7 @@ app.MapGet("/api/state", (long? ev, HttpContext ctx) =>
 var stateFrames = new StateFrameCache(() => State(app.Services, null), new JsonSerializerOptions(JsonSerializerDefaults.Web));
 var iosStateFrames = new StateFrameCache(() => State(app.Services, null, includeAndroid: false), new JsonSerializerOptions(JsonSerializerDefaults.Web));
 app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor sessions, GitHubMonitor gh, SpectrumAnalyzer spectrum,
-    IHostApplicationLifetime life, ILogger<Program> log) =>
+    SecondaryMonitorService monitor, IHostApplicationLifetime life, ILogger<Program> log) =>
 {
     // Ends when the agent begins to stop, too: the server otherwise waits up to 30 s for this never-ending response
     // before it lets a restart, an update or Quit finish.
@@ -1464,12 +1467,15 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
         if (!StillAuthorized()) try { linked.Cancel(); } catch (ObjectDisposedException) { }
         OnEmit();
     }
+    void OnMonitorChanged(MonitorStatus _) => OnEmit();
     push.Emitted += OnEmit;
     StateSignal.Changed += OnPoke;
+    monitor.StatusChanged += OnMonitorChanged;
     try
     {
         var seq = push.Seq;
         var lastWork = "";
+        var lastMonitor = "";
         var next = 0L;
         var lastSpec = 0L;
         var lastState = 0L;
@@ -1477,6 +1483,9 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
         var tick = 0;
         while (!ct.IsCancellationRequested && StillAuthorized())
         {
+            var mStatus = monitor.GetStatus();
+            var mJson = JsonSerializer.Serialize(mStatus, opts);
+            if (mJson != lastMonitor) { lastMonitor = mJson; await Send("monitor", mStatus); }
             foreach (var e in push.Since(seq)) { if (e.Reaches(device)) await Send("event", e); seq = e.Seq; }
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var tickDue = now >= next;
@@ -1528,6 +1537,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     {
         push.Emitted -= OnEmit;
         StateSignal.Changed -= OnPoke;
+        monitor.StatusChanged -= OnMonitorChanged;
         log.LogInformation("live stream closed ({Via})", via);
         // the phone lost its USB link: its adb reverse rule may be gone, so the next adb round asks for it again (#1620)
         if (via == "USB" && !life.ApplicationStopping.IsCancellationRequested) adbReverse.Recheck();

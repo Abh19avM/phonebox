@@ -138,6 +138,8 @@ public sealed class AgentConfig
     public HomeAssistantConfig HomeAssistant { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
+    /// <summary>Settings for using a phone or tablet as an extended secondary monitor.</summary>
+    public MonitorConfig Monitor { get; set; } = new();
     /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
     public DiscordConfig Discord { get; set; } = new();
     /// <summary>App console widget: key and dial bindings per app (the phone gets labels and ids, not the keys to press).</summary>
@@ -2035,6 +2037,20 @@ public sealed partial class ConfigStore(string path)
     /// </summary>
     public string? Save(string json, long? expectedVersion = null) => Save(json, expectedVersion, out _);
 
+    /// <summary>Updates the secondary monitor settings under the settings lock and persists them.</summary>
+    public void UpdateMonitor(Action<MonitorConfig> change)
+    {
+        lock (_lock)
+        {
+            RefreshLocked();
+            var cfg = JsonSerializer.Deserialize<AgentConfig>(JsonSerializer.Serialize(_config, WriteOpts), ReadOpts)!;
+            cfg.Monitor ??= new();
+            change(cfg.Monitor);
+            cfg.Monitor.Normalize();
+            try { WriteLocked(cfg); } catch { }
+        }
+    }
+
     /// <summary>
     /// Changes the plugin approvals (and nothing else) under the settings lock: <paramref name="change"/> gets a copy of
     /// the current ones and returns the new ones, or null to write nothing. Returns an error message or null.
@@ -2528,6 +2544,8 @@ public sealed partial class ConfigStore(string path)
         foreach (var cal in c.Calendars) { cal.Name = cal.Name?.Trim() ?? ""; cal.Url = cal.Url?.Trim() ?? ""; }
         c.Feeds = (c.Feeds ?? []).Where(x => x is not null).Take(30).ToList();
         c.Photos ??= new();
+        c.Monitor ??= new();
+        c.Monitor.Normalize();
         c.Photos.Folder = (c.Photos.Folder ?? "").Trim() is { Length: > 1024 } longFolder ? longFolder[..1024] : (c.Photos.Folder ?? "").Trim();
         c.Photos.Source = string.Equals(c.Photos.Source?.Trim(), PhotoFrameConfig.SourceImmich, StringComparison.OrdinalIgnoreCase) ? PhotoFrameConfig.SourceImmich : PhotoFrameConfig.SourceFolder;
         c.Photos.ImmichUrl = Cap((c.Photos.ImmichUrl ?? "").Trim(), 2048);

@@ -14,18 +14,20 @@ public sealed class Tray : IHostedService
     private readonly IHostApplicationLifetime _life;
     private readonly AdbReverse _adb;
     private readonly ConfigStore _config;
+    private readonly SecondaryMonitorService _monitor;
     private static readonly ResourceManager Strings = new("PhoneBox.Agent.TrayStrings", typeof(Tray).Assembly);
     private Thread? _thread;
     private ApplicationContext? _ctx;
     private Control? _invoker;
     private NotifyIcon? _icon;
 
-    public Tray(IHostApplicationLifetime life, AdbReverse adb, AgentEndpoint endpoint, ConfigStore config)
+    public Tray(IHostApplicationLifetime life, AdbReverse adb, AgentEndpoint endpoint, ConfigStore config, SecondaryMonitorService monitor)
     {
         SettingsUrl = endpoint.SettingsUrl;
         _life = life;
         _adb = adb;
         _config = config;
+        _monitor = monitor;
     }
 
     public Task StartAsync(CancellationToken ct)
@@ -100,6 +102,14 @@ public sealed class Tray : IHostedService
         menu.Items.Add(settings);
         // cancelled while Windows is ending the session (no adb is started then, for at most a minute): nothing to show
         var openPanel = menu.Items.Add("", null, async (_, _) => { try { await _adb.OpenPanelAsync(); } catch (OperationCanceledException) { } });
+        var secondaryMonitor = new ToolStripMenuItem("Secondary monitor");
+        secondaryMonitor.Click += async (_, _) =>
+        {
+            var next = !_monitor.GetStatus().Enabled;
+            await _monitor.SetEnabledAsync(next);
+            secondaryMonitor.Checked = _monitor.GetStatus().Enabled;
+        };
+        menu.Items.Add(secondaryMonitor);
         menu.Items.Add(new ToolStripSeparator());
         var editConfig = menu.Items.Add("", null, (_, _) => OpenInEditor(AppPaths.ConfigPath));
         var openLog = menu.Items.Add("", null, (_, _) => OpenInEditor(AppPaths.LogPath));
@@ -118,6 +128,7 @@ public sealed class Tray : IHostedService
             autostart.Text = Text("autostart", culture);
             quit.Text = Text("quit", culture);
             status.Text = Status(culture);
+            secondaryMonitor.Checked = _monitor.GetStatus().Enabled;
             _icon!.Text = Tooltip(culture);
             autostart.Checked = File.Exists(AppPaths.StartupShortcut);
         };
