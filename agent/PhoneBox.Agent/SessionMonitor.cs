@@ -67,9 +67,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     // conversation is read from the folder that produced its row
     private sealed record Published(IReadOnlyList<AgentSession> Sessions, IReadOnlyDictionary<string, string> ExtraDirs);
     private volatile Published _pub = new([], new Dictionary<string, string>());
-    private string? _discoveryRoot;
-    private long _nextDiscovery;
-    private string[] _candidateFiles = [];
+    // per sessions root: ~/.codex's and each extra Codex home's
+    private readonly ConcurrentDictionary<string, (long Next, string[] Files)> _codexDiscovery = new();
     // per projects root: the Windows one and, with WSL watching on, each running distro's
     private readonly ConcurrentDictionary<string, (long Next, string[] Files)> _cursorDiscovery = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (DateTime LastWrite, long Length, string? Role)> _cursorRoles = new();
@@ -153,6 +152,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             var (extraRows, extraDirs) = ReadExtraClaude(config?.Get().Claude.ExtraCredentialDirs ?? [], taken: list.Select(s => s.Id).ToList());
             list.AddRange(extraRows);
             try { list.AddRange(ReadCodex()); } catch (Exception ex) { log.LogDebug("codex sessions: {Msg}", ex.Message); }
+            list.AddRange(ReadExtraCodex(config?.Get().CodexBar.ExtraCodexHomes ?? []));
             try { list.AddRange(ReadGrok()); } catch (Exception ex) { log.LogDebug("grok sessions: {Msg}", ex.Message); }
             if (config?.Get().WorkBuddy.Sessions == true)
             {
@@ -1092,23 +1092,54 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         return title is null || title == project ? null : title;
     }
 
+    /// <summary>Codex sessions of the extra Codex homes (codexBar.extraCodexHomes), each marked with its label (after the
+    /// name and the project) and an id ending in @label, so none clashes with a ~/.codex session. A home taken off the list
+    /// forgets what was read from it.</summary>
+    internal List<AgentSession> ReadExtraCodex(IReadOnlyList<ClaudeCredentialDir> homes)
+    {
+        var list = new List<AgentSession>();
+        var roots = new HashSet<string> { Path.Combine(Home, ".codex", "sessions") };
+        foreach (var h in homes)
+        {
+            var root = Path.Combine(h.FullPath(), "sessions");
+            roots.Add(root);
+            try
+            {
+                list.AddRange(ReadCodex(root).Select(s => s with
+                {
+                    Id = s.Id + "@" + h.Label,
+                    Name = s.Name + " · " + h.Label,
+                    Project = s.Project.Length > 0 ? s.Project + " · " + h.Label : h.Label,
+                }));
+            }
+            catch (Exception ex) { log.LogDebug("codex sessions ({Label}): {Kind}", h.Label, ex.GetType().Name); } // a message can name the folder
+        }
+        foreach (var gone in _codexDiscovery.Keys.Where(r => !roots.Contains(r)).ToList())
+        {
+            if (!_codexDiscovery.TryRemove(gone, out var d)) continue;
+            foreach (var path in d.Files) { _codexDetails.TryRemove(path, out _); _codexMetadata.TryRemove(path, out _); }
+        }
+        return list;
+    }
+
     internal IEnumerable<AgentSession> ReadCodex(string? sessionsRoot = null)
     {
         var root = sessionsRoot ?? Path.Combine(Home, ".codex", "sessions");
         if (!Directory.Exists(root)) yield break;
         var cutoff = DateTime.UtcNow.AddHours(-3);
         // A resumed session appends to its original directory, even months later.
-        if (_discoveryRoot != root || Environment.TickCount64 >= _nextDiscovery)
+        if (!_codexDiscovery.TryGetValue(root, out var discovered) || Environment.TickCount64 >= discovered.Next)
         {
-            _candidateFiles = new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories)
+            var found = new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories)
                 .Where(f => f.LastWriteTimeUtc > cutoff).Select(f => f.FullName).ToArray();
-            _discoveryRoot = root;
-            _nextDiscovery = Environment.TickCount64 + 30_000;
+            _codexDiscovery[root] = discovered = (Environment.TickCount64 + 30_000, found);
         }
-        var files = _candidateFiles.Select(path => new FileInfo(path)).Where(f => f.Exists && f.LastWriteTimeUtc > cutoff).ToArray();
+        var files = discovered.Files.Select(path => new FileInfo(path)).Where(f => f.Exists && f.LastWriteTimeUtc > cutoff).ToArray();
         var active = files.Select(f => f.FullName).ToHashSet();
-        foreach (var old in _codexDetails.Keys.Where(p => !active.Contains(p))) _codexDetails.TryRemove(old, out _);
-        foreach (var old in _codexMetadata.Keys.Where(p => !active.Contains(p))) _codexMetadata.TryRemove(old, out _);
+        // only this root's files: another root's are dropped when that root is read
+        var mine = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
+        foreach (var old in _codexDetails.Keys.Where(p => p.StartsWith(mine, StringComparison.Ordinal) && !active.Contains(p))) _codexDetails.TryRemove(old, out _);
+        foreach (var old in _codexMetadata.Keys.Where(p => p.StartsWith(mine, StringComparison.Ordinal) && !active.Contains(p))) _codexMetadata.TryRemove(old, out _);
 
         foreach (var f in files)
         {

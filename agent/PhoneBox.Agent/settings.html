@@ -1609,6 +1609,9 @@ codex</pre>
           <span class="hint" data-i18n="s.quotas.accountsHint">Z.ai, Ollama and MiniMax can have more than one account. Each one gets a card of its own on the AI quotas widget, next to the card of the provider's own key. The keys are write-only: this page never shows them again, and PhoneBox asks a provider only while an enabled page shows its quotas.</span>
           <div id="quotaAccountList"></div>
           <button class="btn sm" id="quotaAccountAdd" data-i18n="s.quotas.addAccount">＋ Add an account</button>
+          <span class="hint" style="margin-top:10px" data-i18n="s.quotas.codexHomes">Other Codex profiles for the quota and sessions: a label and the folder used as CODEX_HOME. Only the label reaches the phone. The label is part of the card id: renaming it changes the id, so pick the profile again in widgets set to it.</span>
+          <div id="codexHomeList"></div>
+          <button class="btn sm" id="codexHomeAdd" data-i18n="s.quotas.codexHomesAdd">＋ Add a profile</button>
         </div>
         <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
@@ -1883,6 +1886,7 @@ codex</pre>
 <script src="../panel/locale-zz-quota-accounts.js"></script>
 <script src="../panel/locale-zz-logitech.js"></script>
 <script src="../panel/locale-zz-claude-remote.js"></script>
+<script src="../panel/locale-zz-codex-profiles.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -6283,6 +6287,21 @@ $('claudeDirAdd').onclick = () => {
   renderClaudeDirs(); changed();
   $('claudeDirList').querySelector('.cdir-row:last-child input')?.focus();
 };
+// Extra Codex homes (CODEX_HOME), the same rows: blank rows are dropped by the agent when saving
+function renderCodexHomes() {
+  // an entry pasted as null (Advanced › Apply JSON) is dropped by the agent too
+  const homes = cfg.codexBar.extraCodexHomes = (cfg.codexBar.extraCodexHomes ?? []).filter(Boolean);
+  $('codexHomeList').replaceChildren(...homes.map((d, i) => h('div', { class: 'cdir-row' },
+    h('input', { type: 'text', value: d.label || '', placeholder: 'work', maxlength: '20', oninput: (e) => { d.label = e.target.value; changed(); } }),
+    h('input', { type: 'text', value: d.dir || '', placeholder: '~/.codex-work', spellcheck: 'false', oninput: (e) => { d.dir = e.target.value.trim(); changed(); } }),
+    h('button', { class: 'btn sm danger', onclick: () => { homes.splice(i, 1); renderCodexHomes(); changed(); } }, t('s.js.remove')))));
+  $('codexHomeAdd').hidden = homes.length >= 10;
+}
+$('codexHomeAdd').onclick = () => {
+  cfg.codexBar.extraCodexHomes.push({ label: '', dir: '' });
+  renderCodexHomes(); changed();
+  $('codexHomeList').querySelector('.cdir-row:last-child input')?.focus();
+};
 // Other accounts of the API-key plans (Z.ai, Ollama, MiniMax): each one gets a card of its own, next to the card of
 // the provider's own key. Blank rows are dropped by the agent when saving.
 const QUOTA_ACCOUNT_PROVIDERS = [['zai', 'Z.ai'], ['ollama', 'Ollama'], ['minimax', 'MiniMax']];
@@ -8087,6 +8106,7 @@ function bindForm() {
   renderSlackScopes();
   renderClaudeDirs();
   renderQuotaAccounts();
+  renderCodexHomes();
   renderBridge();
   renderComputerNotifications();
   renderClaudeAnswers();
@@ -8319,7 +8339,7 @@ function fillDefaults() {
   cfg.nvidiaSmi ??= true;
   cfg.batteries ??= { corsair: false };
   cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
-  cfg.codexBar ??= { providers: DEFAULT_PROVIDERS, rotate: true, pageSize: 2, rotateInterval: 8 };
+  cfg.codexBar ??= { providers: DEFAULT_PROVIDERS, rotate: true, pageSize: 2, rotateInterval: 8 }; cfg.codexBar.extraCodexHomes ??= [];
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
     finishVibrationPattern: 'default', finishVibrationStrength: 'default',
     showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, phoneCardEdit: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;

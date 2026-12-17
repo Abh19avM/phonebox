@@ -67,7 +67,7 @@
   // Kiro sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's title, "shareConversation" lets the phone open its recent messages
   "kiro": { "sessions": false, "shareSessionTitles": false, "shareConversation": false },
   // Live Codex quotas read through the Codex CLI (off by default; Settings › General › AI quotas & CodexBar)
-  "codexBar": { "providers": ["claude", "codex", "antigravity", "grok", "vibe"], "codexLiveQuota": false },
+  "codexBar": { "providers": ["claude", "codex", "antigravity", "grok", "vibe"], "codexLiveQuota": false, "extraCodexHomes": [] },
   // llama-swap (the local LLM router) stats on the phone: its address (empty = off) and the poll interval in seconds
   "llamaSwap": { "url": "", "refreshSeconds": 60 },
   // Corsair headsets, mice and keyboards, AULA / AJAZZ wireless keyboards on their 2.4 GHz dongle and Logitech

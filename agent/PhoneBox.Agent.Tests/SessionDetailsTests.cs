@@ -311,6 +311,32 @@ public sealed class SessionDetailsTests : IDisposable
     }
 
     [Fact]
+    public void ExtraCodexHomesShowTheirSessionsMarkedWithTheirLabelAndIdsThatDontClash()
+    {
+        var file = Rollout();
+        var home = Path.Combine(_root, "homes", "codex-work");
+        var copy = Path.Combine(home, "sessions", "2026", "10", "01", Path.GetFileName(file)); // the same rollout name in both homes
+        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        File.Copy(file, copy);
+        ClaudeCredentialDir[] homes = [new() { Label = "work", Dir = home }, new() { Label = "typo", Dir = Path.Combine(_root, "missing") }];
+
+        var plain = Assert.Single(_monitor.ReadCodex(Path.Combine(_root, DateTime.Now.ToString("yyyy"))));
+        var marked = Assert.Single(_monitor.ReadExtraCodex(homes));
+        Assert.Equal("codex", marked.Tool);
+        Assert.StartsWith("codex:", marked.Id);
+        Assert.NotEqual(plain.Id, marked.Id);
+        Assert.Equal(plain.Id + "@work", marked.Id);
+        Assert.Equal(plain.Name + " · work", marked.Name);
+        Assert.Equal("project · work", marked.Project);
+        Assert.DoesNotContain(home, JsonSerializer.Serialize(marked));
+
+        // read one after the other, each root keeps its own discovery and details
+        Assert.Single(_monitor.ReadCodex(Path.Combine(_root, DateTime.Now.ToString("yyyy"))));
+        Assert.Single(_monitor.ReadExtraCodex(homes));
+        Assert.Empty(_monitor.ReadExtraCodex([]));
+    }
+
+    [Fact]
     public void Claude_ClaudeProbeAndCodexBar_AreIgnored()
     {
         var claudeDir = Path.Combine(_root, ".claude", "sessions");
