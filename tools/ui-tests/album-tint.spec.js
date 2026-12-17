@@ -309,6 +309,7 @@ test('a theme change while the colours wait for the next cover fits them to the 
 });
 
 test('a page\'s own level follows the page on screen', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-06-15T12:00:00') });
   await show(page, { display: { idleReturnSec: 0, artTint: true }, pages: [
     { id: 'one', title: 'One', widgets: [{ id: 'n1', type: 'note', x: 0, y: 0, w: 6, h: 6, options: { text: 'One' } }] },
     { id: 'music', title: 'Music', appearance: { artTint: 'immersive' }, widgets: [{ id: 'n2', type: 'note', x: 0, y: 0, w: 6, h: 6, options: { text: 'Music' } }] },
