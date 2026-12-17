@@ -1449,6 +1449,44 @@ public class Hour12ConfigTests
     }
 }
 
+public class ArtTintConfigTests
+{
+    // display.artTint was an on/off switch before its levels (#1802): a saved true/false reads as subtle/off and is written
+    // back the same, so shipped configs need no migration and an older phone app (artTint !== false) keeps working.
+    [Theory]
+    [InlineData("{}", "subtle", JsonValueKind.True)]
+    [InlineData("""{"display":{"artTint":true}}""", "subtle", JsonValueKind.True)]
+    [InlineData("""{"display":{"artTint":false}}""", "off", JsonValueKind.False)]
+    [InlineData("""{"display":{"artTint":"subtle"}}""", "subtle", JsonValueKind.True)]
+    [InlineData("""{"display":{"artTint":"off"}}""", "off", JsonValueKind.False)]
+    [InlineData("""{"display":{"artTint":"vivid"}}""", "vivid", JsonValueKind.String)]
+    [InlineData("""{"display":{"artTint":" Immersive "}}""", "immersive", JsonValueKind.String)]
+    [InlineData("""{"display":{"artTint":"bogus"}}""", "subtle", JsonValueKind.True)]
+    [InlineData("""{"display":{"artTint":null}}""", "subtle", JsonValueKind.True)]
+    [InlineData("""{"display":{"artTint":3}}""", "subtle", JsonValueKind.True)]
+    public void DisplayArtTintReadsTheOldSwitchAndKeepsItsWireType(string inputJson, string expectedNormalized, JsonValueKind expectedWrittenKind)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-tint-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(inputJson));
+            Assert.Equal(expectedNormalized, store.Get().Display.ArtTint);
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            var prop = doc.RootElement.GetProperty("display").GetProperty("artTint");
+            Assert.Equal(expectedWrittenKind, prop.ValueKind);
+            if (expectedWrittenKind == JsonValueKind.String) Assert.Equal(expectedNormalized, prop.GetString());
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
+        }
+    }
+}
+
 public class ControlsSideConfigTests
 {
     [Theory]

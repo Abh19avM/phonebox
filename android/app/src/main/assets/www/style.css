@@ -84,6 +84,18 @@ body::before {
 /* the ambient glow would sit under the picture: the album-art tint is not drawn while there is a wallpaper */
 body.has-wallpaper::before { display: none; }
 
+/* the album art tint at Vivid and Immersive (#1802, main.js): first in <body> at z-index 0, so the body's own background
+   is under it and the wallpaper, a page's photo and the grids (z-index 1) are over it. Two layers crossfade on opacity: no
+   blur, nothing moves once a fade is done, and with Reduce motion, e-ink or the night screen a change is not faded at all.
+   The faint glow is hidden while they show: it would lift the colours past the contrast bound main.js keeps them under. */
+.album-tint { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none; }
+.album-tint .at-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; transition: opacity 1.2s ease; }
+.album-tint .at-layer.on { opacity: 1; }
+body::before { transition: background 1.2s ease, opacity 1.2s ease; }
+body.album-tint-on::before { opacity: 0; }
+body.e-ink .album-tint .at-layer, body.night .album-tint .at-layer, body.e-ink::before, body.night::before { transition: none; }
+@media (prefers-reduced-motion: reduce) { .album-tint .at-layer, body::before { transition: none; } }
+
 /* a page's photo background (Settings › Pages): one dimmed picture from the Photo frame's folder behind a page's
    widgets; the two layers crossfade like the Photo frame widget, and the grid paints above them */
 .page-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; overflow: hidden; }

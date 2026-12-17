@@ -1176,8 +1176,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
             <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="system" data-i18n="lang.auto">Follow system</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option><option value="white" data-i18n="s.display.theme.white">White</option><option value="instrument" data-i18n="s.display.theme.instrument">Instrument</option><option value="terminal" data-i18n="s.display.theme.terminal">Terminal</option><option value="neumorphism" data-i18n="s.display.theme.neumorphism">Neumorphism</option><option value="depth" data-i18n="s.display.theme.depth">Depth</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
-          <label class="check" style="margin-bottom:8px"><input type="checkbox" data-bind="display.artTint"> <span data-i18n="s.display.artTint">Tint the background with the album art</span></label>
+          <div class="field" style="margin:0"><label data-i18n="s.display.artTint">Tint the background with the album art</label>
+            <select data-bind="display.artTint" data-type="artTint"><option value="off" data-i18n="s.artTint.off">Off</option><option value="subtle" data-i18n="s.artTint.subtle">Subtle</option><option value="vivid" data-i18n="s.artTint.vivid">Vivid</option><option value="immersive" data-i18n="s.artTint.immersive">Immersive</option></select></div>
         </div>
+        <p class="hint" style="margin:-4px 0 12px" data-i18n="s.artTint.hint">Vivid and Immersive colour the page with the cover's main colours, kept dark or light enough for the text. A page can have its own level in Page appearance; it then keeps it whatever is chosen here.</p>
         <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.eInk"> <span data-i18n="s.display.eInk">E-ink screen</span></label>
         <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.noShadows"> <span data-i18n="s.display.noShadows">Disable shadows</span></label>
         <div class="field" style="max-width:420px">
@@ -1797,6 +1799,7 @@ codex</pre>
 <script src="../panel/locale-zz-network-scale.js"></script>
 <script src="../panel/locale-zz-metric-details.js"></script>
 <script src="../panel/locale-zz-pixel-shift.js"></script>
+<script src="../panel/locale-zz-album-tint.js"></script>
 <script src="../panel/locale-zz-artwork-fit.js"></script>
 <script src="../panel/locale-zz-media-volume.js"></script>
 <script src="../panel/locale-zz-page-button-titles.js"></script>
@@ -7797,6 +7800,15 @@ function appearanceEditor(owner, parents, label, widget = false) {
     if (!widget) numeric('gap', t('s.ap.gap'), 24, 8);
     numeric('padding', t('s.ap.padding'), 24, 12);
     if (!widget) numeric('pagePadding', t('s.ap.pagePadding'), 32, 14);
+    // A page's own album art tint (#1802): pages only. The global level is Display's, and a widget has no background.
+    if (!widget && parents().length) {
+      const levels = { off: t('s.artTint.off'), subtle: t('s.artTint.subtle'), vivid: t('s.artTint.vivid'), immersive: t('s.artTint.immersive') };
+      const display = cfg.display?.artTint === false || cfg.display?.artTint === 'off' ? 'off' : levels[cfg.display?.artTint] ? cfg.display.artTint : 'subtle';
+      fields.push(h('div', { class: 'field' }, h('label', {}, t('s.artTint.page')),
+        h('select', { 'aria-label': t('s.artTint.page'), onchange: e => set('artTint', e.target.value || null) },
+          h('option', { value: '', selected: !owner.appearance?.artTint }, t('s.artTint.asDisplay', { level: levels[display] })),
+          ...Object.entries(levels).map(([value, text]) => h('option', { value, selected: owner.appearance?.artTint === value }, text)))));
+    }
     // The PR's widget appearance controls: colours and fills, plus the per-widget fill override.
     const own = owner.appearance || {};
     const themeColor = (cfg.display?.theme === 'white' || (cfg.display?.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches)) ? '#000000' : '#ffffff';
@@ -8002,6 +8014,8 @@ function bindForm() {
     if (el.type === 'checkbox') el.checked = !!v;
     else if (type === 'device-serials' || type === 'stock-symbols' || type === 'lines' || type === 'extra-hosts') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
+    // display.artTint was a switch: true and false stay the subtle and off levels, and are written back as such
+    else if (type === 'artTint') el.value = v === false || v === 'off' ? 'off' : v === 'vivid' || v === 'immersive' ? v : 'subtle';
     else if (p === 'display.pixelShiftDistance') el.value = v === 4 || v === 8 ? v : 2;
     else if (p === 'display.networkSpeedUnit') el.value = v === 'bits' ? 'bits' : 'bytes';
     else el.value = v ?? (p === 'display.widgetFill' ? 100 : '');
@@ -8015,6 +8029,7 @@ function bindForm() {
       if (type === 'extra-hosts') val = [...new Set(val.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
       if (type === 'stock-symbols') val = [...new Set(val.toLowerCase().split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
       if (type === 'hour12') val = val === 'true' ? true : val === 'auto' ? 'auto' : false;
+      if (type === 'artTint') val = val === 'off' ? false : val === 'subtle' ? true : val;
       if (p === 'adbPath' && val === '') val = null;
       setPath(cfg, p, val);
       if (p === 'display.widgetFill') $('widgetFillValue').textContent = val + '%';

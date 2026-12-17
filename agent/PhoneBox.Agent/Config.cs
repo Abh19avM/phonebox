@@ -629,8 +629,11 @@ public sealed class DisplayConfig
     public int WidgetFill { get; set; } = 100;
     /// <summary>Accent colour (background glow, page dots), e.g. "#2dd4bf".</summary>
     public string Accent { get; set; } = "#2dd4bf";
-    /// <summary>Tint the background with the album art's colour while music plays.</summary>
-    public bool ArtTint { get; set; } = true;
+    /// <summary>How the album art colours the background while music plays (#1802): "off"; "subtle", the faint glow of its
+    /// average colour that was the whole setting before the levels; "vivid" or "immersive", its main colours, kept dark
+    /// (or light) enough for the panel's text. A page can choose its own (<see cref="AppearanceConfig.ArtTint"/>).</summary>
+    [JsonConverter(typeof(ArtTintJsonConverter))]
+    public string ArtTint { get; set; } = "subtle";
     /// <summary>Screen brightness follows the room (the phone's light sensor).</summary>
     public bool AutoBrightness { get; set; }
     /// <summary>Show the night screen whenever the room is dark, not only at night.</summary>
@@ -2146,10 +2149,12 @@ public sealed partial class ConfigStore(string path)
         c.WorkBuddy.TimeoutSec = Math.Clamp(c.WorkBuddy.TimeoutSec, 10, 3600);
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
+        if (c.Display.Appearance is { } globalAppearance) globalAppearance.ArtTint = null; // the global level is display.artTint
         c.Display.CustomFontWeights = c.Display.CustomFontWeights?.Normalized();
         c.Display.WidgetFill = Math.Clamp(c.Display.WidgetFill, 0, 100);
         c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" or "neumorphism" or "depth" or "system" ? c.Display.Theme : "default";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
+        c.Display.ArtTint = ArtTintJsonConverter.Normalize(c.Display.ArtTint);
         c.Display.WeekStart = c.Display.WeekStart is "auto" or "sunday" ? c.Display.WeekStart : "monday";
         c.Display.NetworkSpeedUnit = c.Display.NetworkSpeedUnit is "bits" ? "bits" : "bytes";
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
@@ -3307,6 +3312,35 @@ internal sealed class WeatherModelJsonConverter : JsonConverter<string>
     }
 
     public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(Normalize(value));
+}
+
+/// <summary>Reads/writes display.artTint as boolean false/true, the switch it was before the levels (#1802), or "vivid" /
+/// "immersive": a config saved before reads the same (true is "subtle", false is "off") and is written back the same, and
+/// an older phone app (it tests artTint !== false) shows the two new levels as the subtle tint.</summary>
+internal sealed class ArtTintJsonConverter : JsonConverter<string>
+{
+    public static string Normalize(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "false" or "off" => "off",
+        "vivid" => "vivid",
+        "immersive" => "immersive",
+        _ => "subtle",
+    };
+
+    public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.True) return "subtle";
+        if (reader.TokenType == JsonTokenType.False) return "off";
+        if (reader.TokenType == JsonTokenType.String) return Normalize(reader.GetString());
+        reader.Skip();
+        return "subtle";
+    }
+
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options)
+    {
+        if (value is "vivid" or "immersive") writer.WriteStringValue(value);
+        else writer.WriteBooleanValue(value != "off");
+    }
 }
 
 /// <summary>Reads/writes display.hour12 as boolean false/true or "auto" (follow the phone) so boolean configs stay wire-compatible.</summary>

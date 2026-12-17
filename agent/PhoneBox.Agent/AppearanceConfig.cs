@@ -20,6 +20,9 @@ public sealed class AppearanceConfig
     public string? ElementColor { get; set; }
     public string? SliderColor { get; set; }
     public int? SliderFill { get; set; }
+    /// <summary>A page's own album art tint, "off", "subtle", "vivid" or "immersive" (#1802); null = the one in Display
+    /// (display.artTint). Pages only: a widget has no background of its own, and the global level is display.artTint.</summary>
+    public string? ArtTint { get; set; }
 
     internal void Normalize(bool widget = false)
     {
@@ -38,6 +41,7 @@ public sealed class AppearanceConfig
         TextColor = HexColor(TextColor);
         ElementColor = HexColor(ElementColor);
         SliderColor = HexColor(SliderColor);
+        ArtTint = widget ? null : ArtTint?.Trim().ToLowerInvariant() is "off" or "subtle" or "vivid" or "immersive" ? ArtTint.Trim().ToLowerInvariant() : null;
     }
     private static string? HexColor(string? value) =>
         value is { Length: 7 } && value[0] == '#' && value.Skip(1).All(char.IsAsciiHexDigit) ? value : null;

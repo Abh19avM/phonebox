@@ -17,6 +17,7 @@ Open **General → Appearance** for global defaults. Choose a surface preset, th
 | Page edge padding | 0–32 CSS pixels | Global, page |
 | Widget border | Inherit / on / off | Global, page, widget |
 | Widget shadow | Inherit / on / off | Global, page, widget |
+| Album art tint | Off / Subtle / Vivid / Immersive (see [below](#album-art-tint)) | Display, page |
 
 Use **Show live appearance preview** and choose a page to see unsaved settings in the real panel renderer.
 Save applies changes to connected phones. The preview does not save the settings by itself.
@@ -24,6 +25,23 @@ Save applies changes to connected phones. The preview does not save the settings
 In **Pages**, open **Page appearance** to override global defaults. Select a widget and open **Widget appearance**
 in its inspector to override that page. Widget duplication and page export/import keep these settings; Smart Stack
 children inherit their stack's appearance.
+
+## Album art tint
+
+**Settings › Display › Tint the background with the album art** sets how the playing song's cover colours the
+background; a page can choose its own level under **Page appearance** (for example *Immersive* on a Music page only).
+
+- **Off**: the theme's accent colour only.
+- **Subtle** (the default, and what the old on switch was): a faint glow of the cover's average colour.
+- **Vivid**: soft glows of the cover's main colours (up to four) over the theme's background.
+- **Immersive**: the whole page in those colours.
+
+Vivid and Immersive keep the panel readable: each colour keeps its hue but is made dark enough (or, on a light theme,
+light enough) for the theme's grey text to keep a 4.5:1 contrast (4.7:1 on a light theme, where two glows can overlap),
+on the bare background and through a widget card, and the source label and other accent-coloured text switch to a
+light (or dark) shade of the main colour. A new song fades in over about a second; with Reduce motion or on the night
+screen it changes at once. Nothing is blurred or animated otherwise. On e-ink, Vivid and Immersive show as Subtle:
+gradients band there. A wallpaper or a page's photo background stays on top of the tint.
 
 ## Presets and inheritance
 
@@ -120,8 +138,8 @@ The screenshots use the web demo's sample data.
 ## Depth theme
 
 **Settings › Display › Theme › Depth** turns the panel into frosted layers floating over a softly lit room. The room is
-near black (`#0c0e11`), lit by the accent colour or, with **Tint the background with the album art** on, by the album
-that is playing. Cards are smoked glass with a sheen from the top, a light top rim and a soft shadow under them. The
+near black (`#0c0e11`), lit by the accent colour or, with **Tint the background with the album art** at *Subtle*, by the album
+that is playing (at *Vivid* or *Immersive* the album's own colours take the room's place). Cards are smoked glass with a sheen from the top, a light top rim and a soft shadow under them. The
 light stays soft and the cards dark enough that grey text keeps a contrast of at least 4.5:1, even under a white
 accent.
 

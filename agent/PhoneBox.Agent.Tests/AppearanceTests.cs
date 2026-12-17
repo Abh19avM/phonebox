@@ -62,4 +62,26 @@ public sealed class AppearanceTests
         Assert.StartsWith("Invalid JSON:", store.Save("""{"display":{"appearance":{"fontScale":"huge"}}}"""));
         Assert.Equal("{}", File.ReadAllText(store.Path));
     });
+
+    // A page may choose its own album art tint (#1802); the global level is display.artTint alone, and a widget has no
+    // background of its own: both drop it.
+    [Fact]
+    public void ArtTintIsAPageOnlyAppearanceSetting() => WithConfig("""
+        {"display":{"artTint":"vivid","appearance":{"artTint":"immersive"}},
+         "pages":[{"id":"music","title":"Music","appearance":{"artTint":" Immersive "},"widgets":[
+            {"type":"media","w":8,"h":6,"appearance":{"artTint":"vivid"}}]},
+          {"id":"other","title":"Other","appearance":{"artTint":"bogus"},"widgets":[{"type":"clock","w":4,"h":2}]}]}
+        """, store =>
+    {
+        var config = store.Get();
+        Assert.Equal("vivid", config.Display.ArtTint);
+        Assert.Null(config.Display.Appearance?.ArtTint);
+        var music = config.Pages.Single(p => p.Id == "music");
+        Assert.Equal("immersive", music.Appearance!.ArtTint);
+        Assert.Null(music.Widgets!.Single().Appearance?.ArtTint);
+        Assert.Null(config.Pages.Single(p => p.Id == "other").Appearance?.ArtTint);
+        var publicJson = JsonSerializer.SerializeToElement(config.ToPublic(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.Equal("vivid", publicJson.GetProperty("display").GetProperty("artTint").GetString());
+        Assert.Equal("immersive", publicJson.GetProperty("pages")[0].GetProperty("appearance").GetProperty("artTint").GetString());
+    });
 }
