@@ -48,6 +48,7 @@ public static class BrowserPanel
     /// Assistant);</item>
     /// <item><c>/api/controls/listen</c> (the computer's sound; the phone app plays it natively, and an open capture is not
     /// cut when a browser is revoked);</item>
+    /// <item><c>/api/widget/{page}/{widget}/place</c> (resizing a card is the phone panel's edit mode, not a browser tab's);</item>
     /// <item><c>/api/pair/claim</c> (the phone's pairing), <c>/api/app/apk</c> (the phone app's update),
     /// <c>/api/wake/macs</c> (the adapters' MAC addresses) and <c>/api/phone/battery</c> (a phone's own report).</item>
     /// </list>
@@ -58,12 +59,18 @@ public static class BrowserPanel
     public static bool AllowedForBrowser(PathString path)
     {
         if (path == SessionPath) return true;
-        if (!Lan.AllowedOverLan(path) || Lan.IsWebhook(path) || RequestGate.IsBridgePath(path)) return false;
+        if (!Lan.AllowedOverLan(path) || Lan.IsWebhook(path) || RequestGate.IsBridgePath(path) || IsPlaceEdit(path)) return false;
         return !(path.StartsWithSegments("/api/console") || path.StartsWithSegments("/api/trackpad")
             || path.StartsWithSegments("/api/clipboard") || path == "/api/dictate" || path == "/api/conversation/process"
             || path == "/api/controls/listen" || path == "/api/pair/claim" || path == "/api/app/apk"
             || path == "/api/wake/macs" || path.StartsWithSegments("/api/phone/battery"));
     }
+
+    /// <summary>The narrow write that resizes one card (<see cref="PlaceEdit"/>). Routing ignores a trailing slash,
+    /// so this does too.</summary>
+    public static bool IsPlaceEdit(PathString path) =>
+        path.StartsWithSegments("/api/widget")
+        && (path.Value ?? "").TrimEnd('/').EndsWith("/place", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A file of the panel, for the browser panel and the local live preview.</summary>
     public static bool IsPanelPath(PathString path) => path.StartsWithSegments("/panel");

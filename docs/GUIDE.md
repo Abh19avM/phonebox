@@ -741,6 +741,16 @@ section.
   panel in a browser as a device of its own. It shows up under **Phones** once it has loaded, so it can get its own
   pages and home page there, like a phone; without `?device=` the browser shows every page and follows the global
   home page.
+- **Resize cards on the phone** (**Display**, off by default): with the switch on, a long press on a card of the
+  landscape panel starts an edit mode, with a bar at the top and **Done** to leave it (**Escape**, or 45 seconds without a
+  touch, ends it too). Drag a card's corner to resize it; it snaps to the 12 × 6 grid, a card stops at its widget's
+  smallest size, and a size that reaches another card turns red and is not saved. Cards are not moved here: use the
+  settings page for that. A press that starts on a button, link or field keeps its own long press, so hold a card by its
+  text or an empty part of it. Each drop sends the agent only the card's id and the new place; the agent checks it again
+  (grid, smallest size, other cards, that the card is still as the phone drew it and its corner is where it was, and that the switch is on) and saves just that
+  card's size, so every phone shows it. It works over USB and over Wi-Fi with the paired phone, not from a browser panel.
+  An automatic upright layout repacks from the new size; a page with its own upright layout keeps it unchanged. A card left
+  off landscape is not shown, so it cannot be edited here.
 - **Photo frame** (in General): the Photo frame widget shows a folder on this computer, or one album of an Immich
   server: enter its address and an API key with the `album.read`, `asset.read` and `asset.view` permissions, press
   **Load albums** and pick one. The Immich source has been tested with Immich 3.4.2 (and earlier with 3.4.1); other versions may work.

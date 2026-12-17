@@ -3345,3 +3345,23 @@ body[data-theme="white"] :is(.hm-chip.done b, .hm-column.hm-done .hm-column-name
 .wb-history-body[hidden] { display: none; }
 .wb-hist-row { padding: 6px 8px; margin: 3px 0; border-radius: 6px; background: var(--inset, rgba(127,127,127,.08)); }
 .wb-history-more { color: var(--accent, #d97757); text-align: center; }
+
+/* Moving and resizing cards on the phone (card-edit.js). No inset: the panel runs from Chromium 80. */
+body.card-edit .grid > .w { overflow: visible; }
+.ce-cover {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; box-sizing: border-box; touch-action: none; 
+  border: 2px dashed rgb(var(--ambient)); border-radius: inherit; background: rgba(var(--ambient), .1);
+}
+.ce-handle { position: absolute; right: 0; bottom: 0; width: min(48px, 100%); height: min(48px, 100%); touch-action: none; cursor: nwse-resize; }
+.ce-handle::after {
+  content: ""; position: absolute; right: 6px; bottom: 6px; width: 16px; height: 16px;
+  border-right: 4px solid rgb(var(--ambient)); border-bottom: 4px solid rgb(var(--ambient)); border-radius: 0 0 6px 0;
+}
+.ce-ghost { z-index: 4; box-sizing: border-box; pointer-events: none; border: 2px solid rgb(var(--ambient)); border-radius: 12px; background: rgba(var(--ambient), .25); }
+.ce-ghost.bad { border-color: #ef4444; background: rgba(239, 68, 68, .25); }
+#cardEditBar {
+  position: fixed; z-index: 21; top: 8px; left: 50%; transform: translateX(-50%); max-width: 92vw; display: flex; align-items: center; gap: 12px;
+  padding: 6px 8px 6px 14px; border-radius: 999px; pointer-events: none; /* only Done takes touches: the bar floats over the top row of cards */ background: rgba(15, 18, 24, .92); border: 1px solid rgb(var(--ambient)); color: #fff; font-size: 13px;
+}
+#cardEditBar .ce-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cardEditBar .ce-done { pointer-events: auto; flex: none; border: 0; border-radius: 999px; padding: 8px 18px; font: inherit; font-weight: 700; color: #04121a; background: rgb(var(--ambient)); }

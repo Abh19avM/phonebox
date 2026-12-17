@@ -176,6 +176,8 @@
       askFirst: a.askFirst !== false, stateKey: a.stateKey || null, range: a.range ? mqttRange(a.range) : null }));
     return shown.length ? shown : null;
   }
+  // the catalog's minimum size of a widget type, as Catalog.MinSize: 1 × 1 for a type it does not list
+  const catalogMin = (type) => { const e = catalog?.widgets?.find((x) => x.type === type); return [e?.minW ?? 1, e?.minH ?? 1]; };
   function publicConfig(c) {
     const options = (w) => w.type === 'command'
       ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval'))
@@ -206,6 +208,9 @@
         // like AgentConfig.ToPublic: a page's own upright layout, and each widget's place on it
         upright: p.upright === true ? true : undefined,
         widgets: (p.widgets || []).map((w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, appearance: w.appearance ?? null,
+          // like AgentConfig.ToPublic: the smallest size the agent accepts for the widget (1 x 1 until the catalog has loaded:
+          // /api/config never waits for it, the /place mock below does and enforces the real minimum)
+          minW: catalogMin(w.type)[0], minH: catalogMin(w.type)[1],
           landscapeHidden: w.landscapeHidden === true ? true : undefined,
           upright: p.upright === true && w.upright ? { ...w.upright } : undefined, options: options(w) })) })),
       // iconRev / iconUpload: the agent sets them when a shortcut has a picture (and when the user uploaded it). The demo
@@ -904,7 +909,9 @@
     }
     if (path.startsWith('/api/controls/command/') && method === 'POST') return json(await controlCommand(path.split('/').pop(), q));
     if (path === '/api/state') return json(state(q.has('ev') ? +q.get('ev') : null));
-    if (path === '/api/config') return json({ version: cfgVersion(), config: publicConfig(await config()) });
+    // the agent always sends each widget's minimum size; the demo has it once the catalog is loaded, so with card editing on (the
+    // only thing that reads it) the config waits for it. Specs that hold the catalog back never switch that on.
+    if (path === '/api/config') { if ((await config()).display?.phoneCardEdit === true) await loadCatalog().catch(() => {}); return json({ version: cfgVersion(), config: publicConfig(await config()) }); }
     if (path.startsWith('/api/widget/') && path.endsWith('/note') && method === 'POST') {
       const parts = path.split('/');
       const pageId = decodeURIComponent(parts[3]);
@@ -945,6 +952,39 @@
       store.set('pb-demo-config', c);
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion(), items });
+    }
+    // a card resized on the phone (x and y stay): the agent's rules (PlaceEdit, #1831). Off unless the Display switch is on
+    if (path.startsWith('/api/widget/') && path.endsWith('/place') && method === 'POST') {
+      const parts = path.split('/');
+      const c = await config();
+      if (c.display?.phoneCardEdit !== true) return json({ error: 'editing cards on the phone is off' }, 403);
+      const n = {};
+      for (const k of ['x', 'y', 'w', 'h']) { if (!/^\d{1,3}$/.test(q.get(k) || '')) return json({ error: 'x, y, w and h must be whole numbers' }, 400); n[k] = +q.get(k); }
+      if (!/^\d+$/.test(q.get('version') || '')) return json({ error: 'version is missing' }, 400);
+      const pg = (c.pages || []).find((p) => p.id === decodeURIComponent(parts[3]));
+      const w = pg && (pg.widgets || []).find((x) => x.id === decodeURIComponent(parts[4]));
+      if (!w) return json({ error: 'widget not found' }, 404);
+      // the place the drag started from: the version alone is only the panel's last applied number, as in the agent
+      const base = {};
+      for (const k of ['x', 'y', 'w', 'h']) { if (!/^\d{1,3}$/.test(q.get('b' + k) || '')) return json({ error: 'the place the resize started from is missing' }, 400); base[k] = +q.get('b' + k); }
+      if (w.x !== base.x || w.y !== base.y || w.w !== base.w || w.h !== base.h) return json({ error: 'changed' }, 409);
+      if (w.x !== n.x || w.y !== n.y) return json({ error: 'only the size can change' }, 400);
+      if (w.landscapeHidden === true) return json({ error: 'widget is not on the landscape layout' }, 400);
+      await loadCatalog();
+      const [minW, minH] = catalogMin(w.type);
+      if (n.w < Math.min(minW, 12) || n.w > 12) return json({ error: 'width out of range' }, 400);
+      const rows = c.display?.tabletRows === true ? 18 : 6; // a phone's 6 rows unless More rows on a tablet is on, as the agent
+      if (n.h < Math.min(minH, rows) || n.h > rows) return json({ error: 'height out of range' }, 400);
+      if (n.x + n.w > 12 || n.y + n.h > rows) return json({ error: 'place is outside the grid' }, 400);
+      if ((pg.widgets || []).some((o) => o !== w && o.landscapeHidden !== true && n.x < o.x + o.w && o.x < n.x + n.w && n.y < o.y + o.h && o.y < n.y + n.h))
+        return json({ error: 'place overlaps another widget' }, 400);
+      if (+q.get('version') !== cfgVersion()) return json({ error: 'changed' }, 409); // over newer settings, as in the agent
+      if (w.w !== n.w || w.h !== n.h) {
+        Object.assign(w, { w: n.w, h: n.h });
+        store.set('pb-demo-config', c);
+        store.set('pb-demo-version', cfgVersion() + 1);
+      }
+      return json({ version: cfgVersion(), place: n });
     }
     if (path.startsWith('/api/widget/') && path.endsWith('/discord-favorite') && method === 'POST') {
       const parts = path.split('/');

@@ -735,6 +735,25 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/checklist", (string pageId, string 
     };
 });
 
+// A card resized on the phone (PlaceEdit, #1831): only that widget's w and h (its x and y must stay), checked against the
+// grid, the widget's minimum size and the other cards; refused while Settings › Display has the switch off. Query string
+// only, like the writes above. Over Wi-Fi it needs the paired key like every path under /api/widget, and a browser panel
+// never gets it (BrowserPanel.AllowedForBrowser).
+app.MapPost("/api/widget/{pageId}/{widgetId}/place", (string pageId, string widgetId, string? x, string? y, string? w, string? h, string? bx, string? by, string? bw, string? bh, string? version, ConfigStore cfg, PluginStore plugins) =>
+{
+    long? expected = long.TryParse(version, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+    PlaceEdit.Result r;
+    lock (IconCommit) r = PlaceEdit.Apply(cfg, pageId, widgetId, x, y, w, h, expected, PlaceEdit.ParseBase(bx, by, bw, bh), plugins.MinSize);
+    return r.Status switch
+    {
+        200 => Results.Ok(new { version = r.Version, place = r.Place }),
+        403 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status403Forbidden),
+        404 => Results.NotFound(new { error = r.Error }),
+        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
+        _ => Results.BadRequest(new { error = r.Error }),
+    };
+});
+
 app.MapPost("/api/shortcuts/test", async (HttpRequest req, ConfigStore cfg, PushStore push, AudioControl audio, ILogger<Program> log) =>
 {
     if (req.ContentType?.StartsWith("application/json") != true) return Results.StatusCode(415);
@@ -1811,7 +1830,7 @@ app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads
         config = settings.ToPublic(device,
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
             pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info(),
-            plugins: pluginStore.Announce(settings, device))
+            plugins: pluginStore.Announce(settings, device), minSize: t => pluginStore.MinSize(settings, t))
     });
 });
 

@@ -392,6 +392,22 @@ public sealed class PluginStore
     /// the widgets it uses. The same test as <see cref="Bundle"/>, narrowed to the phone's own pages. A plugin that is off,
     /// changed, not approved or unused is not named at all, so the phone cannot tell it from one that is not installed.
     /// </summary>
+    /// <summary>
+    /// The smallest size of a widget: a plugin widget's own <c>minW</c> and <c>minH</c> while its plugin is on (what the
+    /// settings page enforces from <see cref="PluginCatalog"/>), else the built-in catalog's.
+    /// </summary>
+    public (int MinW, int MinH) MinSize(AgentConfig config, string type)
+    {
+        if (PluginIds.IsWidgetType(type))
+            foreach (var e in _entries)
+            {
+                if (e.Plugin is not { } plugin || e.Problem is not null || StatusOf(e, config.Plugins) != PluginStatus.On) continue;
+                foreach (var w in plugin.Manifest.Widgets)
+                    if (PluginIds.WidgetType(plugin.Manifest.Id, w.Id) == type) return (w.MinW, w.MinH);
+            }
+        return Catalog.MinSize(type);
+    }
+
     public IReadOnlyList<PluginAnnouncement> Announce(AgentConfig config, string? deviceId)
     {
         var used = UsedOn(config, deviceId);

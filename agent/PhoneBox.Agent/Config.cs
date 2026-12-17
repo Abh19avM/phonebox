@@ -229,7 +229,8 @@ public sealed class AgentConfig
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
         Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
-        FontInfo? customFont = null, IReadOnlyList<PluginAnnouncement>? plugins = null) => new
+        FontInfo? customFont = null, IReadOnlyList<PluginAnnouncement>? plugins = null,
+        Func<string, (int MinW, int MinH)>? minSize = null) => new
     {
         // the plugins (#40) this phone may fetch with GET /api/plugin, and the plugin API versions this agent speaks
         plugins = (plugins ?? []).Select(p => new { p.Id, p.Rev, p.Api, p.Widgets }),
@@ -258,6 +259,8 @@ public sealed class AgentConfig
             widgets = (p.Widgets ?? []).Select(w => new
             {
                 w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright, w.LandscapeHidden,
+                // the smallest size the agent accepts for this widget: the panel's resize stops there (PlaceEdit checks it again)
+                minW = (minSize?.Invoke(w.Type) ?? Catalog.MinSize(w.Type)).MinW, minH = (minSize?.Invoke(w.Type) ?? Catalog.MinSize(w.Type)).MinH,
                 // command widgets: only what the panel shows; the scripts (command, commandUnix, …) stay on this computer
                 options = StackWidgets.PublicOptions(w),
             }),
@@ -609,6 +612,13 @@ public sealed class DisplayConfig
     /// page holds more widgets. Off by default: turning it on changes how an arranged tablet looks.
     /// </summary>
     public bool TabletRows { get; set; }
+    /// <summary>
+    /// A long press on a card of the landscape panel starts an edit mode where the phone resizes a card and the
+    /// agent saves the new size (<see cref="PlaceEdit"/>). Off by default, so a stray touch on a wall panel changes
+    /// nothing; the agent refuses the write itself while it is off.
+    /// </summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool PhoneCardEdit { get; set; }
     /// <summary>default, amoled, midnight, warm, graphite, white, instrument, terminal, neumorphism, depth or system (white in a light system theme, default in a dark one).</summary>
     public string Theme { get; set; } = "default";
     /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
