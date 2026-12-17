@@ -1581,6 +1581,7 @@ codex</pre>
             <label class="check"><input type="checkbox" id="cb_opencodego"> OpenCode Go</label>
             <label class="check"><input type="checkbox" id="cb_zai"> Z.ai</label>
             <label class="check"><input type="checkbox" id="cb_minimax"> MiniMax</label>
+            <label class="check"><input type="checkbox" id="cb_kimi"> Kimi for Coding</label>
             <label class="check"><input type="checkbox" id="cb_commandcode"> Command Code</label>
             <label class="check"><input type="checkbox" id="cb_cline"> Cline</label>
             <label class="check"><input type="checkbox" id="cb_kiro"> Kiro</label>
@@ -1593,6 +1594,7 @@ codex</pre>
           <span class="hint" data-i18n="s.quotas.zaiHint">Z.ai (off by default) needs an API key: create one at z.ai and paste it below, or set the ZAI_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks api.z.ai only while an enabled page shows Z.ai quotas, and never sends the key to the phone or the log.</span>
           <span class="hint" data-i18n="s.quotas.minimaxHint">MiniMax (off by default) needs a Token Plan subscription key (a pay-as-you-go API key is refused): create one at platform.minimax.io and paste it below, or set the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site). The key is write-only: this page never shows it again. PhoneBox asks minimax.io (minimaxi.com for a China key) only while an enabled page shows MiniMax quotas, and never sends the key to the phone or the log.</span>
           <span class="hint" data-i18n="s.quotas.opencodeGoHint">OpenCode Go (off by default) needs the API key of your plan: paste it below, or set the OPENCODE_GO_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks opencode.ai only while an enabled page shows OpenCode Go quotas, and never sends the key to the phone or the log.</span>
+          <span class="hint" data-i18n="s.quotas.kimiHint">Kimi for Coding (off by default) needs a Kimi Code API key: paste it below, or set the KIMI_CODE_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks api.kimi.com only while an enabled page shows Kimi quotas, and never sends the key to the phone or the log.</span>
         </div>
         <div class="grid2" style="margin-top:8px">
           <div class="field"><label for="ollamaKey" data-i18n="s.quotas.ollamaKey">Ollama API key</label><input id="ollamaKey" type="password" autocomplete="new-password" spellcheck="false">
@@ -1603,6 +1605,8 @@ codex</pre>
             <button class="btn sm" id="minimaxKeyRemove" data-i18n="s.quotas.minimaxRemoveKey" hidden>Remove the saved key</button></div>
           <div class="field"><label for="opencodeGoKey" data-i18n="s.quotas.opencodeGoKey">OpenCode Go API key</label><input id="opencodeGoKey" type="password" autocomplete="new-password" spellcheck="false">
             <button class="btn sm" id="opencodeGoKeyRemove" data-i18n="s.quotas.opencodeGoRemoveKey" hidden>Remove the saved key</button></div>
+          <div class="field"><label for="kimiKey" data-i18n="s.quotas.kimiKey">Kimi for Coding API key</label><input id="kimiKey" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="kimiKeyRemove" data-i18n="s.quotas.removeSavedKey" hidden>Remove the saved key</button></div>
         </div>
         <div class="field" style="margin-top:10px">
           <label data-i18n="s.quotas.accountsTitle">Other accounts</label>
@@ -1868,6 +1872,7 @@ codex</pre>
 <script src="../panel/locale-zz-browser-panel.js"></script>
 <script src="../panel/locale-zz-plugins.js"></script>
 <script src="../panel/locale-zz-opencodego.js"></script>
+<script src="../panel/locale-zz-kimi.js"></script>
 <script src="../panel/locale-zz-safe-graphics.js"></script>
 <script src="../panel/locale-zz-subpage.js"></script>
 <script src="../panel/locale-zz-quota-list.js"></script>
@@ -2325,7 +2330,7 @@ const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
 // The providers ticked when nothing is saved yet. Ollama and OpenCode are known but not among them: Ollama needs an API key,
 // and OpenCode needs an active session, so they are off until someone ticks them (Config.cs keeps the same default).
 const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok', 'vibe'];
-const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'opencodego', 'zai', 'minimax', 'commandcode', 'cline', 'kiro'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode', 'opencodego', 'zai', 'minimax', 'kimi', 'commandcode', 'cline', 'kiro'];
 const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
@@ -5408,6 +5413,22 @@ $('opencodeGoKey').oninput = () => {
   changed();
 };
 $('opencodeGoKeyRemove').onclick = () => { markRemoving(cfg.opencodeGo); cfg.opencodeGo.apiKey = ''; $('opencodeGoKey').value = ''; renderOpenCodeGoKey(); changed(); };
+// Kimi for Coding: the API key is write-only like the other keys ("apiKeySet" instead); "Remove" sends an empty one
+function renderKimiKey() {
+  cfg.kimi ??= {};
+  const saved = !!cfg.kimi.apiKeySet && cfg.kimi.apiKey !== '';
+  $('kimiKey').value = typeof cfg.kimi.apiKey === 'string' ? cfg.kimi.apiKey : '';
+  $('kimiKey').placeholder = saved ? '••••••••' : '';
+  $('kimiKeyRemove').hidden = !saved;
+}
+$('kimiKey').oninput = () => {
+  if ($('kimiKey').value) cfg.kimi.apiKey = $('kimiKey').value;
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (cfg.kimi.apiKeySet && cfg.kimi.removing) cfg.kimi.apiKey = '';
+  else delete cfg.kimi.apiKey;
+  changed();
+};
+$('kimiKeyRemove').onclick = () => { markRemoving(cfg.kimi); cfg.kimi.apiKey = ''; $('kimiKey').value = ''; renderKimiKey(); changed(); };
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;
@@ -8103,6 +8124,7 @@ function bindForm() {
   renderZaiKey();
   renderMinimaxKey();
   renderOpenCodeGoKey();
+  renderKimiKey();
   renderSlackScopes();
   renderClaudeDirs();
   renderQuotaAccounts();

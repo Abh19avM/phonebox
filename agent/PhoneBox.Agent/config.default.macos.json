@@ -119,6 +119,9 @@
   // OpenCode Go quotas: paste the API key of your plan (opencode.ai) in Settings > General > AI quotas & CodexBar,
   // write-only there; without one the agent uses the OPENCODE_GO_API_KEY environment variable
   "opencodeGo": { "apiKey": null },
+  // Kimi for Coding quotas: paste a Kimi Code API key (kimi.com) in Settings > General > AI quotas & CodexBar,
+  // write-only there; without one the agent uses the KIMI_CODE_API_KEY environment variable
+  "kimi": { "apiKey": null },
   // MQTT broker (off by default; Settings › General › MQTT, see docs/MQTT.md). The agent connects, the phone never sees any of it.
   // "transport" is "tcp" or "websocket" (then "webSocketPath"). A broker with its own certificate is trusted only through "caFile" or
   // "pinnedFingerprint" (SHA-256); there is no way to skip the check. "password" is write-only in Settings. "willRetain" stays off
