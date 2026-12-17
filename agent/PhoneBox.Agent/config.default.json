@@ -116,6 +116,9 @@
   // MiniMax Token Plan quotas: paste a subscription key in Settings › General › AI quotas & CodexBar, write-only there;
   // without one the agent uses the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site)
   "minimax": { "apiKey": null },
+  // OpenCode Go quotas: paste the API key of your plan (opencode.ai) in Settings > General > AI quotas & CodexBar,
+  // write-only there; without one the agent uses the OPENCODE_GO_API_KEY environment variable
+  "opencodeGo": { "apiKey": null },
   // MQTT broker (off by default; Settings › General › MQTT, see docs/MQTT.md). The agent connects, the phone never sees any of it.
   // "transport" is "tcp" or "websocket" (then "webSocketPath"). A broker with its own certificate is trusted only through "caFile" or
   // "pinnedFingerprint" (SHA-256); there is no way to skip the check. "password" is write-only in Settings. "willRetain" stays off

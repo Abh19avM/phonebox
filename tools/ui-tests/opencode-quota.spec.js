@@ -26,11 +26,11 @@ test('the widget Providers lists offer OpenCode', async ({ page }) => {
   }, { type, key });
   for (const type of ['clock', 'quotas', 'codexbar']) {
     await draw(type, 'providers');
-    await expect(page.locator('#probe').getByRole('checkbox', { name: 'OpenCode' })).toBeVisible();
+    await expect(page.locator('#probe').getByRole('checkbox', { name: 'OpenCode', exact: true })).toBeVisible();
   }
   await page.evaluate(() => { cfg.codexBar = { ...(cfg.codexBar || {}), providers: ['opencode'] }; });
   await draw('quotaring', 'provider');
-  await expect(page.locator('#probe').getByRole('option', { name: 'OpenCode' })).toHaveCount(1);
+  await expect(page.locator('#probe').getByRole('option', { name: 'OpenCode', exact: true })).toHaveCount(1);
 });
 
 test('a quotas widget that follows the shared list shows the OpenCode card', async ({ page }) => {

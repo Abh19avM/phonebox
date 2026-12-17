@@ -373,6 +373,16 @@ used, with the reset time.
 The key is never written to the log or sent to the phone. A pay-as-you-go API key is not a subscription key: the usage
 endpoint refuses it.
 
+**OpenCode Go quotas** are off by default. Paste the API key of your OpenCode Go plan in **OpenCode Go API key** below
+**Settings > General > AI quotas & CodexBar**, or set the `OPENCODE_GO_API_KEY` environment variable (on Windows,
+`setx OPENCODE_GO_API_KEY "<key>"` is enough: the agent also reads the variable saved for your user, without a restart,
+unless the agent itself started with `OPENCODE_GO_API_KEY` set; then restart it after changing or removing the key).
+Then tick **OpenCode Go** in **Settings > General > AI quotas & CodexBar** (or pick it in a widget): a saved key alone
+does not show the card. The key is write-only: the page never shows it again, and **Remove the saved key** clears it.
+PhoneBox asks `opencode.ai/inference/go/v1/usage` every 3 minutes, only while an enabled page shows OpenCode Go quotas. The
+card shows the share of the rolling (5-hour), weekly and monthly windows already used, with the reset time. The key is
+never written to the log or sent to the phone.
+
 **Other accounts of a plan** keep more than one account of the plans that are read with an API key (Z.ai, Ollama Cloud,
 the MiniMax Token Plan). Add them in **Settings › General › AI quotas & CodexBar › Other accounts**: pick the provider,
 name the account (the card reads "Z.ai · work") and paste that account's key. The key is write-only like the provider's

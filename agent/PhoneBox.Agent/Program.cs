@@ -577,6 +577,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
     ZaiConfig.Redact(settings); // and the Z.ai API key: "apiKeySet" instead
     MiniMaxConfig.Redact(settings); // and the MiniMax subscription key: "apiKeySet" instead
+    OpenCodeGoConfig.Redact(settings); // and the OpenCode Go API key: "apiKeySet" instead
     QuotaAccountsConfig.Redact(settings); // and the keys of the other accounts: "apiKeySet" instead
     KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
     BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead

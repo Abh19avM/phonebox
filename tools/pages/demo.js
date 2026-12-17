@@ -504,6 +504,11 @@
         { label: 'Weekly', percent: 9, resetsAt: n + 2.1 * 86400e3, windowSec: 604800 }] },
       // off by default, so it shows only where a widget or the shared list picks Cline
       { id: 'cline', name: 'Cline', plan: '$12.40 left', updatedAt: n - 130e3, extra: 'Pro', error: null, codex: null, source: 'local', limits: [] },
+      // off by default, so it shows only where a widget or the shared list picks OpenCode Go
+      { id: 'opencodego', name: 'OpenCode Go', plan: 'Go', updatedAt: n - 100e3, extra: null, error: null, codex: null, source: 'local', limits: [
+        { label: '5-hour', percent: 5, resetsAt: n + 1.2 * 3600e3, windowSec: 18000 },
+        { label: 'Weekly', percent: 7, resetsAt: n + 2.4 * 86400e3, windowSec: 604800 },
+        { label: 'Monthly', percent: 33, resetsAt: n + 9.5 * 86400e3, windowSec: 2592000 }] },
     ] };
   }
 
