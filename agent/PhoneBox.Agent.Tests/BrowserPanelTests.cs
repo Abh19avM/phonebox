@@ -93,7 +93,11 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         app.MapPost("/panel/{*file}", () => Results.Text("panel"));
         app.MapGet("/api/state", () => Results.Text("state"));
         app.MapGet(BrowserPanel.SessionPath, () => Results.Json(new { ok = true }));
+        app.MapGet("/api/push", () => Results.Text("values"));
+        app.MapGet("/api/push/{key}", () => Results.Text("value"));
         app.MapPost("/api/push/{key}", () => Results.Text("pushed"));
+        app.MapDelete("/api/push/{key}", () => Results.Text("deleted"));
+        app.MapDelete("/api/push", () => Results.Text("cleared"));
         app.MapGet("/api/console", () => Results.Text("console"));
         app.MapPost("/api/clipboard/clear", () => Results.Text("cleared"));
         app.MapPost("/api/pair/claim", () => Results.Text("phone key"));
@@ -380,6 +384,35 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         var method = path == "/api/console" ? HttpMethod.Get : HttpMethod.Post;
         Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(method, path, key, body: method == HttpMethod.Post ? "{}" : null)));
     }
+
+    // A Push value or Custom HTML widget in a browser panel reads the pushed values like the phone does; pushing and
+    // deleting them stays the webhook's (and the phone's)
+    [Fact]
+    public async Task ABrowserReadsThePushedValuesButCannotWriteThem()
+    {
+        var key = Paired();
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/push", key)));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/push/x", key)));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/push/x", key, body: "{}")));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Delete, "/api/push/x", key)));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Delete, "/api/push", key)));
+        // without a session, no read either
+        Assert.Equal(HttpStatusCode.Unauthorized, await Status(Panel(HttpMethod.Get, "/api/push", "not-a-key")));
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/push", true)]
+    [InlineData("HEAD", "/api/push/key", true)]
+    [InlineData("GET", "/api/push/key", true)]
+    [InlineData("GET", "/api/push/a/b", false)]
+    [InlineData("GET", "/api/pushx", false)]
+    [InlineData("POST", "/api/push/key", false)]
+    [InlineData("PUT", "/api/push/key", false)]
+    [InlineData("DELETE", "/api/push/key", false)]
+    [InlineData("DELETE", "/api/push", false)]
+    [InlineData("GET", "/api/notify", false)]
+    public void OnlyReadingThePushedValuesIsOpenToABrowser(string method, string path, bool open) =>
+        Assert.Equal(open, BrowserPanel.AllowedForBrowser(new PathString(path), method));
 
     // ---- the phone and the webhooks, unchanged ----
 

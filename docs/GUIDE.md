@@ -807,7 +807,7 @@ auto-lock as well if it should never sleep.
 
 **What works in a browser.** Everything that comes from the computer: stats, sessions, quotas, media and volume,
 shortcuts, Control Deck, approvals (prompts reach a panel only while the phone app is connected, as before), widgets'
-data and pictures. What needs the phone itself works only in the app: the phone's battery, music and play queue,
+data and pictures, pushed values included (Push value and Custom HTML widgets read them; pushing stays the webhook's). What needs the phone itself works only in the app: the phone's battery, music and play queue,
 apps, flashlight, vibration, the phone's own media volume, wake-on-LAN from the phone and the phone's settings. A few
 computer features stay with the app too, because a browser key never reaches them: the terminal (Console), the
 trackpad, dictation, Home Assistant voice, listening to the computer's sound, the clipboard history and the phone

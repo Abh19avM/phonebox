@@ -41,7 +41,8 @@ public static class BrowserPanel
     /// What a paired browser may reach: the phone's Wi-Fi list (<see cref="Lan.AllowedOverLan"/>) without the paths that
     /// only the phone app uses or that a browser tab must not have:
     /// <list type="bullet">
-    /// <item>the webhook API (push, notify, goto, refresh, Copilot bridge): other machines' key, not a panel's;</item>
+    /// <item>the webhook API (push, notify, goto, refresh, Copilot bridge): other machines' key, not a panel's. Reading
+    /// the pushed values is the exception (see <see cref="IsPushRead"/>): the panel's own widgets show them;</item>
     /// <item>the phone bridge (<c>/api/bridge/*</c>) and <c>/api/clipboard</c>: this computer's clipboard;</item>
     /// <item><c>/api/console</c> (a terminal on this computer), <c>/api/trackpad</c> (mouse and keyboard),
     /// <c>/api/dictate</c> (typing text into the front window) and <c>/api/conversation/process</c> (free text to Home
@@ -56,6 +57,20 @@ public static class BrowserPanel
     /// state and the live stream, the phone-safe config view, quotas, widgets' data and pictures.
     /// Plus <see cref="SessionPath"/>, which only says whether the cookie is valid.
     /// </summary>
+    public static bool AllowedForBrowser(PathString path, string method) => IsPushRead(path, method) || AllowedForBrowser(path);
+
+    /// <summary>
+    /// A GET (or HEAD) of the pushed values, all of them or one by key: what the panel reads to draw a Push value or a Custom
+    /// HTML widget (<c>phonebox.on('push')</c>), the same values the phone gets. Pushing, replacing and deleting stay the
+    /// webhook's.
+    /// </summary>
+    internal static bool IsPushRead(PathString path, string method)
+    {
+        if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method)) return false;
+        if (path == "/api/push") return true;
+        return path.StartsWithSegments("/api/push", out var rest) && rest.Value is { Length: > 1 } key && key.IndexOf('/', 1) < 0;
+    }
+
     public static bool AllowedForBrowser(PathString path)
     {
         if (path == SessionPath) return true;
@@ -153,7 +168,7 @@ public static class BrowserPanel
         if (claim)
             return HttpMethods.IsPost(r.Method) ? (Verdict.Claim, 0, null) : (Verdict.Denied, StatusCodes.Status405MethodNotAllowed, null);
         if (sessions.Find(r.Cookie, nowMs) is not { } id) return (Verdict.Denied, StatusCodes.Status401Unauthorized, null);
-        return AllowedForBrowser(r.Path) ? (Verdict.Session, 0, id) : (Verdict.Denied, StatusCodes.Status403Forbidden, null);
+        return AllowedForBrowser(r.Path, r.Method) ? (Verdict.Session, 0, id) : (Verdict.Denied, StatusCodes.Status403Forbidden, null);
     }
 
     /// <summary>
