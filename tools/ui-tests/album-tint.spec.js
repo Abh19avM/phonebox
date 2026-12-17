@@ -13,6 +13,9 @@ async function show(page, config = {}) {
   }, config);
   await page.goto('/panel/');
   await expect(page.locator('.w-note').first()).toBeVisible();
+  // Until the config is applied the panel runs on its defaults, whose night screen is on from 00:30 to 07:30, and a
+  // key pressed then only wakes it (the CI runs in UTC, so this is a real time of day there): wait until it is off.
+  await expect(page.locator('body')).not.toHaveClass(/(^|\s)night(\s|$)/);
 }
 
 // a cover in two colours, pink and yellow, handed to the panel as the playing song's artwork
@@ -228,6 +231,32 @@ test('a page change while the next cover is still loading keeps the colours on s
   expect(opaque.some(magenta) && opaque.some(amber)).toBe(true);
 });
 
+test('a level that drops below Vivid while the next cover is still loading clears the colours at once', async ({ page }) => {
+  await page.route('**/slow-cover.png', async (route) => {
+    await new Promise((r) => setTimeout(r, 4000));
+    await route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  });
+  await show(page, { display: { idleReturnSec: 0, artTint: true } });
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = c.height = 40;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ff4fa3'; g.fillRect(0, 0, 20, 40); g.fillStyle = '#ffd60a'; g.fillRect(20, 0, 20, 40);
+    const img = new Image(); img.src = c.toDataURL(); await img.decode();
+    window.tintCover = img;
+    const m = await import('/panel/main.js');
+    m.pages[m.curPage].appearance = { ...m.pages[m.curPage].appearance, artTint: 'immersive' };
+    m.setArtColor(m.averageColor(img), img);
+  });
+  await showsCover(page);
+  await page.evaluate(async () => {
+    window.tintCover.src = '/slow-cover.png'; // the next cover is loading
+    const m = await import('/panel/main.js');
+    m.pages[m.curPage].appearance = { ...m.pages[m.curPage].appearance, artTint: 'subtle' };
+    m.syncArtTint(); // a Subtle page meanwhile
+  });
+  await expect(page.locator('body')).not.toHaveClass(/album-tint-on/, { timeout: 1500 });
+});
+
 test('a level that drops before the first colours are drawn draws none', async ({ page }) => {
   await show(page, { display: { idleReturnSec: 0, artTint: true } });
   const result = await page.evaluate(async () => {
@@ -284,10 +313,12 @@ test('a newer cover before the fade starts does not repaint the colours on scree
     };
     const covers = [await cover('#1f6feb'), await cover('#2ea043')];
     const { setArtColor, averageColor } = await import('/panel/main.js');
-    const onScreen = () => getComputedStyle(document.querySelector('.album-tint .at-layer.on')).backgroundImage;
-    const before = onScreen();
+    // the layer on screen now: the newer covers are set on the other one, so its own colours never change (checked on the
+    // layer itself, not on whichever is on screen at the end, so a fade that starts during the waits does not matter)
+    const shown = document.querySelector('.album-tint .at-layer.on'), before = shown.style.background;
     for (const img of covers) { setArtColor(averageColor(img), img); await new Promise((r) => setTimeout(r, 0)); }
-    return onScreen() === before; // two covers set within a frame: the layer on screen keeps its colours until the fade
+    await new Promise((r) => setTimeout(r, 300));
+    return shown.style.background === before;
   });
   expect(unchanged).toBe(true);
 });
@@ -379,6 +410,8 @@ test('Settings: the level reads and writes the old switch, and a page can choose
   await page.goto('/settings/#general');
   const level = page.locator('[data-bind="display.artTint"]');
   await expect(level).toHaveValue('off');
+  // the select is named by its label, for screen readers
+  await expect(page.getByRole('combobox', { name: 'Tint the background with the album art' })).toHaveCount(1);
   for (const [choice, saved] of [['immersive', 'immersive'], ['subtle', true], ['off', false]]) {
     await level.selectOption(choice);
     await page.locator('#save').click();

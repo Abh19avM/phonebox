@@ -1929,9 +1929,9 @@ function setAlbumArt(img) {
   }
   setTimeout(() => {
     if (work !== tintWork) return;
-    // a cover still loading (the media widget loads the next one into the same <img>) would read as black: the colours
-    // on screen stay, and its load brings it here again
-    if (img && !(img.complete && img.naturalWidth)) return;
+    // at Vivid or Immersive, a cover still loading (the media widget loads the next one into the same <img>) would read
+    // as black: the colours on screen stay, and its load brings it here again. Below Vivid they go at once.
+    if (vivid && img && !(img.complete && img.naturalWidth)) return;
     // held colours are fitted again: the page's level or the theme may have changed meanwhile
     const colours = vivid ? (img ? albumPalette(img) : tintColours) : null;
     const bounds = colours?.length ? tintBounds() : null;
